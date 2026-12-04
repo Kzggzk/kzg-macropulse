@@ -1,0 +1,140 @@
+name: MacroPulse
+options:
+  bundleIdPrefix: com.kzg
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+  developmentLanguage: en
+  knownRegions:
+    - en
+    - zh-Hans
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    DEVELOPMENT_TEAM: M28HS2882B
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    GENERATE_INFOPLIST_FILE: NO
+    CODE_SIGN_STYLE: Automatic
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+
+targets:
+  MacroPulse:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Shared
+      - path: Sources
+      - path: Resources/Assets.xcassets
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    info:
+      path: Resources/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kzg.macropulse
+        PRODUCT_NAME: MacroPulse
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_FILE: Resources/Info.plist
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+      configs:
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Apple Distribution"
+          PROVISIONING_PROFILE_SPECIFIER: "MacroPulse AppStore"
+    dependencies:
+      - target: MacroPulseWidget
+        embed: true
+        codeSign: true
+
+  MacroPulseWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Shared
+      - path: Widget
+        excludes:
+          - Info.plist
+          - PrivacyInfo.xcprivacy
+      - path: Resources/Assets.xcassets
+      - path: Widget/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    info:
+      path: Widget/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kzg.macropulse.widget
+        PRODUCT_NAME: MacroPulseWidget
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_FILE: Widget/Info.plist
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+      configs:
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Apple Distribution"
+          PROVISIONING_PROFILE_SPECIFIER: "MacroPulse Widget AppStore"
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+
+  MacroPulseTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Tests/MacroPulseTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kzg.macropulse.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MacroPulse.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MacroPulse"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+    dependencies:
+      - target: MacroPulse
+
+  MacroPulseUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: UITests/MacroPulseUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kzg.macropulse.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: MacroPulse
+    dependencies:
+      - target: MacroPulse
+
+schemes:
+  MacroPulse:
+    build:
+      targets:
+        MacroPulse: all
+        MacroPulseWidget: all
+        MacroPulseTests: [test]
+        MacroPulseUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - MacroPulseTests
+        - MacroPulseUITests
+    archive:
+      config: Release

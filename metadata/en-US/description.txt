@@ -1,0 +1,28 @@
+MacroPulse transforms ten foundational global market benchmarks into a clear, institutional-grade cross-asset regime terminal in your pocket.
+
+Instead of flipping across disconnected quote apps, MacroPulse synthesizes US 10-Year Treasury Yields (US10Y), the US Dollar Index (DXY), CBOE Volatility (VIX), COMEX Gold, WTI Crude Oil, Nasdaq 100, PHLX Semiconductor (SOX), Bitcoin, S&P 500, and Hang Seng Tech ETF into a real-time Macro Regime Compass.
+
+KEY CAPABILITIES
+
+• 4-Quadrant Interactive Regime Compass
+Instant visual mapping of Global Liquidity (0–100) versus Growth Momentum (-100 to +100) across Expansion, Reflation, Stagflation, and Deleveraging Stress—paired with Cross-Asset Stress telemetry and automated Divergence Alerts (Rates × Gold, SOX × NDX, VIX × SPX, DXY × BTC).
+
+• 10-Benchmark Live Pulse & Interactive Charts
+Monitor live market moves with 30-day sparklines and tap any benchmark to inspect full interactive Swift Charts with tactile haptic scrubbing, 30-day trading range positioning, macro transmission summaries, and correlated peers.
+
+• Interactive Stress Lab & 8×8 Correlation Matrix
+Simulate exogenous US 10Y Rate shocks (-150 to +150 bps), WTI Crude shocks (-40% to +60%), and VIX shocks (-10 to +35 pts) using tactile CoreHaptics sliders or five one-tap historical macro presets. Explore a full 8×8 interactive correlation heatmap with plain-language explanations for every asset pair.
+
+• Macro Catalyst Calendar with Live Countdowns
+Track upcoming FOMC decisions, US CPI, Non-Farm Payrolls, Core PCE, BOJ/ECB rate meetings, and marquee semiconductor earnings with real-time countdowns, historical volatility bands, and optional local reminders set strictly on your tap.
+
+• Executive Morning Brief Export (1080×1350 PNG)
+Render a publication-grade black-and-gold Macro Brief poster directly on-device at 3× resolution and share it via native iOS Share Sheet in one tap.
+
+• Home Screen & Lock Screen Widgets
+Keep your current Macro Regime, Liquidity score, US10Y, DXY, VIX, and SPX glanceable across Small, Medium, Lock Screen Rectangular, and Lock Screen Circular widgets.
+
+• Instant Bilingual Support & Zero-Tracking Privacy
+Switch instantly between System, English, and Simplified Chinese (中文). No account required, zero third-party ad or analytics SDKs, and all preferences remain strictly on your device.
+
+DISCLAIMER: MacroPulse is an informational and educational macro analytics tool. Stress simulations and historical correlations are estimates for research and education only and do not constitute investment advice, brokerage services, or trade recommendations.

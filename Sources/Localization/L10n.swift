@@ -1,0 +1,260 @@
+import Foundation
+
+public enum AppLanguage: String, CaseIterable, Identifiable, Codable, Hashable, Sendable {
+    case system
+    case zhHans = "zh-Hans"
+    case en
+
+    public var id: String { rawValue }
+
+    public var isChinese: Bool {
+        switch self {
+        case .zhHans:
+            return true
+        case .en:
+            return false
+        case .system:
+            return Locale.preferredLanguages.first?.lowercased().hasPrefix("zh") == true
+        }
+    }
+
+    public func label(in currentChinese: Bool) -> String {
+        switch self {
+        case .system:
+            return currentChinese ? "跟随系统" : "System"
+        case .zhHans:
+            return "中文"
+        case .en:
+            return "English"
+        }
+    }
+}
+
+public struct L10n: Hashable, Sendable {
+    public let isChinese: Bool
+
+    public init(isChinese: Bool) {
+        self.isChinese = isChinese
+    }
+
+    public init(language: AppLanguage) {
+        self.isChinese = language.isChinese
+    }
+
+    public func text(_ en: String, zh: String) -> String {
+        isChinese ? zh : en
+    }
+
+    // MARK: - Domain Model Localization Helpers
+
+    public func assetName(_ asset: MacroAssetID) -> String {
+        isChinese ? asset.chineseName : asset.englishName
+    }
+
+    public func categoryTitle(_ category: AssetCategory) -> String {
+        isChinese ? category.titleZH : category.titleEN
+    }
+
+    public func driverSummary(_ asset: MacroAssetID) -> String {
+        isChinese ? asset.driverSummaryZH : asset.driverSummaryEN
+    }
+
+    public func regimeTitle(_ regime: MacroRegime) -> String {
+        isChinese ? regime.titleZH : regime.titleEN
+    }
+
+    public func regimeShortTag(_ regime: MacroRegime) -> String {
+        isChinese ? regime.shortTagZH : regime.shortTagEN
+    }
+
+    public func regimeDescription(_ regime: MacroRegime) -> String {
+        isChinese ? regime.descriptionZH : regime.descriptionEN
+    }
+
+    public func divergenceTitle(_ signal: DivergenceSignal) -> String {
+        isChinese ? signal.titleZH : signal.titleEN
+    }
+
+    public func divergenceDetail(_ signal: DivergenceSignal) -> String {
+        isChinese ? signal.detailZH : signal.detailEN
+    }
+
+    public func sourceLabel(_ source: QuoteSource) -> String {
+        switch source {
+        case .yahooFinance:
+            return "Yahoo v8"
+        case .coinbase:
+            return "Coinbase"
+        case .kraken:
+            return "Kraken"
+        case .cached:
+            return text("CACHED", zh: "本地缓存")
+        case .embeddedBaseline:
+            return text("BASELINE", zh: "基准快照")
+        }
+    }
+
+    public func freshnessLabel(_ freshness: DataFreshness) -> String {
+        switch freshness {
+        case .live:
+            return text("LIVE", zh: "实时")
+        case .partialLive:
+            return text("PARTIAL LIVE", zh: "部分实时")
+        case .cached:
+            return text("CACHED", zh: "缓存")
+        case .baseline:
+            return text("SNAPSHOT", zh: "快照")
+        }
+    }
+
+    // MARK: - Tabs
+
+    public var tabRadar: String { text("Radar", zh: "雷达") }
+    public var tabStress: String { text("Stress Lab", zh: "压力测试") }
+    public var tabCalendar: String { text("Calendar", zh: "日历") }
+    public var tabBrief: String { text("Brief", zh: "简报") }
+
+    // MARK: - Radar Terminal
+
+    public var appBrandName: String { text("MACROPULSE", zh: "宏观脉搏") }
+    public var appBrandSubtitle: String { text("CROSS-ASSET REGIME TERMINAL", zh: "跨资产宏观状态终端") }
+    public var regimeCompassTitle: String { text("MACRO REGIME COMPASS", zh: "四象限宏观状态罗盘") }
+    public var confidenceLabel: String { text("CONFIDENCE", zh: "置信度") }
+    public var liquidityLabel: String { text("LIQUIDITY", zh: "流动性") }
+    public var growthLabel: String { text("GROWTH", zh: "增长动能") }
+    public var stressLabel: String { text("STRESS", zh: "压力指数") }
+    public var axisGrowthRight: String { text("GROWTH +", zh: "增长扩张 +") }
+    public var axisGrowthLeft: String { text("CONTRACTION -", zh: "增长放缓 -") }
+    public var axisLiquidityTop: String { text("LIQUIDITY +", zh: "流动性宽松 +") }
+    public var axisLiquidityBottom: String { text("TIGHTENING -", zh: "流动性收紧 -") }
+    public var divergenceSectionTitle: String { text("CROSS-ASSET DIVERGENCE ALERTS", zh: "跨资产背离预警") }
+    public var livePulseGridTitle: String { text("10-BENCHMARK GLOBAL PULSE", zh: "全球十大核心资产脉搏") }
+    public var pullToRefreshHint: String { text("Pull to sync live quotes", zh: "下拉同步实时行情") }
+    public var refreshAccessibility: String { text("Refresh live market data", zh: "刷新实时行情数据") }
+    public var updatedPrefix: String { text("Synced", zh: "更新于") }
+    public var liveFeedsCountSuffix: String { text("live", zh: "实时源") }
+    public var quadrantExpansionTag: String { text("Q1 EXPANSION", zh: "Q1 扩张") }
+    public var quadrantStagflationTag: String { text("Q2 STAGFLATION", zh: "Q2 滞胀") }
+    public var quadrantPanicTag: String { text("Q3 DELEVERAGING", zh: "Q3 出清") }
+    public var quadrantReflationTag: String { text("Q4 REFLATION", zh: "Q4 再通胀") }
+    public var thirtyDayLabel: String { text("30D", zh: "30日") }
+    public var oneDayLabel: String { text("1D", zh: "单日") }
+
+    // MARK: - Asset Detail Sheet
+
+    public var closeButton: String { text("Done", zh: "完成") }
+    public var dragChartHint: String { text("Drag across chart to inspect history", zh: "左右拖动曲线查看历史点位") }
+    public var thirtyDayRangeTitle: String { text("30-DAY TRADING RANGE", zh: "30日波动区间") }
+    public var low30DLabel: String { text("30D LOW", zh: "30日低点") }
+    public var high30DLabel: String { text("30D HIGH", zh: "30日高点") }
+    public var currentPositionLabel: String { text("POSITION", zh: "当前分位") }
+    public var previousCloseLabel: String { text("PREV CLOSE", zh: "昨收") }
+    public var change1DLabel: String { text("1D CHANGE", zh: "单日变动") }
+    public var change30DLabel: String { text("30D MOMENTUM", zh: "30日动量") }
+    public var feedSourceLabel: String { text("DATA FEED", zh: "行情来源") }
+    public var macroDriverTitle: String { text("MACRO TRANSMISSION DRIVER", zh: "宏观传导机制") }
+    public var correlatedPeersTitle: String { text("CORRELATED CROSS-ASSET PEERS", zh: "高度关联跨资产标的") }
+    public var inspectingDateLabel: String { text("INSPECTING", zh: "历史回看") }
+    public var insufficientHistoryText: String { text("Awaiting multi-session history for full 30D curve.", zh: "等待多交易日历史数据以绘制完整 30 日曲线。") }
+    public var tapForDetailHint: String { text("Double tap for 30-day interactive chart and macro driver.", zh: "轻点查看 30 日交互走势图与宏观传导解读。") }
+
+    // MARK: - Stress Lab
+
+    public var stressLabTitle: String { text("STRESS LAB", zh: "宏观压力实验室") }
+    public var stressLabSubtitle: String { text("CROSS-ASSET SHOCK & SENSITIVITY SIMULATOR", zh: "跨资产冲击与相关性敏感度模拟") }
+    public var resetButton: String { text("Reset", zh: "重置") }
+    public var scenarioPresetsTitle: String { text("ONE-TAP MACRO SCENARIOS", zh: "一键宏观冲击情景") }
+    public var shockControlsTitle: String { text("EXOGENOUS SHOCK CONTROLS", zh: "外生冲击滑块调节") }
+    public var rateShockLabel: String { text("US 10Y Rate Shock", zh: "美债10年利率冲击") }
+    public var oilShockLabel: String { text("WTI Crude Oil Shock", zh: "WTI 原油价格冲击") }
+    public var vixShockLabel: String { text("VIX Volatility Shock", zh: "VIX 波动率冲击") }
+    public var regimeTransitionTitle: String { text("PROJECTED REGIME SHIFT", zh: "模拟宏观象限迁移") }
+    public var currentLabel: String { text("CURRENT", zh: "当前状态") }
+    public var simulatedLabel: String { text("SIMULATED", zh: "冲击后状态") }
+    public var impulseChartTitle: String { text("PROJECTED 10-ASSET IMPULSE (%)", zh: "十大资产预期冲击幅度 (%)") }
+    public var neutralImpulseHint: String { text("Move any slider or tap a scenario preset to simulate cross-asset beta transmission.", zh: "拖动上方滑块或点击情景预设，实时观测跨资产 Beta 传导冲击。") }
+    public var correlationMatrixTitle: String { text("8×8 CROSS-ASSET CORRELATION MATRIX", zh: "8×8 跨资产相关性热力矩阵") }
+    public var correlationTapHint: String { text("Tap any cell to inspect macro linkage", zh: "点击任意单元格查看宏观联动解析") }
+    public var stressDisclaimerTitle: String { text("EDUCATIONAL SIMULATION MODEL", zh: "教学与研究模拟模型说明") }
+    public var stressDisclaimerBody: String {
+        text(
+            "Shock sensitivities and correlations are empirically calibrated historical beta estimates for macro education and scenario analysis only. They are not price forecasts, trading signals, or investment advice.",
+            zh: "本实验室中的冲击敏感度与相关性矩阵基于历史经验 Beta 系数校准，仅用于宏观教学与情景推演研究，不构成任何价格预测、交易信号或投资建议。"
+        )
+    }
+
+    // MARK: - Macro Calendar
+
+    public var calendarTitle: String { text("CATALYST CALENDAR", zh: "宏观催化日历") }
+    public var calendarSubtitle: String { text("TIER-1 CENTRAL BANKS, INFLATION & SEMI EARNINGS", zh: "重磅央行议息、通胀数据与半导体财报") }
+    public var nextCatalystLabel: String { text("NEXT MAJOR CATALYST", zh: "下一重磅宏观催化") }
+    public var filterAll: String { text("All", zh: "全部") }
+    public var filterTier1: String { text("Tier 1", zh: "一级重磅") }
+    public var filterTier2: String { text("Tier 2", zh: "二级关注") }
+    public var historicalVolLabel: String { text("HIST VOL", zh: "历史波动") }
+    public var reminderSetLabel: String { text("Alert On", zh: "已设提醒") }
+    public var reminderOffLabel: String { text("Remind Me", zh: "设提醒") }
+    public var reminderScheduledBanner: String { text("Local alert set 30 min prior to release.", zh: "已设置公布前 30 分钟本地提醒。") }
+    public var reminderRemovedBanner: String { text("Event alert removed.", zh: "已取消该事件提醒。") }
+    public var reminderDeniedBanner: String { text("Notifications are disabled in iOS Settings.", zh: "系统通知权限未开启，可在系统设置中允许提醒。") }
+    public var reminderPastBanner: String { text("This event window is too close or has already passed.", zh: "该事件已开始或距今不足 30 分钟，无法设定提前提醒。") }
+    public var noUpcomingEventsText: String { text("No matching upcoming events in this filter.", zh: "当前筛选条件下暂无即将发生的宏观事件。") }
+
+    // MARK: - Brief Poster & Settings
+
+    public var briefTitle: String { text("MORNING BRIEF", zh: "每日宏观简报") }
+    public var briefSubtitle: String { text("EXECUTIVE 1080×1350 BLOOMBERG-STYLE EXPORT", zh: "1080×1350 高清黑金机构晨报卡片") }
+    public var previewPosterButton: String { text("Full Preview", zh: "全屏预览") }
+    public var sharePosterButton: String { text("Share PNG", zh: "导出分享 PNG") }
+    public var renderingPosterLabel: String { text("Preparing 3× PNG...", zh: "正在渲染 3× 高清图...") }
+    public var posterMasthead: String { text("GLOBAL MACRO BRIEF", zh: "全球宏观晨报") }
+    public var posterDisclaimer: String { text("Informational macro analytics only · Not financial advice", zh: "仅供宏观数据研究参考 · 非投资建议") }
+    public var posterCoreBenchmarks: String { text("CORE CROSS-ASSET BENCHMARKS", zh: "核心跨资产基准行情") }
+    public var posterKeySignals: String { text("ACTIVE DIVERGENCE SIGNALS", zh: "核心跨市场背离信号") }
+    public var posterNextEvent: String { text("NEXT TIER-1 CATALYST", zh: "下一重磅宏观催化") }
+
+    // MARK: - Settings
+
+    public var settingsSectionTitle: String { text("TERMINAL PREFERENCES & METHODOLOGY", zh: "终端偏好与方法论说明") }
+    public var languageSettingTitle: String { text("Interface Language", zh: "界面语言") }
+    public var languageSettingSubtitle: String { text("Instant bilingual switch across all modules", zh: "全终端即时中英切换，无需重启应用") }
+    public var telemetryStatusTitle: String { text("Live Feed Telemetry", zh: "实时行情源状态") }
+    public var syncNowButton: String { text("Sync Now", zh: "立即同步") }
+    public var benchmarksLabel: String { text("benchmarks", zh: "项基准") }
+    public var methodologyTitle: String { text("Quantitative Methodology", zh: "量化评估方法论") }
+    public var methodologyBody: String {
+        text(
+            "MacroPulse synthesizes 10 global benchmarks (US10Y, DXY, VIX, Gold, WTI, NDX, SOX, BTC, SPX, HSTECH) into three orthogonal scores: Global Liquidity (0–100), Growth Momentum (-100 to +100), and Cross-Asset Stress (0–100). Quadrant coordinates map Liquidity against Growth to classify Expansion, Reflation, Stagflation, or Deleveraging Stress.",
+            zh: "宏观脉搏综合 10 大全球基准资产（美债10年、美元指数、VIX、黄金、WTI原油、纳指100、费城半导体、比特币、标普500、恒生科技），计算全球流动性（0-100）、增长动能（-100至+100）与跨资产压力（0-100）三大正交指标，并将流动性与增长映射至四象限状态模型。"
+        )
+    }
+    public var dataSourcesTitle: String { text("Market Data Sources", zh: "公开数据源架构") }
+    public var dataSourcesBody: String {
+        text(
+            "Live quotes are retrieved directly from public Yahoo Finance v8 chart endpoints, with US-accessible Coinbase and Kraken spot fallbacks for BTC. Last-good snapshots persist locally for instant offline startup and Home Screen Widgets.",
+            zh: "实时行情直接从公开 Yahoo Finance v8 接口获取，比特币额外配置美区直连的 Coinbase 与 Kraken 现货备用源。最近有效快照自动本地持久化，保障离线零白屏启动与桌面小组件同步。"
+        )
+    }
+    public var privacyTitle: String { text("Zero-Tracking Privacy", zh: "零追踪隐私承诺") }
+    public var privacyBody: String {
+        text(
+            "MacroPulse requires no account, collects zero personal data, runs zero third-party analytics SDKs, and stores preferences and cached market snapshots strictly on your device.",
+            zh: "宏观脉搏无需注册登录，不收集任何个人身份信息，不集成任何第三方统计或广告 SDK，所有偏好设置与行情缓存均仅保存在您的本地设备中。"
+        )
+    }
+    public var disclaimerTitle: String { text("Non-Investment-Advice Disclosure", zh: "非投资建议免责声明") }
+    public var disclaimerBody: String {
+        text(
+            "All market metrics, macro regime classifications, stress simulations, and event schedules are provided strictly for informational and educational purposes. MacroPulse does not provide brokerage services, personalized financial advice, or trade execution.",
+            zh: "本应用展示的所有行情指标、宏观象限划分、压力测试模拟与事件日历均仅供信息参考与宏观研究教育用途。宏观脉搏不提供证券经纪、个性化投资顾问或交易执行服务。"
+        )
+    }
+    public var versionLabel: String { text("Version", zh: "当前版本") }
+    public var widgetsTipTitle: String { text("Home & Lock Screen Widgets", zh: "桌面与锁屏小组件") }
+    public var widgetsTipBody: String {
+        text(
+            "Long-press your Home Screen or Lock Screen and add MacroPulse for glanceable regime compasses and live US10Y / VIX / SPX telemetry.",
+            zh: "长按主屏幕或锁屏界面添加“宏观脉搏”小组件，随时一眼掌握宏观象限与美债10年、VIX、标普实时脉搏。"
+        )
+    }
+}

@@ -1,0 +1,124 @@
+import Foundation
+
+public enum SnapshotStore: Sendable {
+    public static let appGroupIdentifier = "group.com.kzg.macropulse"
+    private static let snapshotStorageKey = "com.kzg.macropulse.lastGoodSnapshot.v1"
+
+    public static func save(_ snapshot: MarketSnapshot) {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(snapshot) else { return }
+
+        UserDefaults.standard.set(data, forKey: snapshotStorageKey)
+        if let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(data, forKey: snapshotStorageKey)
+        }
+    }
+
+    public static func loadCached() -> MarketSnapshot? {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        if let sharedDefaults = provisionedSharedDefaults(),
+           let data = sharedDefaults.data(forKey: snapshotStorageKey),
+           let decoded = try? decoder.decode(MarketSnapshot.self, from: data),
+           !decoded.quotes.isEmpty {
+            return decoded
+        }
+
+        if let data = UserDefaults.standard.data(forKey: snapshotStorageKey),
+           let decoded = try? decoder.decode(MarketSnapshot.self, from: data),
+           !decoded.quotes.isEmpty {
+            return decoded
+        }
+
+        return nil
+    }
+
+    /// Loads the latest persisted snapshot marked as cached, or falls back immediately to the embedded Dec-2026 baseline.
+    public static func loadInitialSnapshot(now: Date = Date()) -> MarketSnapshot {
+        if let cached = loadCached() {
+            return MarketSnapshot(
+                quotes: cached.quotes,
+                updatedAt: cached.updatedAt,
+                freshness: .cached,
+                liveCount: 0,
+                totalCount: cached.totalCount
+            )
+        }
+        return baselineSnapshot(now: now)
+    }
+
+    /// Embedded Dec-2026 baseline snapshot so the app and widgets render instantaneously with zero blank state.
+    public static func baselineSnapshot(now: Date = Date()) -> MarketSnapshot {
+        let quotes: [AssetQuote] = MacroAssetID.allCases.map { asset in
+            baselineQuote(for: asset, now: now)
+        }
+        return MarketSnapshot(
+            quotes: quotes,
+            updatedAt: now,
+            freshness: .baseline,
+            liveCount: 0,
+            totalCount: quotes.count
+        )
+    }
+
+    public static func baselineQuote(for asset: MacroAssetID, now: Date = Date()) -> AssetQuote {
+        let closes = asset.fallback30DCloses
+        let price = asset.fallbackPrice
+        let prev = asset.fallbackPreviousClose
+        let change1D = price - prev
+        let change1DPct = prev > 0 ? (change1D / prev) * 100.0 : 0.0
+        let first = closes.first ?? prev
+        let change30DPct = first > 0 ? ((price - first) / first) * 100.0 : 0.0
+        let high30D = max(closes.max() ?? price, price)
+        let low30D = min(closes.min() ?? price, price)
+
+        let daySeconds: TimeInterval = 86_400
+        let count = closes.count
+        let history: [PricePoint] = closes.enumerated().map { index, value in
+            let offsetDays = Double(count - 1 - index)
+            let pointDate = now.addingTimeInterval(-offsetDays * daySeconds)
+            return PricePoint(date: pointDate, close: value)
+        }
+
+        return AssetQuote(
+            asset: asset,
+            price: price,
+            previousClose: prev,
+            change1D: change1D,
+            change1DPercent: change1DPct,
+            change30DPercent: change30DPct,
+            high30D: high30D,
+            low30D: low30D,
+            history: history,
+            source: .embeddedBaseline,
+            marketTimestamp: now
+        )
+    }
+
+    private static let languageStorageKey = "com.kzg.macropulse.language.v1"
+
+    public static func saveLanguageRaw(_ rawValue: String) {
+        UserDefaults.standard.set(rawValue, forKey: languageStorageKey)
+        if let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(rawValue, forKey: languageStorageKey)
+        }
+    }
+
+    public static func loadLanguageRaw() -> String? {
+        if let sharedDefaults = provisionedSharedDefaults(),
+           let stored = sharedDefaults.string(forKey: languageStorageKey) {
+            return stored
+        }
+        return UserDefaults.standard.string(forKey: languageStorageKey)
+    }
+
+    /// Only accesses the App Group suite when the provisioning container actually exists on this build.
+    private static func provisionedSharedDefaults() -> UserDefaults? {
+        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) != nil else {
+            return nil
+        }
+        return UserDefaults(suiteName: appGroupIdentifier)
+    }
+}

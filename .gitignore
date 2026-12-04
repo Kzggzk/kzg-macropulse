@@ -1,0 +1,11 @@
+.DS_Store
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.mobileprovision
+*.p12
+*.p8
+__pycache__/

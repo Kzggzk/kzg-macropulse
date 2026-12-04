@@ -1,0 +1,21 @@
+App Review Notes — MacroPulse (com.kzg.macropulse)
+
+1. No Login Required:
+   MacroPulse is immediately usable with zero authentication or paywalls. All 4 tabs (Radar, Stress Lab, Calendar, Brief & Settings) and all Widgets are accessible right away.
+
+2. Live Market Data & Offline Resilience:
+   - Live quotes for 10 global macro benchmarks (^TNX, DX-Y.NYB, ^VIX, GC=F, CL=F, ^NDX, ^SOX, BTC-USD, ^GSPC, 3033.HK) are fetched directly over HTTPS from public Yahoo Finance v8 endpoints, with US-accessible Coinbase and Kraken spot fallbacks for BTC-USD.
+   - If the review environment has restricted network access, the app automatically renders the embedded baseline snapshot or last-good local cache with a clear status pill (LIVE / PARTIAL LIVE / CACHED / SNAPSHOT) and never shows a blank screen.
+
+3. Educational Financial Simulation & Disclaimer:
+   - Stress Lab simulates historical beta-calibrated macro sensitivities (US 10Y rates, WTI oil, VIX) strictly for informational and educational macro analysis.
+   - MacroPulse does not offer brokerage services, order execution, cryptocurrency custody/trading, or personalized investment advice. Clear disclaimers appear in both Stress Lab and Settings.
+
+4. Notifications & Permissions:
+   - Local notification permission (UNUserNotificationCenter) is NEVER requested on app launch. It is requested solely when a user taps a specific "Remind Me" button on the Calendar tab to set a 30-minute local countdown alert.
+
+5. Bilingual Support:
+   - Switch instantly between System, English, and Simplified Chinese on the Brief tab under Interface Language.
+
+6. Widgets & Deep Links:
+   - Home Screen (Small, Medium) and Lock Screen (Rectangular, Circular) widgets are bundled via MacroPulseWidget (com.kzg.macropulse.widget) and open the app via the `macropulse://` URL scheme.
