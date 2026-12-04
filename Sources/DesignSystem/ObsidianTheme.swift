@@ -72,6 +72,189 @@ public enum ObsidianTheme {
         let intensity = 0.16 + abs(clamped) * 0.56
         return clamped > 0 ? emerald.opacity(intensity) : crimson.opacity(intensity)
     }
+
+    public static func heatmapTileFill(changePercent: Double, isTightening: Bool = false) -> Color {
+        let mag = min(abs(changePercent), 10.0) / 10.0
+        if abs(changePercent) < 0.05 {
+            return bgPanel
+        }
+        let alpha = 0.18 + mag * 0.44
+        if isTightening {
+            return changePercent > 0 ? amber.opacity(alpha) : cyan.opacity(alpha)
+        }
+        return changePercent > 0 ? emerald.opacity(alpha) : crimson.opacity(alpha)
+    }
+
+    public static func heatmapTileBorder(changePercent: Double, isTightening: Bool = false) -> Color {
+        let mag = min(abs(changePercent), 10.0) / 10.0
+        if abs(changePercent) < 0.05 {
+            return hairlineStrong
+        }
+        let alpha = 0.34 + mag * 0.46
+        if isTightening {
+            return changePercent > 0 ? amber.opacity(alpha) : cyan.opacity(alpha)
+        }
+        return changePercent > 0 ? emerald.opacity(alpha) : crimson.opacity(alpha)
+    }
+}
+
+public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, Sendable {
+    case obsidianGold
+    case editorialIvory
+    case midnightEmerald
+
+    public var id: String { rawValue }
+
+    public var titleEN: String {
+        switch self {
+        case .obsidianGold: return "Obsidian Gold"
+        case .editorialIvory: return "Editorial Ivory"
+        case .midnightEmerald: return "Midnight Emerald"
+        }
+    }
+
+    public var titleZH: String {
+        switch self {
+        case .obsidianGold: return "彭博黑金"
+        case .editorialIvory: return "瑞士白纸"
+        case .midnightEmerald: return "深海翡翠"
+        }
+    }
+
+    public func title(isChinese: Bool) -> String {
+        isChinese ? titleZH : titleEN
+    }
+
+    public var isLightPaper: Bool {
+        self == .editorialIvory
+    }
+
+    public var canvasBackground: Color {
+        switch self {
+        case .obsidianGold: return ObsidianTheme.bgDeep
+        case .editorialIvory: return Color(hex: 0xF6F2E9)
+        case .midnightEmerald: return Color(hex: 0x041114)
+        }
+    }
+
+    public var cardBackground: Color {
+        switch self {
+        case .obsidianGold: return ObsidianTheme.bgElevated
+        case .editorialIvory: return Color(hex: 0xEFE9DC)
+        case .midnightEmerald: return Color(hex: 0x0A1D21)
+        }
+    }
+
+    public var panelBackground: Color {
+        switch self {
+        case .obsidianGold: return ObsidianTheme.bgPanel
+        case .editorialIvory: return Color(hex: 0xE6DEC9)
+        case .midnightEmerald: return Color(hex: 0x102A30)
+        }
+    }
+
+    public var primaryInk: Color {
+        switch self {
+        case .obsidianGold: return ObsidianTheme.textPrimary
+        case .editorialIvory: return Color(hex: 0x14181F)
+        case .midnightEmerald: return Color(hex: 0xECFDF5)
+        }
+    }
+
+    public var secondaryInk: Color {
+        switch self {
+        case .obsidianGold: return ObsidianTheme.textSecondary
+        case .editorialIvory: return Color(hex: 0x475569)
+        case .midnightEmerald: return Color(hex: 0x94B8B4)
+        }
+    }
+
+    public var mutedInk: Color {
+        switch self {
+        case .obsidianGold: return ObsidianTheme.textMuted
+        case .editorialIvory: return Color(hex: 0x6B7280)
+        case .midnightEmerald: return Color(hex: 0x5F8583)
+        }
+    }
+
+    public var brandAccent: Color {
+        switch self {
+        case .obsidianGold: return ObsidianTheme.gold
+        case .editorialIvory: return Color(hex: 0x9A6B26)
+        case .midnightEmerald: return Color(hex: 0x2DD4BF)
+        }
+    }
+
+    public var secondaryAccent: Color {
+        switch self {
+        case .obsidianGold: return ObsidianTheme.amber
+        case .editorialIvory: return Color(hex: 0x7C5318)
+        case .midnightEmerald: return Color(hex: 0x10B981)
+        }
+    }
+
+    public var hairline: Color {
+        switch self {
+        case .obsidianGold: return Color.white.opacity(0.10)
+        case .editorialIvory: return Color(hex: 0x14181F).opacity(0.13)
+        case .midnightEmerald: return Color(hex: 0x2DD4BF).opacity(0.18)
+        }
+    }
+
+    public var strongBorder: Color {
+        switch self {
+        case .obsidianGold: return Color.white.opacity(0.18)
+        case .editorialIvory: return Color(hex: 0x14181F).opacity(0.24)
+        case .midnightEmerald: return Color(hex: 0x2DD4BF).opacity(0.32)
+        }
+    }
+
+    public var positiveInk: Color {
+        switch self {
+        case .obsidianGold: return ObsidianTheme.emerald
+        case .editorialIvory: return Color(hex: 0x0F7654)
+        case .midnightEmerald: return Color(hex: 0x34D399)
+        }
+    }
+
+    public var negativeInk: Color {
+        switch self {
+        case .obsidianGold: return ObsidianTheme.crimson
+        case .editorialIvory: return Color(hex: 0xB91C1C)
+        case .midnightEmerald: return Color(hex: 0xF87171)
+        }
+    }
+
+    public var swatchPrimary: Color { canvasBackground }
+    public var swatchAccent: Color { brandAccent }
+
+    public func deltaColor(_ delta: Double) -> Color {
+        if abs(delta) < 0.0005 { return secondaryInk }
+        return delta > 0 ? positiveInk : negativeInk
+    }
+
+    public func regimeColor(_ regime: MacroRegime) -> Color {
+        if self == .editorialIvory {
+            switch regime {
+            case .expansion: return Color(hex: 0x0F7654)
+            case .reflation: return Color(hex: 0xB45309)
+            case .stagflation: return Color(hex: 0x0369A1)
+            case .panicFlush: return Color(hex: 0xB91C1C)
+            }
+        }
+        return ObsidianTheme.regimeColor(regime)
+    }
+
+    public func severityColor(_ severity: DivergenceSeverity) -> Color {
+        if self == .editorialIvory {
+            switch severity {
+            case .elevated: return Color(hex: 0xB91C1C)
+            case .watch: return Color(hex: 0xB45309)
+            case .constructive: return Color(hex: 0x0F7654)
+            }
+        }
+        return ObsidianTheme.severityColor(severity)
+    }
 }
 
 public extension Color {

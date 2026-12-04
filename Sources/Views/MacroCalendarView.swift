@@ -184,7 +184,7 @@ public struct MacroCalendarView: View {
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.cyan)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.82)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background(ObsidianTheme.cyan.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -192,7 +192,8 @@ public struct MacroCalendarView: View {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .strokeBorder(ObsidianTheme.cyan.opacity(0.28), lineWidth: 0.65)
                     )
-                Spacer()
+                Spacer(minLength: 4)
+                VolatilityMeterBars(intensity: event.volatilityIntensity)
             }
         }
         .obsidianCard(padding: 15, cornerRadius: 16, accentBorder: ObsidianTheme.amber.opacity(0.48))
@@ -259,6 +260,33 @@ public struct MacroCalendarView: View {
     }
 }
 
+private struct VolatilityMeterBars: View {
+    let intensity: Double
+
+    private var activeCount: Int {
+        max(1, min(5, Int((intensity * 5.0).rounded())))
+    }
+
+    private var barColor: Color {
+        if intensity >= 0.85 { return ObsidianTheme.crimson }
+        if intensity >= 0.65 { return ObsidianTheme.amber }
+        return ObsidianTheme.cyan
+    }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 2.5) {
+            ForEach(0..<5, id: \.self) { index in
+                let isLit = index < activeCount
+                let barHeight = CGFloat(6 + index * 2)
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .fill(isLit ? barColor : ObsidianTheme.bgHighlight)
+                    .frame(width: 4, height: barHeight)
+            }
+        }
+    }
+}
+
+@MainActor
 private struct MacroEventRowCard: View {
     let event: MacroEvent
     let now: Date
@@ -266,6 +294,14 @@ private struct MacroEventRowCard: View {
     let l10n: L10n
     let onToggleReminder: () -> Void
     let onTapAsset: (MacroAssetID) -> Void
+
+    @State private var isPrepExpanded: Bool = false
+
+    private var volAccent: Color {
+        if event.volatilityIntensity >= 0.85 { return ObsidianTheme.crimson }
+        if event.volatilityIntensity >= 0.65 { return ObsidianTheme.amber }
+        return ObsidianTheme.cyan
+    }
 
     var body: some View {
         let tierColor = event.tier == .tier1 ? ObsidianTheme.amber : ObsidianTheme.cyan
@@ -330,6 +366,119 @@ private struct MacroEventRowCard: View {
                     .foregroundStyle(ObsidianTheme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
+            }
+
+            // Visual Volatility Impact Meter + "What to Watch" Expand Toggle
+            HStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    Text(l10n.volImpactMeterLabel)
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                    VolatilityMeterBars(intensity: event.volatilityIntensity)
+                    Text("\(Int((event.volatilityIntensity * 100.0).rounded()))")
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(volAccent)
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    HapticsManager.shared.playSelection()
+                    withAnimation(.spring(response: 0.30, dampingFraction: 0.85)) {
+                        isPrepExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checklist")
+                            .font(.system(size: 9.5, weight: .bold))
+                        Text(isPrepExpanded ? l10n.whatToWatchCollapse : l10n.whatToWatchExpand)
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .lineLimit(1)
+                        Image(systemName: isPrepExpanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 8.5, weight: .bold))
+                    }
+                    .foregroundStyle(ObsidianTheme.gold)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(ObsidianTheme.gold.opacity(0.11), in: Capsule(style: .continuous))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(ObsidianTheme.gold.opacity(0.32), lineWidth: 0.65)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("event_brief_toggle_\(event.id)")
+            }
+
+            // Expandable Institutional 3-Bullet Prep Brief + Asset Volatility Comparison Bars
+            if isPrepExpanded {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(l10n.prepBriefHeader)
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(ObsidianTheme.gold)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(Array(event.prepBullets(isChinese: l10n.isChinese).enumerated()), id: \.offset) { idx, bullet in
+                            HStack(alignment: .top, spacing: 7) {
+                                Text("0\(idx + 1)")
+                                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                                    .foregroundStyle(ObsidianTheme.amber)
+                                    .padding(.top, 1.5)
+                                Text(bullet)
+                                    .font(.system(size: 11.5))
+                                    .lineSpacing(1.8)
+                                    .foregroundStyle(ObsidianTheme.textPrimary.opacity(0.92))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+
+                    if !event.assetVolBenchmarks.isEmpty {
+                        Divider().overlay(ObsidianTheme.hairline)
+
+                        VStack(spacing: 5) {
+                            ForEach(event.assetVolBenchmarks) { bar in
+                                HStack(spacing: 8) {
+                                    Text(bar.asset.shortTicker)
+                                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(ObsidianTheme.textSecondary)
+                                        .frame(width: 44, alignment: .leading)
+
+                                    GeometryReader { geo in
+                                        ZStack(alignment: .leading) {
+                                            Capsule(style: .continuous)
+                                                .fill(ObsidianTheme.bgDeep)
+                                            Capsule(style: .continuous)
+                                                .fill(
+                                                    LinearGradient(
+                                                        colors: [ObsidianTheme.amber.opacity(0.75), volAccent],
+                                                        startPoint: .leading,
+                                                        endPoint: .trailing
+                                                    )
+                                                )
+                                                .frame(width: max(geo.size.width * CGFloat(bar.intensity), 8))
+                                        }
+                                    }
+                                    .frame(height: 5.5)
+
+                                    Text(bar.moveLabel)
+                                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(ObsidianTheme.textPrimary)
+                                        .frame(width: 54, alignment: .trailing)
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(11)
+                .background(ObsidianTheme.bgPanel.opacity(0.92), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(ObsidianTheme.amberHairline.opacity(0.65), lineWidth: 0.7)
+                )
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             HStack(alignment: .center, spacing: 6) {

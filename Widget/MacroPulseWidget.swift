@@ -180,20 +180,29 @@ public struct MacroPulseWidgetEntryView: View {
                     .foregroundStyle(entry.snapshot.freshness.isLiveAny ? WidgetTheme.emerald : WidgetTheme.textMuted)
             }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.isChinese ? entry.assessment.regime.shortTagZH : entry.assessment.regime.shortTagEN)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(WidgetTheme.textPrimary)
+            HStack(alignment: .center, spacing: 6) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.isChinese ? entry.assessment.regime.shortTagZH : entry.assessment.regime.shortTagEN)
+                        .font(.system(size: 13.5, weight: .bold))
+                        .foregroundStyle(WidgetTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+
+                    Text(
+                        entry.isChinese
+                            ? "流动 \(Int(entry.assessment.liquidityScore.rounded())) · 压力 \(Int(entry.assessment.stressScore.rounded()))"
+                            : "LIQ \(Int(entry.assessment.liquidityScore.rounded())) · STR \(Int(entry.assessment.stressScore.rounded()))"
+                    )
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(regimeColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                }
 
-                Text(
-                    entry.isChinese
-                        ? "流动 \(Int(entry.assessment.liquidityScore.rounded())) · 压力 \(Int(entry.assessment.stressScore.rounded()))"
-                        : "LIQ \(Int(entry.assessment.liquidityScore.rounded())) · STR \(Int(entry.assessment.stressScore.rounded()))"
-                )
-                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                .foregroundStyle(regimeColor)
+                Spacer(minLength: 2)
+
+                miniCompass
+                    .frame(width: 28, height: 28)
             }
 
             Spacer(minLength: 2)
@@ -205,7 +214,20 @@ public struct MacroPulseWidgetEntryView: View {
         }
         .padding(12)
         .containerBackground(for: .widget) {
-            WidgetTheme.bgDeep
+            ZStack {
+                WidgetTheme.bgDeep
+                RadialGradient(
+                    colors: [regimeColor.opacity(0.18), Color.clear],
+                    center: .topTrailing,
+                    startRadius: 4,
+                    endRadius: 120
+                )
+                LinearGradient(
+                    colors: [Color.white.opacity(0.05), Color.clear],
+                    startPoint: .top,
+                    endPoint: .center
+                )
+            }
         }
     }
 
@@ -227,7 +249,7 @@ public struct MacroPulseWidgetEntryView: View {
                 }
 
                 miniCompass
-                    .frame(height: 54)
+                    .frame(height: 56)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.isChinese ? entry.assessment.regime.shortTagZH : entry.assessment.regime.shortTagEN)
@@ -274,7 +296,20 @@ public struct MacroPulseWidgetEntryView: View {
         }
         .padding(13)
         .containerBackground(for: .widget) {
-            WidgetTheme.bgDeep
+            ZStack {
+                WidgetTheme.bgDeep
+                RadialGradient(
+                    colors: [regimeColor.opacity(0.16), Color.clear],
+                    center: .topLeading,
+                    startRadius: 6,
+                    endRadius: 200
+                )
+                LinearGradient(
+                    colors: [Color.white.opacity(0.045), Color.clear],
+                    startPoint: .top,
+                    endPoint: .center
+                )
+            }
         }
     }
 
@@ -356,30 +391,94 @@ public struct MacroPulseWidgetEntryView: View {
         Canvas { context, size in
             let rect = CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)
             let center = CGPoint(x: rect.midX, y: rect.midY)
+            let isCompact = min(rect.width, rect.height) < 34
+            let cornerR: CGFloat = isCompact ? 6 : 8
 
-            context.fill(Path(roundedRect: rect, cornerRadius: 8), with: .color(WidgetTheme.bgElevated))
-            context.stroke(Path(roundedRect: rect, cornerRadius: 8), with: .color(WidgetTheme.hairline), lineWidth: 0.75)
+            let borderPath = Path(roundedRect: rect, cornerRadius: cornerR)
+            context.fill(borderPath, with: .color(WidgetTheme.bgElevated))
+            context.stroke(
+                borderPath,
+                with: .linearGradient(
+                    Gradient(colors: [Color.white.opacity(0.20), WidgetTheme.hairline]),
+                    startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                    endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                ),
+                lineWidth: 0.75
+            )
+
+            // Subtle horological radar ring on medium dial
+            if !isCompact {
+                let ringR = min(rect.width, rect.height) * 0.36
+                context.stroke(
+                    Path(ellipseIn: CGRect(x: center.x - ringR, y: center.y - ringR, width: ringR * 2, height: ringR * 2)),
+                    with: .color(Color.white.opacity(0.08)),
+                    style: StrokeStyle(lineWidth: 0.55, dash: [2, 2.5])
+                )
+            }
 
             var h = Path()
             h.move(to: CGPoint(x: rect.minX, y: center.y))
             h.addLine(to: CGPoint(x: rect.maxX, y: center.y))
-            context.stroke(h, with: .color(Color.white.opacity(0.18)), lineWidth: 0.6)
+            context.stroke(h, with: .color(Color.white.opacity(0.16)), lineWidth: 0.55)
 
             var v = Path()
             v.move(to: CGPoint(x: center.x, y: rect.minY))
             v.addLine(to: CGPoint(x: center.x, y: rect.maxY))
-            context.stroke(v, with: .color(Color.white.opacity(0.18)), lineWidth: 0.6)
+            context.stroke(v, with: .color(Color.white.opacity(0.16)), lineWidth: 0.55)
 
-            let px = center.x + CGFloat(entry.assessment.coordinate.x) * (rect.width * 0.42)
-            let py = center.y - CGFloat(entry.assessment.coordinate.y) * (rect.height * 0.42)
+            let scaleFactor: CGFloat = isCompact ? 0.34 : 0.38
+            let trailPoints: [CGPoint] = entry.assessment.trajectory.map { stop in
+                CGPoint(
+                    x: center.x + CGFloat(stop.coordinate.x) * (rect.width * scaleFactor),
+                    y: center.y - CGFloat(stop.coordinate.y) * (rect.height * scaleFactor)
+                )
+            }
+
+            if trailPoints.count >= 2 {
+                var trail = Path()
+                trail.move(to: trailPoints[0])
+                for pt in trailPoints.dropFirst() {
+                    trail.addLine(to: pt)
+                }
+                context.stroke(
+                    trail,
+                    with: .linearGradient(
+                        Gradient(colors: [WidgetTheme.gold.opacity(0.32), regimeColor.opacity(0.95)]),
+                        startPoint: trailPoints[0],
+                        endPoint: trailPoints[trailPoints.count - 1]
+                    ),
+                    style: StrokeStyle(lineWidth: isCompact ? 1.0 : 1.35, lineCap: .round, lineJoin: .round)
+                )
+
+                let histCount = max(trailPoints.count - 1, 1)
+                for (idx, pt) in trailPoints.dropLast().enumerated() {
+                    let frac = Double(idx + 1) / Double(histCount)
+                    let dotR: CGFloat = isCompact ? 1.0 : 1.35
+                    context.fill(
+                        Path(ellipseIn: CGRect(x: pt.x - dotR, y: pt.y - dotR, width: dotR * 2, height: dotR * 2)),
+                        with: .color(WidgetTheme.gold.opacity(0.28 + frac * 0.52))
+                    )
+                }
+            }
+
+            let px = center.x + CGFloat(entry.assessment.coordinate.x) * (rect.width * scaleFactor)
+            let py = center.y - CGFloat(entry.assessment.coordinate.y) * (rect.height * scaleFactor)
+
+            let haloR: CGFloat = isCompact ? 4.2 : 6.0
+            let dotR: CGFloat = isCompact ? 2.1 : 3.0
+            let coreR: CGFloat = isCompact ? 0.85 : 1.2
 
             context.fill(
-                Path(ellipseIn: CGRect(x: px - 6, y: py - 6, width: 12, height: 12)),
-                with: .color(regimeColor.opacity(0.28))
+                Path(ellipseIn: CGRect(x: px - haloR, y: py - haloR, width: haloR * 2, height: haloR * 2)),
+                with: .color(regimeColor.opacity(0.30))
             )
             context.fill(
-                Path(ellipseIn: CGRect(x: px - 3, y: py - 3, width: 6, height: 6)),
+                Path(ellipseIn: CGRect(x: px - dotR, y: py - dotR, width: dotR * 2, height: dotR * 2)),
                 with: .color(regimeColor)
+            )
+            context.fill(
+                Path(ellipseIn: CGRect(x: px - coreR, y: py - coreR, width: coreR * 2, height: coreR * 2)),
+                with: .color(Color.white.opacity(0.90))
             )
         }
     }

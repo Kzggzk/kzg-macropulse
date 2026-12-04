@@ -6,12 +6,17 @@ public struct StressLabView: View {
     @ObservedObject var viewModel: MacroPulseViewModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
+    @State private var isShowingSaveComposer: Bool = false
+    @State private var customScenarioName: String = ""
+    @State private var isMixExpanded: Bool = false
+
     public init(viewModel: MacroPulseViewModel) {
         self.viewModel = viewModel
     }
 
     private var l10n: L10n { viewModel.l10n }
     private var sim: StressSimulationResult { viewModel.simulation }
+    private var mixResult: EducationalMixSensitivityResult { viewModel.educationalMixResult }
 
     public var body: some View {
         NavigationStack {
@@ -19,9 +24,13 @@ public struct StressLabView: View {
                 VStack(spacing: 16) {
                     headerRow
                     scenarioPresetsStrip
+                    if !viewModel.savedScenarios.isEmpty {
+                        savedScenariosStrip
+                    }
                     shockSlidersCard
                     regimeTransitionCard
                     impulseBarChartCard
+                    educationalMixSimulatorCard
                     correlationMatrixCard
                     educationalDisclaimerCard
                 }
@@ -59,6 +68,7 @@ public struct StressLabView: View {
 
             Button {
                 viewModel.resetShocks()
+                isShowingSaveComposer = false
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.counterclockwise")
@@ -142,16 +152,158 @@ public struct StressLabView: View {
         }
     }
 
-    // MARK: - 3 Tactile CoreHaptics Sliders
+    // MARK: - Saved Custom Scenarios Recall Strip
+
+    private var savedScenariosStrip: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text(l10n.savedScenariosTitle)
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(ObsidianTheme.gold)
+                Spacer()
+                Text("\(viewModel.savedScenarios.count)/\(CustomScenarioStore.maxSavedCount)")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textMuted)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(viewModel.savedScenarios) { scenario in
+                        let isSelected = viewModel.activeCustomScenarioID == scenario.id
+                        HStack(spacing: 0) {
+                            Button {
+                                viewModel.applySavedScenario(scenario)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(scenario.name)
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(isSelected ? ObsidianTheme.gold : ObsidianTheme.textPrimary)
+                                        .lineLimit(1)
+                                    Text(scenario.summaryTag)
+                                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(ObsidianTheme.textSecondary)
+                                        .lineLimit(1)
+                                }
+                                .padding(.leading, 10)
+                                .padding(.trailing, 6)
+                                .padding(.vertical, 7)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("saved_scenario_\(scenario.id)")
+
+                            Button {
+                                viewModel.deleteSavedScenario(id: scenario.id)
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(ObsidianTheme.textMuted)
+                                    .frame(width: 24, height: 28)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(isSelected ? ObsidianTheme.bgPanel : ObsidianTheme.bgElevated)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(isSelected ? ObsidianTheme.gold : ObsidianTheme.hairlineStrong, lineWidth: isSelected ? 1.0 : 0.75)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 4 Tactile CoreHaptics Sliders (US10Y, WTI, VIX, DXY)
 
     private var shockSlidersCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(l10n.shockControlsTitle)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .tracking(0.9)
-                .foregroundStyle(ObsidianTheme.textMuted)
+            HStack(alignment: .center, spacing: 8) {
+                Text(l10n.shockControlsTitle)
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(0.9)
+                    .foregroundStyle(ObsidianTheme.textMuted)
 
-            // Rate Shock Slider (-150 ... +150 bps)
+                Spacer()
+
+                Button {
+                    HapticsManager.shared.playSelection()
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isShowingSaveComposer.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "bookmark.fill")
+                            .font(.system(size: 9.5, weight: .bold))
+                        Text(l10n.saveScenarioButton)
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    }
+                    .foregroundStyle(viewModel.shocks.isNeutral ? ObsidianTheme.textMuted : ObsidianTheme.gold)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(viewModel.shocks.isNeutral ? ObsidianTheme.bgPanel : ObsidianTheme.gold.opacity(0.14))
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(viewModel.shocks.isNeutral ? ObsidianTheme.hairline : ObsidianTheme.gold.opacity(0.4), lineWidth: 0.7)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(viewModel.shocks.isNeutral)
+                .accessibilityIdentifier("stress_save_setup_button")
+            }
+
+            if isShowingSaveComposer && !viewModel.shocks.isNeutral {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        TextField(
+                            "",
+                            text: $customScenarioName,
+                            prompt: Text(l10n.scenarioNamePlaceholder).foregroundStyle(ObsidianTheme.textMuted)
+                        )
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(ObsidianTheme.bgDeep, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(ObsidianTheme.gold.opacity(0.4), lineWidth: 0.75)
+                            )
+
+                        Button {
+                            viewModel.saveCurrentScenario(named: customScenarioName)
+                            customScenarioName = ""
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                isShowingSaveComposer = false
+                            }
+                        } label: {
+                            Text(l10n.confirmSaveButton)
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .foregroundStyle(ObsidianTheme.bgDeep)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(ObsidianTheme.gold, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("stress_confirm_save_button")
+                    }
+
+                    Text(l10n.savedCountLimitNote)
+                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                }
+                .padding(10)
+                .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
+            // 1. Rate Shock Slider (-150 ... +150 bps)
             ShockSliderRow(
                 title: l10n.rateShockLabel,
                 valueLabel: MacroFormatting.signedBps(viewModel.shocks.rateShockBps, decimals: 0),
@@ -169,7 +321,7 @@ public struct StressLabView: View {
 
             Divider().overlay(ObsidianTheme.hairline)
 
-            // Oil Shock Slider (-40 ... +60%)
+            // 2. Oil Shock Slider (-40 ... +60%)
             ShockSliderRow(
                 title: l10n.oilShockLabel,
                 valueLabel: MacroFormatting.signedPercent(viewModel.shocks.oilShockPercent, decimals: 0),
@@ -187,7 +339,7 @@ public struct StressLabView: View {
 
             Divider().overlay(ObsidianTheme.hairline)
 
-            // VIX Shock Slider (-10 ... +35 pts)
+            // 3. VIX Shock Slider (-10 ... +35 pts)
             ShockSliderRow(
                 title: l10n.vixShockLabel,
                 valueLabel: String(format: "%+.0f pts", viewModel.shocks.vixShockPoints),
@@ -202,6 +354,24 @@ public struct StressLabView: View {
                 accent: ObsidianTheme.crimson
             )
             .accessibilityIdentifier("slider_vix_shock")
+
+            Divider().overlay(ObsidianTheme.hairline)
+
+            // 4. US Dollar Index (DXY) Shock Slider (-10% ... +10%)
+            ShockSliderRow(
+                title: l10n.dxyShockLabel,
+                valueLabel: MacroFormatting.signedPercent(viewModel.shocks.dxyShockPercent, decimals: 1),
+                minLabel: "-10%",
+                maxLabel: "+10%",
+                value: Binding(
+                    get: { viewModel.shocks.dxyShockPercent },
+                    set: { viewModel.setDxyShock($0) }
+                ),
+                range: -10...10,
+                step: 0.5,
+                accent: ObsidianTheme.gold
+            )
+            .accessibilityIdentifier("slider_dxy_shock")
         }
         .obsidianCard(padding: 14, cornerRadius: 15)
     }
@@ -426,7 +596,179 @@ public struct StressLabView: View {
         return MacroFormatting.signedPercent(item.projectedReturnPercent, decimals: 1)
     }
 
-    // MARK: - Interactive 8x8 Correlation Matrix
+    // MARK: - Educational Multi-Asset Mix Sensitivity Simulator (Collapsible)
+
+    private var educationalMixSimulatorCard: some View {
+        let totalImpact = mixResult.totalImpactPercent
+        let impactColor = ObsidianTheme.deltaColor(totalImpact)
+        let norm = mixResult.normalizedMix
+
+        return VStack(alignment: .leading, spacing: 11) {
+            Button {
+                HapticsManager.shared.playSelection()
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+                    isMixExpanded.toggle()
+                }
+            } label: {
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(l10n.mixSimulatorTitle)
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .tracking(0.8)
+                            .foregroundStyle(ObsidianTheme.gold)
+                        Text(l10n.mixSimulatorSubtitle)
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                    }
+
+                    Spacer(minLength: 6)
+
+                    Text(MacroFormatting.signedPercent(totalImpact, decimals: 1))
+                        .font(.system(size: 12.5, weight: .heavy, design: .monospaced))
+                        .foregroundStyle(impactColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(impactColor.opacity(0.14), in: Capsule(style: .continuous))
+                        .contentTransition(.numericText())
+
+                    Image(systemName: isMixExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("stress_mix_toggle")
+
+            // Compact 100% Stacked Allocation Bar
+            GeometryReader { geo in
+                let totalW = max(geo.size.width - 6, 20)
+                HStack(spacing: 2) {
+                    if norm.equitiesTech > 0.5 {
+                        Capsule(style: .continuous)
+                            .fill(ObsidianTheme.emerald)
+                            .frame(width: totalW * CGFloat(norm.equitiesTech / 100.0))
+                    }
+                    if norm.goldCommodities > 0.5 {
+                        Capsule(style: .continuous)
+                            .fill(ObsidianTheme.amber)
+                            .frame(width: totalW * CGFloat(norm.goldCommodities / 100.0))
+                    }
+                    if norm.treasuriesCash > 0.5 {
+                        Capsule(style: .continuous)
+                            .fill(ObsidianTheme.cyan)
+                            .frame(width: totalW * CGFloat(norm.treasuriesCash / 100.0))
+                    }
+                    if norm.digitalAssets > 0.5 {
+                        Capsule(style: .continuous)
+                            .fill(ObsidianTheme.violet)
+                            .frame(width: totalW * CGFloat(norm.digitalAssets / 100.0))
+                    }
+                }
+            }
+            .frame(height: 6)
+
+            if isMixExpanded {
+                VStack(alignment: .leading, spacing: 10) {
+                    mixSliderRow(
+                        bucket: .equitiesTech,
+                        label: l10n.mixEquitiesLabel,
+                        weight: norm.equitiesTech,
+                        contribution: mixResult.equitiesContribution,
+                        color: ObsidianTheme.emerald
+                    )
+                    mixSliderRow(
+                        bucket: .goldCommodities,
+                        label: l10n.mixCommoditiesLabel,
+                        weight: norm.goldCommodities,
+                        contribution: mixResult.commoditiesContribution,
+                        color: ObsidianTheme.amber
+                    )
+                    mixSliderRow(
+                        bucket: .treasuriesCash,
+                        label: l10n.mixTreasuriesLabel,
+                        weight: norm.treasuriesCash,
+                        contribution: mixResult.treasuriesContribution,
+                        color: ObsidianTheme.cyan
+                    )
+                    mixSliderRow(
+                        bucket: .digitalAssets,
+                        label: l10n.mixDigitalLabel,
+                        weight: norm.digitalAssets,
+                        contribution: mixResult.digitalContribution,
+                        color: ObsidianTheme.violet
+                    )
+
+                    HStack {
+                        Text(l10n.mixDisclaimerCaption)
+                            .font(.system(size: 10))
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Button {
+                            viewModel.resetEducationalMix()
+                        } label: {
+                            Text(l10n.mixResetButton)
+                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(ObsidianTheme.amber)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(ObsidianTheme.bgPanel, in: Capsule(style: .continuous))
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(ObsidianTheme.amberHairline, lineWidth: 0.7)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.top, 4)
+                .transition(.opacity)
+            }
+        }
+        .obsidianCard(padding: 14, cornerRadius: 15, accentBorder: ObsidianTheme.gold.opacity(0.32))
+    }
+
+    private func mixSliderRow(
+        bucket: EducationalMixBucket,
+        label: String,
+        weight: Double,
+        contribution: Double,
+        color: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 6, height: 6)
+                Text(label)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                Spacer()
+                Text("\(Int(weight.rounded()))%")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                Text("(\(MacroFormatting.signedPercent(contribution, decimals: 1)))")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.deltaColor(contribution))
+                    .frame(minWidth: 50, alignment: .trailing)
+            }
+
+            Slider(
+                value: Binding(
+                    get: { viewModel.educationalMix.weight(for: bucket) },
+                    set: { viewModel.updateEducationalMix(bucket, to: $0) }
+                ),
+                in: 0...100,
+                step: 1
+            )
+            .tint(color)
+        }
+    }
+
+    // MARK: - Interactive 8x8 Correlation Matrix with Row/Column Crosshair Illumination
 
     private var correlationMatrixCard: some View {
         let assets = MacroAssetID.coreEight
@@ -448,49 +790,73 @@ public struct StressLabView: View {
             }
 
             VStack(spacing: 3) {
-                // Column headers
+                // Column headers with active crosshair glow
                 HStack(spacing: 3) {
                     Text("")
                         .frame(width: 34)
                     ForEach(assets) { col in
+                        let isColActive = (viewModel.selectedCorrCol == col)
                         Text(shortMatrixHeader(col))
-                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                            .foregroundStyle(ObsidianTheme.textSecondary)
+                            .font(.system(size: 8.5, weight: isColActive ? .heavy : .bold, design: .monospaced))
+                            .foregroundStyle(isColActive ? ObsidianTheme.gold : ObsidianTheme.textSecondary)
                             .frame(maxWidth: .infinity)
+                            .padding(.vertical, 2)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(isColActive ? ObsidianTheme.amber.opacity(0.16) : Color.clear)
+                            )
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
                     }
                 }
 
                 ForEach(assets) { row in
+                    let isRowActive = (viewModel.selectedCorrRow == row)
                     HStack(spacing: 3) {
                         Text(shortMatrixHeader(row))
-                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                            .foregroundStyle(ObsidianTheme.textSecondary)
+                            .font(.system(size: 8.5, weight: isRowActive ? .heavy : .bold, design: .monospaced))
+                            .foregroundStyle(isRowActive ? ObsidianTheme.gold : ObsidianTheme.textSecondary)
                             .frame(width: 34, alignment: .leading)
+                            .padding(.vertical, 2)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(isRowActive ? ObsidianTheme.amber.opacity(0.16) : Color.clear)
+                            )
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
 
                         ForEach(assets) { col in
                             let r = StressEngine.correlation(between: row, and: col)
                             let isSelected = (viewModel.selectedCorrRow == row && viewModel.selectedCorrCol == col)
+                            let isOnCrosshair = !isSelected && (viewModel.selectedCorrRow == row || viewModel.selectedCorrCol == col)
                             Button {
                                 viewModel.selectCorrelation(row: row, col: col)
                             } label: {
                                 Text(row == col ? "1.0" : String(format: "%+.2f", r).replacingOccurrences(of: "0.", with: "."))
-                                    .font(.system(size: 8.5, weight: isSelected ? .heavy : .semibold, design: .monospaced))
-                                    .foregroundStyle(ObsidianTheme.textPrimary)
+                                    .font(.system(size: 8.5, weight: isSelected ? .heavy : (isOnCrosshair ? .bold : .semibold), design: .monospaced))
+                                    .foregroundStyle(isSelected ? ObsidianTheme.gold : ObsidianTheme.textPrimary)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.65)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: cellHeight)
                                     .background(
-                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                            .fill(row == col ? ObsidianTheme.bgHighlight : ObsidianTheme.correlationCellColor(r))
+                                        ZStack {
+                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                .fill(row == col ? ObsidianTheme.bgHighlight : ObsidianTheme.correlationCellColor(r))
+                                            if isOnCrosshair {
+                                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                    .fill(ObsidianTheme.amber.opacity(0.09))
+                                            }
+                                        }
                                     )
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                            .strokeBorder(isSelected ? ObsidianTheme.gold : Color.clear, lineWidth: 1.5)
+                                            .strokeBorder(
+                                                isSelected
+                                                    ? ObsidianTheme.gold
+                                                    : (isOnCrosshair ? ObsidianTheme.amber.opacity(0.62) : Color.clear),
+                                                lineWidth: isSelected ? 1.8 : 0.95
+                                            )
                                     )
                             }
                             .buttonStyle(.plain)

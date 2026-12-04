@@ -92,6 +92,13 @@ public struct KrakenPairTicker: Decodable, Sendable {
 public actor MacroDataService {
     private let session: URLSession
 
+    private struct CachedTimeframeSeries {
+        let points: [PricePoint]
+        let fetchedAt: Date
+    }
+
+    private var timeframeCache: [String: CachedTimeframeSeries] = [:]
+
     public static let primaryHost = "query1.finance.yahoo.com"
     private static let secondaryHost = "query2.finance.yahoo.com"
     private static let primaryUserAgent = "Mozilla/5.0"
@@ -108,6 +115,67 @@ public actor MacroDataService {
             config.httpMaximumConnectionsPerHost = 4
             self.session = URLSession(configuration: config)
         }
+    }
+
+    /// Fetches multi-timeframe (`1W`, `1M`, `3M`, `1Y`) chart series from Yahoo Finance v8
+    /// with actor-isolated in-memory caching and deterministic synthesized offline fallback.
+    public func fetchTimeframeHistory(
+        for asset: MacroAssetID,
+        timeframe: ChartTimeframe,
+        fallbackQuote: AssetQuote,
+        now: Date = Date()
+    ) async -> (points: [PricePoint], isLive: Bool) {
+        if timeframe == .oneMonth && fallbackQuote.history.count >= 5 {
+            return (fallbackQuote.history, fallbackQuote.source.isLive)
+        }
+
+        let cacheKey = "\(asset.rawValue)_\(timeframe.rawValue)"
+        if let cached = timeframeCache[cacheKey],
+           now.timeIntervalSince(cached.fetchedAt) < timeframe.cacheTTLSeconds,
+           cached.points.count >= 2 {
+            return (cached.points, true)
+        }
+
+        let attempts: [(String, String)] = [
+            (Self.primaryHost, Self.primaryUserAgent),
+            (Self.secondaryHost, Self.safariUserAgent)
+        ]
+
+        for (index, attempt) in attempts.enumerated() {
+            if index > 0 {
+                try? await Task.sleep(nanoseconds: 180_000_000)
+            }
+            guard let url = Self.yahooChartURL(symbol: asset.yahooSymbol, timeframe: timeframe, host: attempt.0) else {
+                continue
+            }
+            var request = URLRequest(url: url)
+            request.httpMethod = "GET"
+            request.setValue(attempt.1, forHTTPHeaderField: "User-Agent")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+
+            do {
+                let (data, response) = try await session.data(for: request)
+                guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                    continue
+                }
+                let parsed = try Self.parseYahooTimeframeSeries(data: data, now: now)
+                if parsed.count >= 2 {
+                    timeframeCache[cacheKey] = CachedTimeframeSeries(points: parsed, fetchedAt: now)
+                    return (parsed, true)
+                }
+            } catch {
+                continue
+            }
+        }
+
+        let fallbackPoints = Self.synthesizedFallbackHistory(
+            for: asset,
+            timeframe: timeframe,
+            anchorQuote: fallbackQuote,
+            now: now
+        )
+        return (fallbackPoints, false)
     }
 
     public func fetchLiveSnapshot(
@@ -277,13 +345,167 @@ public actor MacroDataService {
     // MARK: - Deterministic Static Parsers (Unit-Testable)
 
     public static func yahooChartURL(symbol: String, host: String = primaryHost) -> URL? {
+        yahooChartURL(symbol: symbol, timeframe: .oneMonth, host: host)
+    }
+
+    public static func yahooChartURL(
+        symbol: String,
+        timeframe: ChartTimeframe,
+        host: String = primaryHost
+    ) -> URL? {
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove(charactersIn: "^=/")
         guard let encoded = symbol.addingPercentEncoding(withAllowedCharacters: allowed) else {
             return nil
         }
-        return URL(string: "https://\(host)/v8/finance/chart/\(encoded)?range=1mo&interval=1d")
+        return URL(
+            string: "https://\(host)/v8/finance/chart/\(encoded)?range=\(timeframe.yahooRange)&interval=\(timeframe.yahooInterval)"
+        )
     }
+
+    /// Parses Yahoo Finance v8 multi-timeframe series (`5d/1h`, `1mo/1d`, `3mo/1d`, `1y/1wk`)
+    /// into deduplicated, sorted finite positive `PricePoint` values.
+    public static func parseYahooTimeframeSeries(data: Data, now: Date = Date()) throws -> [PricePoint] {
+        let decoded = try JSONDecoder().decode(YahooChartResponse.self, from: data)
+        guard let result = decoded.chart.result?.first else {
+            throw MacroDataError.emptyPayload
+        }
+
+        let rawCloses = result.indicators.quote?.first?.close ?? []
+        let rawTimestamps = result.timestamp ?? []
+        var dedupByTimestamp: [TimeInterval: PricePoint] = [:]
+        dedupByTimestamp.reserveCapacity(rawCloses.count)
+
+        for (index, optionalClose) in rawCloses.enumerated() {
+            guard let close = optionalClose, close.isFinite, close > 0 else { continue }
+            let timestamp: TimeInterval
+            if index < rawTimestamps.count {
+                timestamp = rawTimestamps[index]
+            } else {
+                let offset = Double(rawCloses.count - 1 - index) * 86_400
+                timestamp = now.addingTimeInterval(-offset).timeIntervalSince1970
+            }
+            dedupByTimestamp[timestamp] = PricePoint(timestamp: timestamp, close: close)
+        }
+
+        var points = dedupByTimestamp.values.sorted { $0.timestamp < $1.timestamp }
+        if let metaPrice = result.meta.regularMarketPrice, metaPrice.isFinite, metaPrice > 0 {
+            let marketTime = result.meta.regularMarketTime ?? now.timeIntervalSince1970
+            if let last = points.last {
+                if marketTime - last.timestamp < 3_600 {
+                    points[points.count - 1] = PricePoint(timestamp: last.timestamp, close: metaPrice)
+                } else {
+                    points.append(PricePoint(timestamp: marketTime, close: metaPrice))
+                }
+            } else {
+                points.append(PricePoint(timestamp: marketTime, close: metaPrice))
+            }
+        }
+        guard !points.isEmpty else {
+            throw MacroDataError.invalidPrice
+        }
+        return points
+    }
+
+    /// Deterministic offline curve synthesis anchored precisely to `anchorQuote.price` at `now`.
+    public static func synthesizedFallbackHistory(
+        for asset: MacroAssetID,
+        timeframe: ChartTimeframe,
+        anchorQuote: AssetQuote,
+        now: Date = Date()
+    ) -> [PricePoint] {
+        let baseHistory = anchorQuote.history.count >= 2
+            ? anchorQuote.history
+            : SnapshotStore.baselineQuote(for: asset, now: now).history
+
+        if timeframe == .oneMonth {
+            return baseHistory
+        }
+
+        let endPrice = max(anchorQuote.price, 1e-4)
+        let seedPhase: Double = {
+            switch asset {
+            case .us10y: return 0.4
+            case .dxy: return 1.1
+            case .vix: return 2.0
+            case .gold: return 2.7
+            case .wti: return 3.3
+            case .ndx: return 4.0
+            case .sox: return 4.6
+            case .btc: return 5.2
+            case .spx: return 5.8
+            case .hstech: return 6.4
+            }
+        }()
+
+        let volScale: Double = {
+            switch asset {
+            case .us10y: return 0.045
+            case .dxy: return 0.028
+            case .vix: return 0.16
+            case .gold: return 0.065
+            case .wti: return 0.085
+            case .ndx: return 0.075
+            case .sox: return 0.105
+            case .btc: return 0.18
+            case .spx: return 0.055
+            case .hstech: return 0.115
+            }
+        }()
+
+        let pointCount: Int
+        let stepSeconds: TimeInterval
+        let trendFactor: Double
+
+        switch timeframe {
+        case .oneWeek:
+            pointCount = 30
+            stepSeconds = 14_400 // 4-hour spacing across ~5 days
+            trendFactor = anchorQuote.change1DPercent * 1.4 / 100.0
+        case .oneMonth:
+            return baseHistory
+        case .threeMonths:
+            pointCount = 63
+            stepSeconds = 123_428 // ~90 days across 63 sessions
+            trendFactor = (anchorQuote.change30DPercent * 1.65) / 100.0
+        case .oneYear:
+            pointCount = 52
+            stepSeconds = 604_800 // 52 weekly candles
+            trendFactor = (anchorQuote.change30DPercent * 2.4) / 100.0
+        }
+
+        let clampedTrend = min(max(trendFactor, -0.35), 0.45)
+        let startPrice = max(endPrice / (1.0 + clampedTrend), endPrice * 0.45)
+        let ampScale: Double = {
+            switch timeframe {
+            case .oneWeek: return 0.22
+            case .oneMonth: return 0.55
+            case .threeMonths: return 0.85
+            case .oneYear: return 1.25
+            }
+        }()
+
+        var points: [PricePoint] = []
+        points.reserveCapacity(pointCount)
+
+        for idx in 0..<pointCount {
+            let progress = Double(idx) / Double(max(pointCount - 1, 1))
+            let timestamp = now.addingTimeInterval(-Double(pointCount - 1 - idx) * stepSeconds).timeIntervalSince1970
+            if idx == pointCount - 1 {
+                points.append(PricePoint(timestamp: timestamp, close: endPrice))
+                continue
+            }
+            let linear = startPrice + (endPrice - startPrice) * progress
+            let envelope = sin(progress * .pi)
+            let wave1 = sin(progress * .pi * 3.5 + seedPhase) * 0.65
+            let wave2 = cos(progress * .pi * 7.2 + seedPhase * 1.3) * 0.35
+            let modulation = 1.0 + (wave1 + wave2) * volScale * ampScale * envelope
+            let value = max(linear * modulation, endPrice * 0.20)
+            points.append(PricePoint(timestamp: timestamp, close: value))
+        }
+        return points
+    }
+
 
     /// Parses Yahoo v8 1mo/1d JSON accurately:
     /// - Filters nil/non-finite closes while preserving paired timestamps.

@@ -389,3 +389,55 @@ public struct MarketSnapshot: Codable, Hashable, Sendable {
         Dictionary(uniqueKeysWithValues: quotes.map { ($0.asset, $0) })
     }
 }
+
+public enum ChartTimeframe: String, CaseIterable, Codable, Identifiable, Hashable, Sendable {
+    case oneWeek = "1W"
+    case oneMonth = "1M"
+    case threeMonths = "3M"
+    case oneYear = "1Y"
+
+    public var id: String { rawValue }
+
+    public var labelEN: String { rawValue }
+
+    public var labelZH: String {
+        switch self {
+        case .oneWeek: return "1周"
+        case .oneMonth: return "1月"
+        case .threeMonths: return "3月"
+        case .oneYear: return "1年"
+        }
+    }
+
+    public func label(isChinese: Bool) -> String {
+        isChinese ? labelZH : labelEN
+    }
+
+    public var yahooRange: String {
+        switch self {
+        case .oneWeek: return "5d"
+        case .oneMonth: return "1mo"
+        case .threeMonths: return "3mo"
+        case .oneYear: return "1y"
+        }
+    }
+
+    public var yahooInterval: String {
+        switch self {
+        case .oneWeek: return "1h"
+        case .oneMonth: return "1d"
+        case .threeMonths: return "1d"
+        case .oneYear: return "1wk"
+        }
+    }
+
+    public var cacheTTLSeconds: TimeInterval {
+        switch self {
+        case .oneWeek: return 180
+        case .oneMonth: return 300
+        case .threeMonths: return 600
+        case .oneYear: return 900
+        }
+    }
+}
+

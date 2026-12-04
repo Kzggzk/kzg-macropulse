@@ -33,6 +33,21 @@ public enum EventCategory: String, CaseIterable, Codable, Identifiable, Hashable
     }
 }
 
+public struct EventVolatilityBar: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let asset: MacroAssetID
+    public let moveLabel: String
+    /// Relative historical volatility intensity normalized to 0.0...1.0.
+    public let intensity: Double
+
+    public init(id: String, asset: MacroAssetID, moveLabel: String, intensity: Double) {
+        self.id = id
+        self.asset = asset
+        self.moveLabel = moveLabel
+        self.intensity = min(max(intensity, 0.08), 1.0)
+    }
+}
+
 public struct MacroEvent: Identifiable, Codable, Hashable, Sendable {
     public let id: String
     public let code: String
@@ -46,9 +61,14 @@ public struct MacroEvent: Identifiable, Codable, Hashable, Sendable {
     public let impactAssets: [MacroAssetID]
     public let watchNoteEN: String
     public let watchNoteZH: String
+    public let volatilityIntensity: Double
+    public let assetVolBenchmarks: [EventVolatilityBar]
+    public let prepBulletsEN: [String]
+    public let prepBulletsZH: [String]
 
     public func title(isChinese: Bool) -> String { isChinese ? titleZH : titleEN }
     public func watchNote(isChinese: Bool) -> String { isChinese ? watchNoteZH : watchNoteEN }
+    public func prepBullets(isChinese: Bool) -> [String] { isChinese ? prepBulletsZH : prepBulletsEN }
 }
 
 public enum MacroEventSchedule: Sendable {
@@ -488,6 +508,9 @@ public enum MacroEventSchedule: Sendable {
         components.second = 0
 
         let resolvedDate = components.date ?? Date(timeIntervalSince1970: 1_796_909_400)
+        let profile = volatilityProfile(code: code, tier: tier, titleEN: titleEN, assets: assets)
+        let prep = institutionalPrepBullets(code: code, titleEN: titleEN)
+
         return MacroEvent(
             id: id,
             code: code,
@@ -500,8 +523,235 @@ public enum MacroEventSchedule: Sendable {
             historicalVolTag: volTag,
             impactAssets: assets,
             watchNoteEN: noteEN,
-            watchNoteZH: noteZH
+            watchNoteZH: noteZH,
+            volatilityIntensity: profile.overall,
+            assetVolBenchmarks: profile.bars,
+            prepBulletsEN: prep.en,
+            prepBulletsZH: prep.zh
         )
+    }
+
+    private static func volatilityProfile(
+        code: String,
+        tier: EventTier,
+        titleEN: String,
+        assets: [MacroAssetID]
+    ) -> (overall: Double, bars: [EventVolatilityBar]) {
+        switch code {
+        case "FOMC":
+            let hasDotPlot = titleEN.contains("Dot Plot") || titleEN.contains("SEP")
+            return (
+                overall: hasDotPlot ? 0.94 : 0.84,
+                bars: [
+                    EventVolatilityBar(id: "fomc_10y", asset: .us10y, moveLabel: hasDotPlot ? "±12 bps" : "±10 bps", intensity: hasDotPlot ? 0.95 : 0.84),
+                    EventVolatilityBar(id: "fomc_spx", asset: .spx, moveLabel: hasDotPlot ? "±1.5%" : "±1.3%", intensity: hasDotPlot ? 0.86 : 0.76),
+                    EventVolatilityBar(id: "fomc_dxy", asset: .dxy, moveLabel: hasDotPlot ? "±0.9%" : "±0.7%", intensity: hasDotPlot ? 0.78 : 0.66)
+                ]
+            )
+        case "US CPI":
+            return (
+                overall: 0.90,
+                bars: [
+                    EventVolatilityBar(id: "cpi_10y", asset: .us10y, moveLabel: "±11 bps", intensity: 0.92),
+                    EventVolatilityBar(id: "cpi_ndx", asset: .ndx, moveLabel: "±1.6%", intensity: 0.88),
+                    EventVolatilityBar(id: "cpi_gold", asset: .gold, moveLabel: "±1.3%", intensity: 0.74)
+                ]
+            )
+        case "US NFP":
+            return (
+                overall: 0.86,
+                bars: [
+                    EventVolatilityBar(id: "nfp_10y", asset: .us10y, moveLabel: "±11 bps", intensity: 0.90),
+                    EventVolatilityBar(id: "nfp_spx", asset: .spx, moveLabel: "±1.2%", intensity: 0.76),
+                    EventVolatilityBar(id: "nfp_dxy", asset: .dxy, moveLabel: "±0.8%", intensity: 0.72)
+                ]
+            )
+        case "BOJ":
+            return (
+                overall: tier == .tier1 ? 0.80 : 0.68,
+                bars: [
+                    EventVolatilityBar(id: "boj_dxy", asset: .dxy, moveLabel: "±0.9%", intensity: 0.82),
+                    EventVolatilityBar(id: "boj_ndx", asset: .ndx, moveLabel: "±1.1%", intensity: 0.70),
+                    EventVolatilityBar(id: "boj_10y", asset: .us10y, moveLabel: "±7 bps", intensity: 0.62)
+                ]
+            )
+        case "CORE PCE":
+            return (
+                overall: tier == .tier1 ? 0.70 : 0.60,
+                bars: [
+                    EventVolatilityBar(id: "pce_10y", asset: .us10y, moveLabel: "±7 bps", intensity: 0.72),
+                    EventVolatilityBar(id: "pce_gold", asset: .gold, moveLabel: "±1.0%", intensity: 0.65),
+                    EventVolatilityBar(id: "pce_spx", asset: .spx, moveLabel: "±0.9%", intensity: 0.56)
+                ]
+            )
+        case "ECB":
+            return (
+                overall: 0.58,
+                bars: [
+                    EventVolatilityBar(id: "ecb_dxy", asset: .dxy, moveLabel: "±0.7%", intensity: 0.68),
+                    EventVolatilityBar(id: "ecb_gold", asset: .gold, moveLabel: "±0.9%", intensity: 0.58),
+                    EventVolatilityBar(id: "ecb_10y", asset: .us10y, moveLabel: "±5 bps", intensity: 0.48)
+                ]
+            )
+        case "NVDA":
+            return (
+                overall: 0.95,
+                bars: [
+                    EventVolatilityBar(id: "nvda_sox", asset: .sox, moveLabel: "±3.4%", intensity: 0.96),
+                    EventVolatilityBar(id: "nvda_ndx", asset: .ndx, moveLabel: "±1.5%", intensity: 0.82),
+                    EventVolatilityBar(id: "nvda_vix", asset: .vix, moveLabel: "±2.1 pts", intensity: 0.74)
+                ]
+            )
+        case "TSM":
+            return (
+                overall: 0.76,
+                bars: [
+                    EventVolatilityBar(id: "tsm_sox", asset: .sox, moveLabel: "±2.5%", intensity: 0.84),
+                    EventVolatilityBar(id: "tsm_ndx", asset: .ndx, moveLabel: "±1.1%", intensity: 0.64),
+                    EventVolatilityBar(id: "tsm_hstech", asset: .hstech, moveLabel: "±1.3%", intensity: 0.68)
+                ]
+            )
+        default:
+            let fallbackBars = assets.prefix(3).enumerated().map { idx, asset in
+                EventVolatilityBar(
+                    id: "\(code)_\(asset.shortTicker)_\(idx)",
+                    asset: asset,
+                    moveLabel: "±1.0%",
+                    intensity: max(0.45, 0.72 - Double(idx) * 0.12)
+                )
+            }
+            return (overall: tier == .tier1 ? 0.78 : 0.56, bars: fallbackBars)
+        }
+    }
+
+    private static func institutionalPrepBullets(
+        code: String,
+        titleEN: String
+    ) -> (en: [String], zh: [String]) {
+        switch code {
+        case "FOMC":
+            let hasDotPlot = titleEN.contains("Dot Plot") || titleEN.contains("SEP")
+            return (
+                en: [
+                    hasDotPlot
+                        ? "Dot Plot & Neutral Rate: Watch median policy-rate dots and long-run r* drift for multi-quarter multiple repricing."
+                        : "Statement Delta: Scan opening-paragraph edits on inflation persistence and labor-market balance.",
+                    "Press Conference Tone: Chair commentary on financial conditions tightness and QT balance-sheet taper pace.",
+                    "Cross-Asset Confirmation: Track 2Y–10Y curve reaction vs DXY knee-jerk reversal during the first 30 minutes."
+                ],
+                zh: [
+                    hasDotPlot
+                        ? "点阵图与中性利率：紧盯中位数利率路径与长期 r* 预期上移/下移对远期估值的影响。"
+                        : "声明措辞变化：重点比对通胀黏性与劳动力市场平衡表述的逐词微调。",
+                    "发布会与缩表节奏：关注美联储主席对金融条件松紧及资产负债表缩减步调的定调。",
+                    "跨资产验证窗口：观察决议后 30 分钟内美债曲线形态与美元指数是否出现假突破反转。"
+                ]
+            )
+        case "US CPI":
+            return (
+                en: [
+                    "Supercore Services Ex-Shelter: Key gauge of domestic wage-driven inflation stickiness watched closely by the Fed.",
+                    "Shelter & Core Goods Lag: Confirm whether OER rent disinflation offsets tariff or supply-chain goods pressure.",
+                    "Real-Yield Spillover: Immediate US10Y spike above +8 bps typically compresses NDX multiples and weighs on Gold."
+                ],
+                zh: [
+                    "超级核心服务通胀（剔除住房）：衡量美国本土薪资驱动通胀黏性的核心锚。",
+                    "房租与核心商品分项：验证 OER 房租回落能否对冲商品端及能源传导压力。",
+                    "实际利率外溢效应：若 10 年美债瞬时上行超 8 bps，往往同步压制纳指估值与黄金。"
+                ]
+            )
+        case "US NFP":
+            return (
+                en: [
+                    "Payrolls Breadth & 2-Month Revisions: Prior-month downward revisions often dominate the headline number.",
+                    "Average Hourly Earnings (MoM/YoY): Wage growth re-acceleration pushes front-end yields higher even on softer hiring.",
+                    "Household Unemployment Rate: Watch Sahm-rule trajectory and labor-force participation shifts for growth regime cues."
+                ],
+                zh: [
+                    "非农广度与前值修正：过去两个月就业数据的上修/下修往往比单月 headline 更具定价权。",
+                    "平均时薪增速（环比/同比）：若薪资重新抬头，即便新增就业偏弱仍将推升短端利率。",
+                    "家庭调查失业率与参与率：观察劳动力供需缺口变化以判断增长象限是否切向防御。"
+                ]
+            )
+        case "BOJ":
+            return (
+                en: [
+                    "Policy Rate & JGB Purchase Taper: Hawkish yield-curve adjustments push global term premiums higher.",
+                    "Yen Carry-Trade Sensitivity: Rapid USD/JPY appreciation can trigger forced cross-asset deleveraging in NDX and BTC.",
+                    "Outlook Report Revisions: Track FY inflation projections above 2.0% and spring wage negotiation momentum."
+                ],
+                zh: [
+                    "政策利率与购债缩减：日央行鹰派表态将直接抬升全球无风险长端期限溢价。",
+                    "日元套息平仓外溢：日元急升易触发跨市场融资链去杠杆，迅速波及纳指与比特币。",
+                    "通胀展望与薪资循环：关注核心 CPI 预测上调幅度及企业涨薪传导的持续性。"
+                ]
+            )
+        case "CORE PCE":
+            return (
+                en: [
+                    "Healthcare & Financial Services Weights: Key components diverging from CPI that drive Fed Core PCE prints.",
+                    "3M & 6M Annualized Run-Rate: Markets price the annualized momentum trajectory relative to the 2.0% mandate.",
+                    "Liquidity Backdrop: Late-month positioning can amplify 10Y Treasury and Gold intraday tails on ±0.1% misses."
+                ],
+                zh: [
+                    "医疗与金融服务权重差异：核心 PCE 与 CPI 的结构差异往往带来超预期惊喜或惊吓。",
+                    "3个月/6个月年化折率：机构更看重短周期年化斜率是否稳定向 2.0% 目标收敛。",
+                    "月末流动性放大效应：盘口偏薄时段，±0.1% 的偏差即可放大美债与黄金日内波幅。"
+                ]
+            )
+        case "ECB":
+            return (
+                en: [
+                    "ECB–Fed Policy Divergence: Widening transatlantic rate spreads steer EUR/USD and the US Dollar Index (DXY).",
+                    "Services Inflation & Wage Tracker: Determines pace of successive policy-rate adjustments across the Eurozone.",
+                    "Sovereign Spread Stability: Monitor peripheral European bond yields alongside EUR-denominated Gold demand."
+                ],
+                zh: [
+                    "欧美货币政策剪刀差：欧央行与美联储利差预期直接主导欧元及美元指数方向。",
+                    "欧元区服务通胀与薪资增速：决定后续降息或观望路径的斜率与终点。",
+                    "主权债利差稳定性：关注边缘国债利差波动及欧洲资金对黄金的避险配置节奏。"
+                ]
+            )
+        case "NVDA":
+            return (
+                en: [
+                    "Data-Center Architecture Ramp: Next-generation GPU rack delivery cadence and gross-margin floor guidance.",
+                    "Hyperscaler & Sovereign AI CapEx: Visibility into multi-quarter cloud demand sustains SOX leadership over SPX.",
+                    "Implied Options Move: Post-earnings volatility crush or breakaway sets global AI risk appetite across NDX & VIX."
+                ],
+                zh: [
+                    "数据中心新架构爬坡：新一代算力机柜出货节奏与毛利率底线指引是核心焦点。",
+                    "云巨头与主权 AI 资本开支：订单能见度决定费城半导体能否继续跑赢标普大盘。",
+                    "期权隐含波幅外溢：盘后波动率释放将直接牵动纳指 100、VIX 与全球科技风险偏好。"
+                ]
+            )
+        case "TSM":
+            return (
+                en: [
+                    "Leading-Edge N2 / N3 Utilization: Wafer pricing power and AI accelerator share of total foundry revenue.",
+                    "CoWoS Advanced Packaging CapEx: Annual capital-expenditure guidance leads semiconductor equipment demand.",
+                    "Asia & Global Tech Read-Through: Directly anchors SOX momentum and offshore HSTECH hardware sentiment."
+                ],
+                zh: [
+                    "2nm/3nm 先进制程稼动率：晶圆定价权与 AI 加速芯片营收占比反映真实算力需求。",
+                    "CoWoS 先进封装与年度 CapEx：资本开支上修/下修领先反映全球半导体设备周期。",
+                    "跨太平洋科技联动：业绩指引直接牵动费城半导体与离岸港股科技供应链情绪。"
+                ]
+            )
+        default:
+            return (
+                en: [
+                    "Headline vs Core Surprise: Compare consensus expectations against underlying trend components.",
+                    "Rates & Dollar First-Order Move: Watch US10Y and DXY during the opening 15-minute price-discovery window.",
+                    "Cross-Asset Regime Confirmation: Verify whether equities and volatility confirm the bond-market signal."
+                ],
+                zh: [
+                    "预期差与核心分项：重点对比市场一致预期与核心趋势分项的偏离幅度。",
+                    "利率与美元第一反应：紧盯数据公布后 15 分钟内美债收益率与美元指数方向。",
+                    "跨资产共振验证：确认权益与波动率是否与债市定价发出同向宏观信号。"
+                ]
+            )
+        }
     }
 }
 

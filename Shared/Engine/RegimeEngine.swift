@@ -1,6 +1,15 @@
 import Foundation
 
 public enum RegimeEngine: Sendable {
+    private struct CoreScores {
+        let liquidityScore: Double
+        let growthScore: Double
+        let stressScore: Double
+        let coordinate: QuadrantCoordinate
+        let regime: MacroRegime
+        let confidence: Double
+    }
+
     public static func evaluate(snapshot: MarketSnapshot, now: Date = Date()) -> RegimeAssessment {
         let map = snapshot.quoteMap
 
@@ -15,6 +24,51 @@ public enum RegimeEngine: Sendable {
         let spx = priceAndChanges(for: .spx, in: map)
         let hstech = priceAndChanges(for: .hstech, in: map)
 
+        let core = evaluateCore(
+            tnx: tnx, dxy: dxy, vix: vix, gold: gold, wti: wti,
+            ndx: ndx, sox: sox, btc: btc, spx: spx, hstech: hstech
+        )
+
+        let divergences = detectDivergences(
+            tnx: tnx,
+            dxy: dxy,
+            vix: vix,
+            gold: gold,
+            wti: wti,
+            ndx: ndx,
+            sox: sox,
+            btc: btc,
+            spx: spx,
+            hstech: hstech
+        )
+
+        let trajectory = computeTrajectory(snapshot: snapshot, current: core)
+
+        return RegimeAssessment(
+            regime: core.regime,
+            liquidityScore: core.liquidityScore,
+            growthScore: core.growthScore,
+            stressScore: core.stressScore,
+            coordinate: core.coordinate,
+            confidence: core.confidence,
+            divergences: divergences,
+            trajectory: trajectory,
+            evaluatedAt: now
+        )
+    }
+
+    private static func evaluateCore(
+        tnx: Metrics,
+        dxy: Metrics,
+        vix: Metrics,
+        gold: Metrics,
+        wti: Metrics,
+        ndx: Metrics,
+        sox: Metrics,
+        btc: Metrics,
+        spx: Metrics,
+        hstech: Metrics
+    ) -> CoreScores {
         // 1. Global Liquidity Score (0...100): higher = easier dollar & funding conditions
         let yieldLevelTerm = (4.25 - tnx.price) * 14.5
         let yieldTrendTerm = clamp(-tnx.change30D * 1.1, min: -12.0, max: 12.0)
@@ -75,29 +129,122 @@ public enum RegimeEngine: Sendable {
         let distanceFromOrigin = hypot(xCoord, yCoord)
         let confidence = clamp(54.0 + distanceFromOrigin * 42.0, min: 52.0, max: 96.0)
 
-        let divergences = detectDivergences(
-            tnx: tnx,
-            dxy: dxy,
-            vix: vix,
-            gold: gold,
-            wti: wti,
-            ndx: ndx,
-            sox: sox,
-            btc: btc,
-            spx: spx,
-            hstech: hstech
-        )
-
-        return RegimeAssessment(
-            regime: regime,
+        return CoreScores(
             liquidityScore: liquidityScore,
             growthScore: growthScore,
             stressScore: stressScore,
             coordinate: coordinate,
-            confidence: confidence,
-            divergences: divergences,
-            evaluatedAt: now
+            regime: regime,
+            confidence: confidence
         )
+    }
+
+    private struct TrajectoryCheckpointSpec {
+        let id: String
+        let daysAgo: Int
+        let fraction: Double
+        let labelEN: String
+        let labelZH: String
+    }
+
+    private static let trajectorySpecs: [TrajectoryCheckpointSpec] = [
+        TrajectoryCheckpointSpec(id: "t_28d", daysAgo: 28, fraction: 0.00, labelEN: "T-28d", labelZH: "28日前"),
+        TrajectoryCheckpointSpec(id: "t_21d", daysAgo: 21, fraction: 0.25, labelEN: "T-21d", labelZH: "21日前"),
+        TrajectoryCheckpointSpec(id: "t_14d", daysAgo: 14, fraction: 0.50, labelEN: "T-14d", labelZH: "14日前"),
+        TrajectoryCheckpointSpec(id: "t_7d", daysAgo: 7, fraction: 0.75, labelEN: "T-7d", labelZH: "7日前"),
+        TrajectoryCheckpointSpec(id: "t_3d", daysAgo: 3, fraction: 0.88, labelEN: "T-3d", labelZH: "3日前"),
+        TrajectoryCheckpointSpec(id: "today", daysAgo: 0, fraction: 1.00, labelEN: "Today", labelZH: "今日")
+    ]
+
+    /// Computes a deterministic 6-checkpoint 30-day regime trajectory trail derived directly
+    /// from the 10 benchmarks' 30D closing histories, terminating identically at `current`.
+    private static func computeTrajectory(
+        snapshot: MarketSnapshot,
+        current: CoreScores
+    ) -> [RegimeTrajectoryPoint] {
+        let map = snapshot.quoteMap
+        let seriesByAsset: [MacroAssetID: [Double]] = Dictionary(
+            uniqueKeysWithValues: MacroAssetID.allCases.map { asset in
+                let rawHistory = (map[asset]?.history ?? []).map(\.close).filter { $0.isFinite && $0 > 0 }
+                if rawHistory.count >= 2 {
+                    return (asset, rawHistory)
+                }
+                return (asset, asset.fallback30DCloses)
+            }
+        )
+
+        return trajectorySpecs.map { spec in
+            if spec.daysAgo == 0 {
+                return RegimeTrajectoryPoint(
+                    id: spec.id,
+                    daysAgo: 0,
+                    labelEN: spec.labelEN,
+                    labelZH: spec.labelZH,
+                    coordinate: current.coordinate,
+                    regime: current.regime,
+                    liquidityScore: current.liquidityScore,
+                    growthScore: current.growthScore,
+                    stressScore: current.stressScore
+                )
+            }
+
+            let tnx = sampledMetrics(for: .us10y, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let dxy = sampledMetrics(for: .dxy, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let vix = sampledMetrics(for: .vix, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let gold = sampledMetrics(for: .gold, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let wti = sampledMetrics(for: .wti, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let ndx = sampledMetrics(for: .ndx, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let sox = sampledMetrics(for: .sox, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let btc = sampledMetrics(for: .btc, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let spx = sampledMetrics(for: .spx, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let hstech = sampledMetrics(for: .hstech, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+
+            let scores = evaluateCore(
+                tnx: tnx, dxy: dxy, vix: vix, gold: gold, wti: wti,
+                ndx: ndx, sox: sox, btc: btc, spx: spx, hstech: hstech
+            )
+
+            return RegimeTrajectoryPoint(
+                id: spec.id,
+                daysAgo: spec.daysAgo,
+                labelEN: spec.labelEN,
+                labelZH: spec.labelZH,
+                coordinate: scores.coordinate,
+                regime: scores.regime,
+                liquidityScore: scores.liquidityScore,
+                growthScore: scores.growthScore,
+                stressScore: scores.stressScore
+            )
+        }
+    }
+
+    private static func sampledMetrics(
+        for asset: MacroAssetID,
+        fraction: Double,
+        seriesByAsset: [MacroAssetID: [Double]]
+    ) -> Metrics {
+        let series = seriesByAsset[asset] ?? asset.fallback30DCloses
+        guard !series.isEmpty else {
+            return Metrics(price: asset.fallbackPrice, change1D: 0, change30D: 0, bps1D: 0)
+        }
+        let price = interpolateSeries(series, at: fraction)
+        let prevFraction = max(0.0, fraction - (1.0 / Double(max(series.count - 1, 1))))
+        let prevPrice = interpolateSeries(series, at: prevFraction)
+        let startPrice = series[0]
+
+        let c1 = prevPrice > 0 ? ((price - prevPrice) / prevPrice) * 100.0 : 0.0
+        let c30 = startPrice > 0 ? ((price - startPrice) / startPrice) * 100.0 : 0.0
+        return Metrics(price: price, change1D: c1, change30D: c30, bps1D: (price - prevPrice) * 100.0)
+    }
+
+    private static func interpolateSeries(_ series: [Double], at fraction: Double) -> Double {
+        guard series.count > 1 else { return series.first ?? 0.0 }
+        let f = clamp(fraction, min: 0.0, max: 1.0)
+        let scaled = f * Double(series.count - 1)
+        let lowIdx = Int(floor(scaled))
+        let highIdx = min(lowIdx + 1, series.count - 1)
+        let t = scaled - Double(lowIdx)
+        return series[lowIdx] * (1.0 - t) + series[highIdx] * t
     }
 
     private struct Metrics {

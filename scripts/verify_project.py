@@ -208,6 +208,15 @@ def check_force_unwraps_and_banned_apis(code: str, raw: str, rel_path: str, repo
         if re.search(r"\.foregroundColor\(", line):
             report.warn(f"{rel_path}:{idx}: Prefer .foregroundStyle() over deprecated .foregroundColor()")
 
+    # Invalid SwiftUI .frame(...) overload scan: mixing fixed (width:/height:) with flexible (min/ideal/max Width/Height)
+    for m in re.finditer(r"\.frame\(([^()]*)\)", code):
+        args = m.group(1)
+        has_fixed = bool(re.search(r"(?<![A-Za-z])(?:width|height)\s*:", args))
+        has_flex = bool(re.search(r"\b(?:minWidth|idealWidth|maxWidth|minHeight|idealHeight|maxHeight)\s*:", args))
+        if has_fixed and has_flex:
+            ln = code[: m.start()].count("\n") + 1
+            report.fail(f"{rel_path}:{ln}: Invalid SwiftUI .frame() mixing fixed width/height with flexible min/ideal/max args: '{args.strip()}'")
+
     # Secret pattern scan on raw source
     secret_patterns = [
         (r"BEGIN PRIVATE KEY", "Hardcoded private key"),
@@ -354,14 +363,19 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
     # 2. Verify static member calls on key project types resolve to real declarations
     checked_static_types = [
         "ObsidianTheme",
+        "PosterTheme",
         "MacroFormatting",
         "SnapshotStore",
         "RegimeEngine",
+        "TechnicalIndicators",
         "StressEngine",
+        "CustomScenarioStore",
+        "EducationalAssetMix",
         "MacroDataService",
         "MacroEventSchedule",
         "MacroNotificationHelper",
         "MacroAssetID",
+        "ChartTimeframe",
         "ShockParameters",
     ]
     swift_builtins = {"self", "Self", "Type", "allCases", "init"}
@@ -416,10 +430,26 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
     # 6. Verify every accessibilityIdentifier queried in UITests exists in Views
     view_sources = "\n".join(f.read_text(encoding="utf-8") for f in groups["Sources"] if "Views" in f.parts)
     ui_test_sources = "\n".join(f.read_text(encoding="utf-8") for f in groups["UITests"])
-    queried_ids = set(re.findall(r'\["([a-z0-9_\-]+)"\]', ui_test_sources))
+    queried_ids = set(re.findall(r'\["([A-Za-z0-9_\-]+)"\]', ui_test_sources))
     # Dynamic identifier prefixes supported by Views
-    dynamic_prefixes = ("asset_tile_", "preset_", "lang_option_", "event_reminder_")
+    dynamic_prefixes = (
+        "asset_tile_",
+        "heatmap_tile_",
+        "pin_tile_",
+        "preset_",
+        "saved_scenario_",
+        "lang_option_",
+        "event_reminder_",
+        "event_brief_toggle_",
+        "poster_theme_",
+        "sheet_poster_theme_",
+        "chart_tf_",
+    )
+    # Tab labels are localized visible strings, not accessibilityIdentifiers
+    tab_labels = {"Brief", "Stress Lab", "Calendar", "Radar"}
     for qid in sorted(queried_ids):
+        if qid in tab_labels:
+            continue
         if any(qid.startswith(p) for p in dynamic_prefixes):
             prefix = next(p for p in dynamic_prefixes if qid.startswith(p))
             if prefix not in view_sources:
@@ -440,6 +470,7 @@ def verify_concurrency_and_localization(groups: Dict[str, List[Path]], report: V
         ROOT / "Shared/Models/MacroAsset.swift",
         ROOT / "Shared/Models/RegimeModels.swift",
         ROOT / "Shared/Engine/RegimeEngine.swift",
+        ROOT / "Shared/Engine/TechnicalIndicators.swift",
         ROOT / "Shared/Persistence/SnapshotStore.swift",
         ROOT / "Shared/Utilities/MacroFormatting.swift",
         ROOT / "Sources/Localization/L10n.swift",
@@ -735,6 +766,36 @@ def verify_live_yahoo_schema(report: VerificationReport) -> None:
         report.warn("Live network feeds unavailable in sandbox environment; offline baseline fallback verified")
 
 
+def verify_wave2a_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
+    """Verifies Wave 2A (R49-R81) horological instrument features and >=28 unit tests."""
+    regime_models = (ROOT / "Shared/Models/RegimeModels.swift").read_text(encoding="utf-8")
+    regime_engine = (ROOT / "Shared/Engine/RegimeEngine.swift").read_text(encoding="utf-8")
+    stress_engine = (ROOT / "Sources/Engine/StressEngine.swift").read_text(encoding="utf-8")
+    theme_src = (ROOT / "Sources/DesignSystem/ObsidianTheme.swift").read_text(encoding="utf-8")
+    tests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["Tests"])
+
+    checks = [
+        ("RegimeTrajectoryPoint" in regime_models and "computeTrajectory" in regime_engine,
+         "30D Regime Trajectory Trail missing from Shared RegimeEngine"),
+        ("dxyShockPercent" in stress_engine and "EducationalAssetMix" in stress_engine and "CustomScenarioStore" in stress_engine,
+         "4-Factor DXY / Educational Mix / CustomScenarioStore missing from StressEngine"),
+        (all(t in theme_src for t in ("case obsidianGold", "case editorialIvory", "case midnightEmerald")),
+         "PosterTheme missing one or more required executive themes"),
+    ]
+    for ok_flag, err_msg in checks:
+        if not ok_flag:
+            report.fail(err_msg)
+
+    test_methods = re.findall(r"\bfunc\s+(test[A-Za-z0-9_]+)\s*\(", tests_src)
+    if len(test_methods) < 28:
+        report.fail(f"Expected >=28 unit tests in MacroPulseTests, found {len(test_methods)}")
+    else:
+        report.ok(
+            f"Wave 2A invariants verified: 30D trajectory trail, 4-factor DXY + mix + saved scenarios, "
+            f"3 poster themes, and {len(test_methods)} unit tests"
+        )
+
+
 def main() -> int:
     report = VerificationReport()
     verify_project_yml(report)
@@ -751,12 +812,13 @@ def main() -> int:
         check_balanced_delimiters(code, rel, report)
         check_force_unwraps_and_banned_apis(code, raw, rel, report)
 
-    report.ok(f"Lexical, delimiter balance, zero-force-unwrap & API audit checked across {len(all_swift)} Swift files")
+    report.ok(f"Lexical, delimiter balance, SwiftUI .frame overload, zero-force-unwrap & API audit checked across {len(all_swift)} Swift files")
 
     verify_cross_file_symbols(groups, report)
     verify_concurrency_and_localization(groups, report)
     verify_plists_assets_and_metadata(report)
     verify_quantitative_engines(report)
+    verify_wave2a_invariants(groups, report)
     verify_live_yahoo_schema(report)
 
     print("=" * 72)

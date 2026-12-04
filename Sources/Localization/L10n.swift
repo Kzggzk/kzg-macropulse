@@ -257,4 +257,58 @@ public struct L10n: Hashable, Sendable {
             zh: "长按主屏幕或锁屏界面添加“宏观脉搏”小组件，随时一眼掌握宏观象限与美债10年、VIX、标普实时脉搏。"
         )
     }
+
+    // MARK: - Wave 2A (R49-R81) Horology Instrument Additions
+
+    public var trajectoryTrailBadge: String { text("30D TRAIL", zh: "30日轨迹") }
+    public var radarModeGrid: String { text("Grid", zh: "网格") }
+    public var radarModeHeatmap: String { text("Heatmap", zh: "热力图") }
+    public var pinnedSectionTag: String { text("PINNED", zh: "置顶自选") }
+    public var pinAssetAction: String { text("Pin", zh: "置顶") }
+    public var pinnedAssetAction: String { text("Pinned", zh: "已置顶") }
+    public var unpinAssetAction: String { text("Unpin", zh: "取消置顶") }
+    public var heatmapHint: String { text("Color intensity scales with move magnitude · Tap any tile to inspect", zh: "色阶深度映射涨跌幅强度 · 轻点任意方块进入详情") }
+
+    public var ema20Label: String { text("20D EMA", zh: "20日均线") }
+    public var fromStartLabel: String { text("FROM START", zh: "区间涨跌") }
+    public var timeframeLiveTag: String { text("LIVE SERIES", zh: "实时序列") }
+    public var timeframeOfflineTag: String { text("MODEL CURVE", zh: "离线基准曲线") }
+    public var loadingSeriesLabel: String { text("Syncing series...", zh: "同步历史序列...") }
+
+    public var dxyShockLabel: String { text("US Dollar Index (DXY) Shock", zh: "美元指数 (DXY) 冲击") }
+    public var savedScenariosTitle: String { text("SAVED CUSTOM SCENARIOS", zh: "自定义情景存档") }
+    public var saveScenarioButton: String { text("Save Setup", zh: "保存情景") }
+    public var scenarioNamePlaceholder: String { text("Name this shock setup (e.g. Tariff Spike)", zh: "命名当前冲击组合（如：强美元紧缩）") }
+    public var confirmSaveButton: String { text("Save", zh: "保存") }
+    public var cancelButton: String { text("Cancel", zh: "取消") }
+    public var savedCountLimitNote: String { text("Up to 5 custom setups stored locally", zh: "本地最多保存 5 组自定义情景") }
+    public var customScenarioDefaultPrefix: String { text("Custom Setup", zh: "自定义情景") }
+
+    public var mixSimulatorTitle: String { text("EDUCATIONAL MIX SENSITIVITY", zh: "教学多资产配比敏感度模拟") }
+    public var mixSimulatorSubtitle: String { text("Auto-normalized to 100% · Educational research only", zh: "自动归一化至 100% · 仅供宏观教学研究") }
+    public var mixEquitiesLabel: String { text("Equities / Tech", zh: "权益 / 科技") }
+    public var mixCommoditiesLabel: String { text("Gold / Commodities", zh: "黄金 / 大宗商品") }
+    public var mixTreasuriesLabel: String { text("Treasuries / Cash", zh: "美债 / 现金") }
+    public var mixDigitalLabel: String { text("Digital Assets", zh: "数字资产") }
+    public var mixEstimatedImpactLabel: String { text("SIMULATED MIX SHIFT", zh: "模拟组合变动") }
+    public var mixResetButton: String { text("Default 40/20/30/10", zh: "恢复默认配比") }
+    public var mixDisclaimerCaption: String {
+        text(
+            "Illustrative beta-weighted sensitivity using macro benchmark proxies only. Not personalized allocation or investment advice.",
+            zh: "基于宏观基准 Beta 代理测算的示意性敏感度，不构成任何个性化资产配置或投资建议。"
+        )
+    }
+
+    public var volImpactMeterLabel: String { text("VOLATILITY IMPACT", zh: "历史波动烈度") }
+    public var whatToWatchExpand: String { text("What to Watch", zh: "焦点清单") }
+    public var whatToWatchCollapse: String { text("Hide Checklist", zh: "收起清单") }
+    public var prepBriefHeader: String { text("INSTITUTIONAL PREP CHECKLIST", zh: "机构交易前瞻清单") }
+
+    public var posterThemeTitle: String { text("EDITION THEME", zh: "简报装帧主题") }
+    public var widgetShowcaseTitle: String { text("LIVE WIDGET PREVIEW", zh: "桌面与锁屏小组件实时预览") }
+    public var widgetShowcaseSubtitle: String { text("Preview how MacroPulse appears on your Home & Lock Screen", zh: "提前预览当前行情在主屏幕与锁屏上的实时形态") }
+    public var widgetSizeSmall: String { text("Small", zh: "小号桌面") }
+    public var widgetSizeMedium: String { text("Medium", zh: "中号桌面") }
+    public var widgetSizeLock: String { text("Lock Screen", zh: "锁屏组件") }
 }
+

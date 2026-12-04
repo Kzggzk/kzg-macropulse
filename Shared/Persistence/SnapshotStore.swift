@@ -98,6 +98,7 @@ public enum SnapshotStore: Sendable {
     }
 
     private static let languageStorageKey = "com.kzg.macropulse.language.v1"
+    private static let pinnedAssetsStorageKey = "com.kzg.macropulse.pinnedAssets.v1"
 
     public static func saveLanguageRaw(_ rawValue: String) {
         UserDefaults.standard.set(rawValue, forKey: languageStorageKey)
@@ -114,6 +115,35 @@ public enum SnapshotStore: Sendable {
         return UserDefaults.standard.string(forKey: languageStorageKey)
     }
 
+    public static func savePinnedAssets(
+        _ assets: [MacroAssetID],
+        defaults: UserDefaults = .standard
+    ) {
+        var seen = Set<MacroAssetID>()
+        let unique = assets.filter { seen.insert($0).inserted }
+        let raw = unique.map(\.rawValue)
+        defaults.set(raw, forKey: pinnedAssetsStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(raw, forKey: pinnedAssetsStorageKey)
+        }
+    }
+
+    public static func loadPinnedAssets(
+        defaults: UserDefaults = .standard
+    ) -> [MacroAssetID] {
+        let rawList: [String]?
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let shared = sharedDefaults.stringArray(forKey: pinnedAssetsStorageKey) {
+            rawList = shared
+        } else {
+            rawList = defaults.stringArray(forKey: pinnedAssetsStorageKey)
+        }
+        guard let rawList else { return [] }
+        var seen = Set<MacroAssetID>()
+        return rawList.compactMap { MacroAssetID(rawValue: $0) }.filter { seen.insert($0).inserted }
+    }
+
     /// Only accesses the App Group suite when the provisioning container actually exists on this build.
     private static func provisionedSharedDefaults() -> UserDefaults? {
         guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) != nil else {
@@ -122,3 +152,4 @@ public enum SnapshotStore: Sendable {
         return UserDefaults(suiteName: appGroupIdentifier)
     }
 }
+

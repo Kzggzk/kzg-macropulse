@@ -147,6 +147,44 @@ public struct DivergenceSignal: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+public struct RegimeTrajectoryPoint: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let daysAgo: Int
+    public let labelEN: String
+    public let labelZH: String
+    public let coordinate: QuadrantCoordinate
+    public let regime: MacroRegime
+    public let liquidityScore: Double
+    public let growthScore: Double
+    public let stressScore: Double
+
+    public init(
+        id: String,
+        daysAgo: Int,
+        labelEN: String,
+        labelZH: String,
+        coordinate: QuadrantCoordinate,
+        regime: MacroRegime,
+        liquidityScore: Double,
+        growthScore: Double,
+        stressScore: Double
+    ) {
+        self.id = id
+        self.daysAgo = daysAgo
+        self.labelEN = labelEN
+        self.labelZH = labelZH
+        self.coordinate = coordinate
+        self.regime = regime
+        self.liquidityScore = liquidityScore
+        self.growthScore = growthScore
+        self.stressScore = stressScore
+    }
+
+    public func label(isChinese: Bool) -> String {
+        isChinese ? labelZH : labelEN
+    }
+}
+
 public struct RegimeAssessment: Codable, Hashable, Sendable {
     public let regime: MacroRegime
     public let liquidityScore: Double
@@ -155,6 +193,7 @@ public struct RegimeAssessment: Codable, Hashable, Sendable {
     public let coordinate: QuadrantCoordinate
     public let confidence: Double
     public let divergences: [DivergenceSignal]
+    public let trajectory: [RegimeTrajectoryPoint]
     public let evaluatedAt: Date
 
     public init(
@@ -165,6 +204,7 @@ public struct RegimeAssessment: Codable, Hashable, Sendable {
         coordinate: QuadrantCoordinate,
         confidence: Double,
         divergences: [DivergenceSignal],
+        trajectory: [RegimeTrajectoryPoint] = [],
         evaluatedAt: Date
     ) {
         self.regime = regime
@@ -174,6 +214,8 @@ public struct RegimeAssessment: Codable, Hashable, Sendable {
         self.coordinate = coordinate
         self.confidence = confidence
         self.divergences = divergences
+        self.trajectory = trajectory
         self.evaluatedAt = evaluatedAt
     }
 }
+

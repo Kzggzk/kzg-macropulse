@@ -404,6 +404,297 @@ final class MacroPulseTests: XCTestCase {
         )
     }
 
+    // MARK: - Wave 2A (R49-R81) Tests: 30D Trajectory, 4-Factor DXY, Mix, EMA, Multi-TF, Themes
+
+    func testRegimeEngine30DTrajectoryTrailDeterminismAndEndpointAlignment() {
+        let now = Date(timeIntervalSince1970: 1_796_909_400)
+        let baseline = SnapshotStore.baselineSnapshot(now: now)
+        let firstEval = RegimeEngine.evaluate(snapshot: baseline, now: now)
+        let secondEval = RegimeEngine.evaluate(snapshot: baseline, now: now)
+
+        XCTAssertEqual(firstEval.trajectory, secondEval.trajectory)
+        XCTAssertEqual(firstEval.trajectory.count, 6)
+        XCTAssertEqual(firstEval.trajectory.map(\.daysAgo), [28, 21, 14, 7, 3, 0])
+
+        for stop in firstEval.trajectory {
+            XCTAssertFalse(stop.label(isChinese: false).isEmpty)
+            XCTAssertFalse(stop.label(isChinese: true).isEmpty)
+            XCTAssertTrue((-1.0...1.0).contains(stop.coordinate.x))
+            XCTAssertTrue((-1.0...1.0).contains(stop.coordinate.y))
+            XCTAssertTrue((0.0...100.0).contains(stop.liquidityScore))
+            XCTAssertTrue((-100.0...100.0).contains(stop.growthScore))
+            XCTAssertTrue((0.0...100.0).contains(stop.stressScore))
+        }
+
+        XCTAssertEqual(firstEval.trajectory.last?.coordinate, firstEval.coordinate)
+        XCTAssertEqual(firstEval.trajectory.last?.regime, firstEval.regime)
+    }
+
+    func testRegimeEngineTrajectoryHandlesShortHistoryGracefully() {
+        let shortSnap = makeSyntheticSnapshot(
+            us10y: (4.10, -0.04, -3.0),
+            dxy: (100.5, -0.3, -2.0),
+            vix: (14.5, -0.5, -8.0),
+            gold: (3800.0, 15.0, 4.0),
+            wti: (76.0, 0.4, 1.5),
+            ndx: (28800.0, 210.0, 6.0),
+            sox: (10800.0, 140.0, 9.0),
+            btc: (76000.0, 1500.0, 12.0),
+            spx: (7750.0, 42.0, 5.0),
+            hstech: (4.10, 0.05, 6.0)
+        )
+        let assessment = RegimeEngine.evaluate(snapshot: shortSnap)
+        XCTAssertEqual(assessment.trajectory.count, 6)
+        XCTAssertEqual(assessment.trajectory.last?.coordinate, assessment.coordinate)
+        XCTAssertEqual(assessment.trajectory.last?.regime, .expansion)
+    }
+
+    func testStressEngineFourthFactorDXYShockDirectionality() {
+        let snapshot = SnapshotStore.baselineSnapshot()
+        let dollarSurge = ShockParameters(
+            rateShockBps: 0,
+            oilShockPercent: 0,
+            vixShockPoints: 0,
+            dxyShockPercent: 5.0
+        )
+        let result = StressEngine.simulate(snapshot: snapshot, shocks: dollarSurge)
+        let byAsset = Dictionary(uniqueKeysWithValues: result.impulses.map { ($0.asset, $0) })
+
+        XCTAssertGreaterThan(byAsset[.dxy]?.projectedReturnPercent ?? 0, 4.0)
+        XCTAssertLessThan(byAsset[.gold]?.projectedReturnPercent ?? 0, -4.0)
+        XCTAssertLessThan(byAsset[.btc]?.projectedReturnPercent ?? 0, -5.5)
+        XCTAssertLessThan(byAsset[.hstech]?.projectedReturnPercent ?? 0, -5.0)
+        XCTAssertGreaterThan(byAsset[.vix]?.projectedAbsoluteChange ?? 0, 0.8)
+        XCTAssertLessThan(byAsset[.gold]?.dxyContribution ?? 0, -5.0)
+    }
+
+    func testStressEngine4FactorExtremeCombinedShocksStayFiniteAndPositive() {
+        let snapshot = SnapshotStore.baselineSnapshot()
+        let extremeTight = ShockParameters(rateShockBps: 150, oilShockPercent: 60, vixShockPoints: 35, dxyShockPercent: 10)
+        let extremeEase = ShockParameters(rateShockBps: -150, oilShockPercent: -40, vixShockPoints: -10, dxyShockPercent: -10)
+
+        for shock in [extremeTight, extremeEase] {
+            let result = StressEngine.simulate(snapshot: snapshot, shocks: shock)
+            for impulse in result.impulses {
+                XCTAssertTrue(impulse.projectedPrice.isFinite)
+                XCTAssertGreaterThan(impulse.projectedPrice, 0.0)
+                XCTAssertTrue(impulse.projectedReturnPercent.isFinite)
+                XCTAssertTrue(impulse.dxyContribution.isFinite)
+                if impulse.asset == .us10y {
+                    XCTAssertTrue((0.50...12.0).contains(impulse.projectedPrice))
+                }
+                if impulse.asset == .vix {
+                    XCTAssertTrue((9.0...85.0).contains(impulse.projectedPrice))
+                }
+            }
+        }
+    }
+
+    func testEducationalAssetMixNormalizationAndBucketRebalancing() {
+        XCTAssertEqual(EducationalAssetMix.balancedDefault.totalWeight, 100.0, accuracy: 1e-6)
+
+        let zeroMix = EducationalAssetMix(equitiesTech: 0, goldCommodities: 0, treasuriesCash: 0, digitalAssets: 0).normalized()
+        XCTAssertEqual(zeroMix.totalWeight, 100.0, accuracy: 1e-6)
+        XCTAssertEqual(zeroMix.equitiesTech, 25.0, accuracy: 1e-6)
+
+        var mix = EducationalAssetMix.balancedDefault
+        mix = mix.updating(.equitiesTech, to: 65.0)
+        XCTAssertEqual(mix.totalWeight, 100.0, accuracy: 1e-6)
+        XCTAssertEqual(mix.equitiesTech, 65.0, accuracy: 1e-6)
+
+        mix = mix.updating(.treasuriesCash, to: 100.0)
+        XCTAssertEqual(mix.totalWeight, 100.0, accuracy: 1e-6)
+        XCTAssertEqual(mix.treasuriesCash, 100.0, accuracy: 1e-6)
+        XCTAssertEqual(mix.equitiesTech, 0.0, accuracy: 1e-6)
+
+        // Updating away from a 100% single-bucket state must distribute remainder cleanly across the other 3 buckets
+        mix = mix.updating(.treasuriesCash, to: 40.0)
+        XCTAssertEqual(mix.totalWeight, 100.0, accuracy: 1e-6)
+        XCTAssertEqual(mix.equitiesTech, 20.0, accuracy: 1e-6)
+    }
+
+    func testEducationalMixSensitivityReflectsShockDirectionAndDefensiveBuffer() {
+        let snapshot = SnapshotStore.baselineSnapshot()
+        let hawkishSim = StressEngine.simulate(snapshot: snapshot, shocks: StressEngine.presets[0].shocks)
+        let aggressive = EducationalAssetMix(equitiesTech: 70, goldCommodities: 0, treasuriesCash: 0, digitalAssets: 30)
+        let defensive = EducationalAssetMix(equitiesTech: 15, goldCommodities: 25, treasuriesCash: 60, digitalAssets: 0)
+
+        let aggRes = StressEngine.simulateEducationalMix(mix: aggressive, simulation: hawkishSim)
+        let defRes = StressEngine.simulateEducationalMix(mix: defensive, simulation: hawkishSim)
+
+        XCTAssertLessThan(aggRes.totalImpactPercent, defRes.totalImpactPercent)
+        let sumComponents = aggRes.equitiesContribution
+            + aggRes.commoditiesContribution
+            + aggRes.treasuriesContribution
+            + aggRes.digitalContribution
+        XCTAssertEqual(aggRes.totalImpactPercent, sumComponents, accuracy: 1e-6)
+
+        let pivotSim = StressEngine.simulate(snapshot: snapshot, shocks: StressEngine.presets[3].shocks)
+        let pivotRes = StressEngine.simulateEducationalMix(mix: .balancedDefault, simulation: pivotSim)
+        XCTAssertGreaterThan(pivotRes.totalImpactPercent, 0.0)
+    }
+
+    func testCustomScenarioPersistenceCapacityAndDeletion() throws {
+        let suiteName = "com.kzg.macropulse.tests.scenarios.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        var list: [SavedStressScenario] = []
+        for idx in 1...7 {
+            let shock = ShockParameters(
+                rateShockBps: Double(idx * 10),
+                oilShockPercent: Double(idx * 2),
+                vixShockPoints: Double(idx),
+                dxyShockPercent: Double(idx) * 0.5
+            )
+            list = CustomScenarioStore.upsert(
+                name: "Scenario \(idx)",
+                shocks: shock,
+                existing: list,
+                defaults: defaults
+            )
+        }
+
+        XCTAssertEqual(list.count, CustomScenarioStore.maxSavedCount)
+        let reloaded = CustomScenarioStore.load(defaults: defaults)
+        XCTAssertEqual(reloaded.count, 5)
+        XCTAssertEqual(reloaded.first?.name, "Scenario 7")
+        XCTAssertEqual(reloaded.first?.shocks.dxyShockPercent ?? 0, 3.5, accuracy: 1e-6)
+
+        let idToDelete = try XCTUnwrap(reloaded.first?.id)
+        let afterDelete = CustomScenarioStore.delete(id: idToDelete, existing: reloaded, defaults: defaults)
+        XCTAssertEqual(afterDelete.count, 4)
+        XCTAssertEqual(CustomScenarioStore.load(defaults: defaults).count, 4)
+    }
+
+    func testMultiTimeframeYahooURLBuilderCoversAllFourTimeframes() {
+        XCTAssertEqual(
+            MacroDataService.yahooChartURL(symbol: "^TNX", timeframe: .oneWeek)?.absoluteString,
+            "https://query1.finance.yahoo.com/v8/finance/chart/%5ETNX?range=5d&interval=1h"
+        )
+        XCTAssertEqual(
+            MacroDataService.yahooChartURL(symbol: "^TNX", timeframe: .oneMonth)?.absoluteString,
+            "https://query1.finance.yahoo.com/v8/finance/chart/%5ETNX?range=1mo&interval=1d"
+        )
+        XCTAssertEqual(
+            MacroDataService.yahooChartURL(symbol: "GC=F", timeframe: .threeMonths)?.absoluteString,
+            "https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?range=3mo&interval=1d"
+        )
+        XCTAssertEqual(
+            MacroDataService.yahooChartURL(symbol: "BTC-USD", timeframe: .oneYear)?.absoluteString,
+            "https://query1.finance.yahoo.com/v8/finance/chart/BTC-USD?range=1y&interval=1wk"
+        )
+    }
+
+    func testMultiTimeframeSynthesizedFallbackAnchorsToLivePrice() {
+        let now = Date(timeIntervalSince1970: 1_796_909_400)
+        for asset in [MacroAssetID.us10y, .gold, .btc] {
+            let quote = SnapshotStore.baselineQuote(for: asset, now: now)
+            for tf in ChartTimeframe.allCases {
+                let firstRun = MacroDataService.synthesizedFallbackHistory(for: asset, timeframe: tf, anchorQuote: quote, now: now)
+                let secondRun = MacroDataService.synthesizedFallbackHistory(for: asset, timeframe: tf, anchorQuote: quote, now: now)
+                XCTAssertEqual(firstRun, secondRun)
+                XCTAssertGreaterThanOrEqual(firstRun.count, 10)
+                XCTAssertEqual(firstRun.last?.close ?? 0, quote.price, accuracy: 1e-6)
+                for idx in 1..<firstRun.count {
+                    XCTAssertGreaterThan(firstRun[idx].timestamp, firstRun[idx - 1].timestamp)
+                    XCTAssertGreaterThan(firstRun[idx].close, 0.0)
+                    XCTAssertTrue(firstRun[idx].close.isFinite)
+                }
+            }
+        }
+    }
+
+    func testExponentialMovingAverage20DMathematicalProperties() {
+        let constantPts = (0..<25).map { PricePoint(timestamp: Double($0) * 86_400, close: 100.0) }
+        let constantEMA = TechnicalIndicators.exponentialMovingAverage(points: constantPts, period: 20)
+        XCTAssertEqual(constantEMA.count, constantPts.count)
+        for pt in constantEMA {
+            XCTAssertEqual(pt.close, 100.0, accuracy: 1e-6)
+        }
+
+        let risingPts = (0..<30).map { PricePoint(timestamp: Double($0) * 86_400, close: 100.0 + Double($0) * 2.0) }
+        let risingEMA = TechnicalIndicators.exponentialMovingAverage(points: risingPts, period: 20)
+        XCTAssertLessThan(risingEMA.last?.close ?? 999, risingPts.last?.close ?? 0)
+        XCTAssertGreaterThan(risingEMA.last?.close ?? 0, risingPts.first?.close ?? 999)
+
+        let fallingPts = (0..<30).map { PricePoint(timestamp: Double($0) * 86_400, close: 200.0 - Double($0) * 2.0) }
+        let fallingEMA = TechnicalIndicators.exponentialMovingAverage(points: fallingPts, period: 20)
+        XCTAssertGreaterThan(fallingEMA.last?.close ?? 0, fallingPts.last?.close ?? 999)
+
+        XCTAssertTrue(TechnicalIndicators.exponentialMovingAverage(points: [PricePoint(timestamp: 1, close: 50)], period: 20).isEmpty)
+        XCTAssertEqual(TechnicalIndicators.returnFromStartPercent(points: risingPts), 58.0, accuracy: 1e-6)
+    }
+
+    func testMacroEventVolatilityMetersAndInstitutionalPrepBullets() {
+        for event in MacroEventSchedule.allEvents {
+            XCTAssertTrue((0.1...1.0).contains(event.volatilityIntensity))
+            XCTAssertGreaterThanOrEqual(event.assetVolBenchmarks.count, 2)
+            XCTAssertEqual(event.prepBulletsEN.count, 3)
+            XCTAssertEqual(event.prepBulletsZH.count, 3)
+            for bullet in event.prepBulletsEN + event.prepBulletsZH {
+                XCTAssertFalse(bullet.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            for bar in event.assetVolBenchmarks {
+                XCTAssertTrue((0.08...1.0).contains(bar.intensity))
+                XCTAssertFalse(bar.moveLabel.isEmpty)
+            }
+        }
+    }
+
+    @MainActor
+    func testPosterThemePalettesAndExact3xRenderMetrics() throws {
+        XCTAssertEqual(PosterTheme.allCases.count, 3)
+        XCTAssertTrue(PosterTheme.editorialIvory.isLightPaper)
+        XCTAssertFalse(PosterTheme.obsidianGold.isLightPaper)
+        XCTAssertFalse(PosterTheme.midnightEmerald.isLightPaper)
+
+        let snapshot = SnapshotStore.baselineSnapshot()
+        let assessment = RegimeEngine.evaluate(snapshot: snapshot)
+        let nextEvent = MacroEventSchedule.allEvents.first
+
+        for theme in PosterTheme.allCases {
+            XCTAssertFalse(theme.title(isChinese: false).isEmpty)
+            XCTAssertFalse(theme.title(isChinese: true).isEmpty)
+
+            let rendered = BriefPosterView.renderPoster(
+                snapshot: snapshot,
+                assessment: assessment,
+                nextEvent: nextEvent,
+                l10n: L10n(isChinese: false),
+                theme: theme
+            )
+            let image = try XCTUnwrap(rendered.image)
+            let pngData = try XCTUnwrap(rendered.pngData)
+            XCTAssertFalse(pngData.isEmpty)
+            XCTAssertEqual(Int((image.size.width * image.scale).rounded()), 1080)
+            XCTAssertEqual(Int((image.size.height * image.scale).rounded()), 1350)
+        }
+    }
+
+    @MainActor
+    func testWatchlistPinPersistenceAndOrdering() throws {
+        let suiteName = "com.kzg.macropulse.tests.pins.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        SnapshotStore.savePinnedAssets([.gold, .btc, .gold], defaults: defaults)
+        let loaded = SnapshotStore.loadPinnedAssets(defaults: defaults)
+        XCTAssertEqual(loaded, [.gold, .btc])
+
+        let previousStandard = SnapshotStore.loadPinnedAssets()
+        defer { SnapshotStore.savePinnedAssets(previousStandard) }
+        SnapshotStore.savePinnedAssets([])
+
+        let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
+        XCTAssertFalse(vm.isPinned(.sox))
+        vm.togglePin(.sox)
+        XCTAssertTrue(vm.isPinned(.sox))
+        XCTAssertEqual(vm.orderedAssets.first, .sox)
+        vm.togglePin(.sox)
+        XCTAssertFalse(vm.isPinned(.sox))
+    }
+
     // MARK: - Synthetic Fixture Helper
 
     private func makeSyntheticSnapshot(
