@@ -30,16 +30,30 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Select Xcode 16
+      - name: Select Latest Compatible Xcode
         run: |
-          if [ -d "/Applications/Xcode_16.2.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
-          elif [ -d "/Applications/Xcode_16.1.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.1.app/Contents/Developer
-          elif [ -d "/Applications/Xcode_16.0.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.0.app/Contents/Developer
-          fi
+          ls -d /Applications/Xcode*.app || true
+          BEST=$(python3 - <<'PYX'
+          import glob, json, os, subprocess
+          runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "runtimes", "-j"])).get("runtimes", [])
+          avail_ios = {r.get("version", "") for r in runtimes if r.get("isAvailable") and r.get("platform") == "iOS"}
+          cands = sorted(glob.glob("/Applications/Xcode*.app"), reverse=True)
+          for app in cands:
+              dev = os.path.join(app, "Contents/Developer")
+              try:
+                  sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], env={**os.environ, "DEVELOPER_DIR": dev}, text=True).strip()
+              except Exception:
+                  continue
+              if any(v.startswith(sdk) or sdk.startswith(v) for v in avail_ios):
+                  print(dev)
+                  raise SystemExit(0)
+          print(os.path.join(cands[0], "Contents/Developer") if cands else "/Applications/Xcode.app/Contents/Developer")
+          PYX
+          )
+          sudo xcode-select -s "$BEST"
           xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          xcrun simctl list runtimes available | grep -i iOS || true
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -53,9 +67,12 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "
           import json, sys
           data = json.load(sys.stdin)
-          preferred = ['iPhone 16 Pro', 'iPhone 16', 'iPhone 15 Pro']
+          import subprocess
+          sdk = subprocess.check_output(['xcrun', '--sdk', 'iphonesimulator', '--show-sdk-version'], text=True).strip().replace('.', '-')
+          preferred = ['iPhone 17 Pro', 'iPhone 16 Pro', 'iPhone 16 Pro Max', 'iPhone 16', 'iPhone 15 Pro']
+          def runtime_rank(rt): return (1 if sdk in rt else 0, rt)
           for name in preferred:
-              for runtime, devices in sorted(data['devices'].items(), reverse=True):
+              for runtime, devices in sorted(data['devices'].items(), key=lambda kv: runtime_rank(kv[0]), reverse=True):
                   if 'iOS' not in runtime:
                       continue
                   for d in devices:
@@ -147,15 +164,30 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Select Xcode 16
+      - name: Select Latest Compatible Xcode
         run: |
-          if [ -d "/Applications/Xcode_16.2.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
-          elif [ -d "/Applications/Xcode_16.1.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.1.app/Contents/Developer
-          elif [ -d "/Applications/Xcode_16.0.app" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.0.app/Contents/Developer
-          fi
+          ls -d /Applications/Xcode*.app || true
+          BEST=$(python3 - <<'PYX'
+          import glob, json, os, subprocess
+          runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "runtimes", "-j"])).get("runtimes", [])
+          avail_ios = {r.get("version", "") for r in runtimes if r.get("isAvailable") and r.get("platform") == "iOS"}
+          cands = sorted(glob.glob("/Applications/Xcode*.app"), reverse=True)
+          for app in cands:
+              dev = os.path.join(app, "Contents/Developer")
+              try:
+                  sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], env={**os.environ, "DEVELOPER_DIR": dev}, text=True).strip()
+              except Exception:
+                  continue
+              if any(v.startswith(sdk) or sdk.startswith(v) for v in avail_ios):
+                  print(dev)
+                  raise SystemExit(0)
+          print(os.path.join(cands[0], "Contents/Developer") if cands else "/Applications/Xcode.app/Contents/Developer")
+          PYX
+          )
+          sudo xcode-select -s "$BEST"
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          xcrun simctl list runtimes available | grep -i iOS || true
 
       - name: Install XcodeGen & Generate Project
         run: |
