@@ -45,6 +45,7 @@ public struct ContentView: View {
         .preferredColorScheme(.dark)
         .sheet(item: $viewModel.selectedAsset) { asset in
             AssetDetailSheet(asset: asset, viewModel: viewModel)
+                .environment(\.locale, viewModel.locale)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }

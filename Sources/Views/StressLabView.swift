@@ -27,7 +27,7 @@ public struct StressLabView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 28)
+                .padding(.bottom, 40)
                 .frame(maxWidth: horizontalSizeClass == .regular ? 1040 : .infinity)
                 .frame(maxWidth: .infinity)
             }
@@ -93,38 +93,43 @@ public struct StressLabView: View {
                 .foregroundStyle(ObsidianTheme.textSecondary)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
+                HStack(spacing: 11) {
                     ForEach(StressEngine.presets) { preset in
                         let isSelected = viewModel.activePresetID == preset.id
                         Button {
                             viewModel.applyPreset(preset)
                         } label: {
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 5) {
                                 Text(preset.tag(isChinese: l10n.isChinese))
                                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                                     .foregroundStyle(isSelected ? ObsidianTheme.bgDeep : ObsidianTheme.amber)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2.5)
                                     .background(
                                         isSelected ? ObsidianTheme.amber : ObsidianTheme.amber.opacity(0.14),
-                                        in: Capsule()
+                                        in: Capsule(style: .continuous)
                                     )
 
                                 Text(preset.title(isChinese: l10n.isChinese))
                                     .font(.system(.subheadline, design: .default).weight(.bold))
                                     .foregroundStyle(ObsidianTheme.textPrimary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.88)
 
                                 Text(preset.subtitle(isChinese: l10n.isChinese))
-                                    .font(.system(size: 11))
+                                    .font(.system(size: 11.5))
+                                    .lineSpacing(1.8)
                                     .foregroundStyle(ObsidianTheme.textSecondary)
-                                    .lineLimit(2)
                                     .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+
+                                Spacer(minLength: 0)
                             }
-                            .frame(width: 192, alignment: .leading)
+                            .frame(width: 228, minHeight: 86, alignment: .topLeading)
                             .obsidianCard(
-                                padding: 12,
-                                cornerRadius: 13,
-                                accentBorder: isSelected ? ObsidianTheme.amber : ObsidianTheme.hairline,
+                                padding: 13,
+                                cornerRadius: 14,
+                                accentBorder: isSelected ? ObsidianTheme.amber : nil,
                                 background: isSelected ? ObsidianTheme.bgPanel : ObsidianTheme.bgElevated
                             )
                         }
@@ -132,6 +137,7 @@ public struct StressLabView: View {
                         .accessibilityIdentifier("preset_\(preset.id)")
                     }
                 }
+                .padding(.vertical, 4)
             }
         }
     }
@@ -208,10 +214,10 @@ public struct StressLabView: View {
         let baseColor = ObsidianTheme.regimeColor(baseRegime)
         let projColor = ObsidianTheme.regimeColor(projRegime)
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 11) {
             Text(l10n.regimeTransitionTitle)
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .tracking(0.8)
+                .tracking(0.9)
                 .foregroundStyle(ObsidianTheme.textMuted)
 
             HStack(spacing: 10) {
@@ -222,13 +228,19 @@ public struct StressLabView: View {
                     Text(l10n.regimeShortTag(baseRegime))
                         .font(.system(.subheadline, design: .monospaced).weight(.bold))
                         .foregroundStyle(baseColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(11)
+                .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.75)
+                )
 
                 Image(systemName: "arrow.right")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(ObsidianTheme.amber)
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -238,17 +250,26 @@ public struct StressLabView: View {
                     Text(l10n.regimeShortTag(projRegime))
                         .font(.system(.subheadline, design: .monospaced).weight(.bold))
                         .foregroundStyle(projColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(projColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(11)
+                .background(
+                    LinearGradient(
+                        colors: [projColor.opacity(0.20), projColor.opacity(0.08)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(projColor.opacity(0.35), lineWidth: 0.75)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(projColor.opacity(0.45), lineWidth: 0.9)
                 )
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 deltaChip(
                     label: l10n.liquidityLabel,
                     value: Int(sim.projectedRegime.liquidityScore.rounded()),
@@ -266,13 +287,25 @@ public struct StressLabView: View {
                 )
             }
         }
-        .obsidianCard(padding: 14, cornerRadius: 15)
+        .obsidianCard(padding: 15, cornerRadius: 15, accentBorder: projColor.opacity(0.36))
+        .overlay(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(
+                    RadialGradient(
+                        colors: [projColor.opacity(0.11), Color.clear],
+                        center: .topTrailing,
+                        startRadius: 8,
+                        endRadius: 210
+                    )
+                )
+                .allowsHitTesting(false)
+        )
     }
 
     private func deltaChip(label: String, value: Int, delta: Int) -> some View {
         HStack(spacing: 4) {
             Text(label)
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                 .foregroundStyle(ObsidianTheme.textMuted)
             Text("\(value)")
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
@@ -285,7 +318,14 @@ public struct StressLabView: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.75)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
+        .background(ObsidianTheme.bgPanel.opacity(0.75), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.6)
+        )
     }
 
     // MARK: - Diverging Horizontal BarMark Impulse Chart

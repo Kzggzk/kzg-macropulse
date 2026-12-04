@@ -54,8 +54,8 @@ public struct AssetDetailSheet: View {
                         correlatedPeersSection
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 10)
-                    .padding(.bottom, 30)
+                    .padding(.top, 12)
+                    .padding(.bottom, 38)
                 }
                 .background(ObsidianTheme.bgDeep.ignoresSafeArea())
                 .onChange(of: asset) { _, _ in
@@ -68,19 +68,6 @@ public struct AssetDetailSheet: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    HStack(spacing: 6) {
-                        Text(asset.shortTicker)
-                            .font(.system(.headline, design: .monospaced).weight(.bold))
-                            .foregroundStyle(ObsidianTheme.amber)
-                        Text(asset.yahooSymbol)
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
-                            .foregroundStyle(ObsidianTheme.textMuted)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(ObsidianTheme.bgPanel, in: Capsule())
-                    }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(l10n.closeButton) {
                         dismiss()
@@ -113,24 +100,69 @@ public struct AssetDetailSheet: View {
     private var heroPriceHeader: some View {
         let displayPrice = inspectedPoint?.close ?? quote.price
         let deltaColor = ObsidianTheme.deltaColor(quote.change1D)
+        let catColor = ObsidianTheme.categoryAccent(asset.category)
 
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(l10n.assetName(asset))
-                    .font(.system(.title3, design: .default).weight(.bold))
-                    .foregroundStyle(ObsidianTheme.textPrimary)
-                Spacer()
-                Text(l10n.sourceLabel(quote.source))
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(quote.source.isLive ? ObsidianTheme.emerald : ObsidianTheme.textSecondary)
-                    .padding(.horizontal, 8)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 7) {
+                Text(l10n.categoryTitle(asset.category))
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(catColor)
+                    .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(ObsidianTheme.bgPanel, in: Capsule())
+                    .background(catColor.opacity(0.15), in: Capsule(style: .continuous))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(catColor.opacity(0.32), lineWidth: 0.6)
+                    )
+
+                HStack(spacing: 5) {
+                    Text(asset.shortTicker)
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.amber)
+                    Text("·")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                    Text(asset.yahooSymbol)
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(ObsidianTheme.bgPanel, in: Capsule(style: .continuous))
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.65)
+                )
+
+                Spacer(minLength: 6)
+
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(quote.source.isLive ? ObsidianTheme.emerald : ObsidianTheme.textSecondary)
+                        .frame(width: 5.5, height: 5.5)
+                        .shadow(color: quote.source.isLive ? ObsidianTheme.emerald.opacity(0.85) : .clear, radius: 3)
+                    Text(l10n.sourceLabel(quote.source))
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .foregroundStyle(quote.source.isLive ? ObsidianTheme.emerald : ObsidianTheme.textSecondary)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3.5)
+                .background(ObsidianTheme.bgPanel, in: Capsule(style: .continuous))
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder((quote.source.isLive ? ObsidianTheme.emerald : ObsidianTheme.textSecondary).opacity(0.28), lineWidth: 0.65)
+                )
             }
+
+            Text(l10n.assetName(asset))
+                .font(.system(.title2, design: .default).weight(.bold))
+                .foregroundStyle(ObsidianTheme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
 
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(MacroFormatting.price(displayPrice, asset: asset, compact: false))
-                    .font(.system(size: 32, weight: .bold, design: .monospaced))
+                    .font(.system(size: 34, weight: .bold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textPrimary)
                     .contentTransition(.numericText())
 
@@ -149,9 +181,13 @@ public struct AssetDetailSheet: View {
                     Text(MacroFormatting.primaryDelta(for: quote))
                         .font(.system(.subheadline, design: .monospaced).weight(.bold))
                         .foregroundStyle(deltaColor)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(deltaColor.opacity(0.15), in: Capsule())
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3.5)
+                        .background(deltaColor.opacity(0.15), in: Capsule(style: .continuous))
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(deltaColor.opacity(0.32), lineWidth: 0.7)
+                        )
                 }
             }
         }
@@ -240,7 +276,7 @@ public struct AssetDetailSheet: View {
                     .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
-        .obsidianCard(padding: 14, cornerRadius: 15)
+        .obsidianCard(padding: 14, cornerRadius: 15, accentBorder: chartAccent.opacity(0.28))
     }
 
     // MARK: - 30-Day Range Bar

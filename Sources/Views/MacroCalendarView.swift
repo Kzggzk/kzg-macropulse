@@ -60,7 +60,7 @@ public struct MacroCalendarView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 40)
                     .frame(maxWidth: horizontalSizeClass == .regular ? 980 : .infinity)
                     .frame(maxWidth: .infinity)
                 }
@@ -117,49 +117,98 @@ public struct MacroCalendarView: View {
     // MARK: - Next Catalyst Hero Countdown
 
     private func nextCatalystHeroCard(event: MacroEvent, now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(l10n.nextCatalystLabel)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(1.0)
-                    .foregroundStyle(ObsidianTheme.amber)
-                Spacer()
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 8) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(ObsidianTheme.amber)
+                        .frame(width: 5.5, height: 5.5)
+                        .shadow(color: ObsidianTheme.amber.opacity(0.9), radius: 3)
+                    Text(l10n.nextCatalystLabel)
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .tracking(1.0)
+                        .foregroundStyle(ObsidianTheme.amber)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                Spacer(minLength: 6)
                 Text("\(event.countryCode) · \(event.code)")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.bgDeep)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(ObsidianTheme.amber, in: Capsule())
+                    .background(
+                        LinearGradient(
+                            colors: [ObsidianTheme.gold, ObsidianTheme.amber],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: Capsule(style: .continuous)
+                    )
             }
 
             Text(event.title(isChinese: l10n.isChinese))
                 .font(.system(.title3, design: .default).weight(.bold))
                 .foregroundStyle(ObsidianTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
 
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(MacroFormatting.countdownString(to: event.date, now: now, isChinese: l10n.isChinese))
-                    .font(.system(size: 28, weight: .bold, design: .monospaced))
+                    .font(.system(size: 27, weight: .bold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.gold)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 Text(formattedEventDateTime(event.date))
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(ObsidianTheme.bgPanel.opacity(0.9), in: Capsule(style: .continuous))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.65)
+                    )
             }
 
             HStack(spacing: 8) {
                 Text("\(l10n.historicalVolLabel): \(event.historicalVolTag)")
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.cyan)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
                     .background(ObsidianTheme.cyan.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(ObsidianTheme.cyan.opacity(0.28), lineWidth: 0.65)
+                    )
                 Spacer()
             }
         }
-        .obsidianCard(padding: 15, cornerRadius: 16, accentBorder: ObsidianTheme.amberHairline)
+        .obsidianCard(padding: 15, cornerRadius: 16, accentBorder: ObsidianTheme.amber.opacity(0.48))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(
+                    RadialGradient(
+                        colors: [ObsidianTheme.amber.opacity(0.15), Color.clear],
+                        center: .topTrailing,
+                        startRadius: 8,
+                        endRadius: 230
+                    )
+                )
+                .allowsHitTesting(false)
+        )
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("calendar_next_catalyst")
     }
 
@@ -188,6 +237,8 @@ public struct MacroCalendarView: View {
             Text(title)
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundStyle(selected ? ObsidianTheme.bgDeep : ObsidianTheme.textSecondary)
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
                 .background(
@@ -224,6 +275,8 @@ private struct MacroEventRowCard: View {
                 Text(event.tier.label(isChinese: l10n.isChinese))
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .foregroundStyle(tierColor)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(tierColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
@@ -231,23 +284,30 @@ private struct MacroEventRowCard: View {
                 Text("\(event.countryCode) · \(event.code)")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize()
 
                 Text(event.category.label(isChinese: l10n.isChinese))
                     .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textMuted)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 Text(MacroFormatting.countdownString(to: event.date, now: now, isChinese: l10n.isChinese))
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.gold)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
             Text(event.title(isChinese: l10n.isChinese))
                 .font(.system(.subheadline, design: .default).weight(.bold))
                 .foregroundStyle(ObsidianTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
 
             Text(event.watchNote(isChinese: l10n.isChinese))
                 .font(.system(.caption, design: .default))
@@ -258,6 +318,9 @@ private struct MacroEventRowCard: View {
                 Text(MacroFormatting.localizedDateTime(event.date, isChinese: l10n.isChinese))
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: true, vertical: false)
 
                 Text("·")
                     .foregroundStyle(ObsidianTheme.textMuted)
@@ -266,7 +329,7 @@ private struct MacroEventRowCard: View {
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textSecondary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.82)
             }
 
             HStack(alignment: .center, spacing: 6) {
@@ -297,6 +360,8 @@ private struct MacroEventRowCard: View {
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                     }
                     .foregroundStyle(isScheduled ? ObsidianTheme.bgDeep : ObsidianTheme.amber)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
                     .background(
@@ -308,6 +373,6 @@ private struct MacroEventRowCard: View {
                 .accessibilityIdentifier("event_reminder_\(event.id)")
             }
         }
-        .obsidianCard(padding: 13, cornerRadius: 14, accentBorder: event.tier == .tier1 ? ObsidianTheme.amberHairline.opacity(0.75) : ObsidianTheme.hairline)
+        .obsidianCard(padding: 13, cornerRadius: 14, accentBorder: event.tier == .tier1 ? ObsidianTheme.amberHairline.opacity(0.85) : nil)
     }
 }

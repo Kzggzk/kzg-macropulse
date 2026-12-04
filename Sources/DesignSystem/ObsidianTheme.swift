@@ -20,10 +20,14 @@ public enum ObsidianTheme {
     public static let textSecondary = Color(hex: 0x9AA6B8)
     public static let textMuted = Color(hex: 0x64748B)
 
-    // MARK: - Precision Hairlines (0.5pt)
+    // MARK: - Precision Hairlines & Specular Edge Tokens
     public static let hairline = Color.white.opacity(0.09)
     public static let hairlineStrong = Color.white.opacity(0.16)
     public static let amberHairline = Color(hex: 0xF5A623).opacity(0.38)
+    public static let specularTop = Color.white.opacity(0.16)
+    public static let specularMid = Color.white.opacity(0.08)
+    public static let specularBottom = Color.white.opacity(0.04)
+    public static let surfaceSheenTop = Color.white.opacity(0.038)
 
     public static func regimeColor(_ regime: MacroRegime) -> Color {
         switch regime {
@@ -85,17 +89,51 @@ public struct ObsidianCardModifier: ViewModifier {
     let accentBorder: Color?
     let background: Color
 
+    private var borderGradient: LinearGradient {
+        if let accentBorder {
+            return LinearGradient(
+                colors: [
+                    accentBorder,
+                    accentBorder.opacity(0.55),
+                    accentBorder.opacity(0.24)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        return LinearGradient(
+            colors: [
+                ObsidianTheme.specularTop,
+                ObsidianTheme.specularMid,
+                ObsidianTheme.specularBottom
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
     public func body(content: Content) -> some View {
         content
             .padding(padding)
             .background(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(background)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(accentBorder ?? ObsidianTheme.hairline, lineWidth: 0.75)
-                    )
+                ZStack {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(background)
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [ObsidianTheme.surfaceSheenTop, Color.clear],
+                                startPoint: .top,
+                                endPoint: .center
+                            )
+                        )
+                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(borderGradient, lineWidth: accentBorder == nil ? 0.85 : 1.0)
+                )
             )
+            .shadow(color: Color.black.opacity(0.36), radius: 10, x: 0, y: 5)
     }
 }
 

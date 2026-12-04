@@ -53,19 +53,43 @@ public final class MacroPulseViewModel: ObservableObject {
         self.isUITestMode = args.contains("-UITestMode")
 
         let storedRaw = SnapshotStore.loadLanguageRaw()
-        if args.contains("-UITestEnglish") {
-            self.language = .en
-        } else if args.contains("-UITestChinese") {
-            self.language = .zhHans
-        } else if let storedRaw, let parsed = AppLanguage(rawValue: storedRaw) {
-            self.language = parsed
-        } else {
-            self.language = .system
-        }
+        self.language = Self.resolveInitialLanguage(arguments: args, storedRaw: storedRaw)
 
         let startSnapshot = initialSnapshot ?? SnapshotStore.loadInitialSnapshot()
         self.snapshot = startSnapshot
         self.assessment = RegimeEngine.evaluate(snapshot: startSnapshot)
+    }
+
+    public static func resolveInitialLanguage(arguments: [String], storedRaw: String?) -> AppLanguage {
+        if arguments.contains("-UITestEnglish") {
+            return .en
+        }
+        if arguments.contains("-UITestChinese") {
+            return .zhHans
+        }
+        if let idx = arguments.firstIndex(of: "-appLanguage"), idx + 1 < arguments.count {
+            let value = arguments[idx + 1].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if value.hasPrefix("zh") {
+                return .zhHans
+            } else if value.hasPrefix("en") {
+                return .en
+            }
+        }
+        if let storedRaw, let parsed = AppLanguage(rawValue: storedRaw) {
+            return parsed
+        }
+        return .system
+    }
+
+    public var locale: Locale {
+        switch language {
+        case .zhHans:
+            return Locale(identifier: "zh_Hans")
+        case .en:
+            return Locale(identifier: "en_US")
+        case .system:
+            return Locale.autoupdatingCurrent
+        }
     }
 
     public var l10n: L10n {

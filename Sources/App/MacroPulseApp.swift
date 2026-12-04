@@ -10,6 +10,7 @@ public struct MacroPulseApp: App {
     public var body: some Scene {
         WindowGroup {
             ContentView(viewModel: viewModel)
+                .environment(\.locale, viewModel.locale)
                 .preferredColorScheme(.dark)
         }
     }

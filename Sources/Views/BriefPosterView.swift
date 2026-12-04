@@ -40,7 +40,7 @@ public struct BriefPosterView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 30)
+                .padding(.bottom, 40)
                 .frame(maxWidth: horizontalSizeClass == .regular ? 960 : .infinity)
                 .frame(maxWidth: .infinity)
             }
@@ -55,6 +55,7 @@ public struct BriefPosterView: View {
                     pngData: renderedPNGData,
                     previewImage: renderedPreviewImage
                 )
+                .environment(\.locale, viewModel.locale)
             }
             .onAppear {
                 regeneratePoster()
@@ -108,9 +109,16 @@ public struct BriefPosterView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(ObsidianTheme.amberHairline, lineWidth: 1)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [ObsidianTheme.gold.opacity(0.55), ObsidianTheme.amber.opacity(0.22)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 1
+                        )
                 )
-                .shadow(color: Color.black.opacity(0.55), radius: 14, y: 6)
+                .shadow(color: Color.black.opacity(0.58), radius: 16, y: 7)
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.plain)
@@ -265,7 +273,34 @@ private struct FullPosterPreviewSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: 16) {
+                    HStack(alignment: .center, spacing: 8) {
+                        HStack(spacing: 6) {
+                            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                .fill(ObsidianTheme.gold)
+                                .frame(width: 3.5, height: 14)
+                            Text(l10n.posterMasthead)
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .tracking(1.0)
+                                .foregroundStyle(ObsidianTheme.textPrimary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 6)
+                        Text("1080 × 1350 · 3× PNG")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(ObsidianTheme.gold)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(ObsidianTheme.gold.opacity(0.12), in: Capsule(style: .continuous))
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(ObsidianTheme.gold.opacity(0.35), lineWidth: 0.7)
+                            )
+                    }
+                    .frame(maxWidth: 360)
+
                     ResponsivePosterDisplay(
                         previewImage: previewImage,
                         snapshot: snapshot,
@@ -277,9 +312,16 @@ private struct FullPosterPreviewSheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(ObsidianTheme.gold.opacity(0.45), lineWidth: 1)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [ObsidianTheme.gold.opacity(0.62), ObsidianTheme.amber.opacity(0.24)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 1.1
+                            )
                     )
-                    .shadow(color: ObsidianTheme.amber.opacity(0.16), radius: 22, y: 8)
+                    .shadow(color: ObsidianTheme.amber.opacity(0.18), radius: 24, y: 8)
                     .accessibilityIdentifier("brief_full_poster_canvas")
 
                     if let pngData, let previewImage {
@@ -310,17 +352,14 @@ private struct FullPosterPreviewSheet: View {
                         }
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.top, 14)
+                .padding(.bottom, 30)
                 .frame(maxWidth: .infinity)
             }
             .background(ObsidianTheme.bgDeep.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Text("1080 × 1350 · 3× PNG")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.gold)
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(l10n.closeButton) {
                         dismiss()
@@ -365,20 +404,27 @@ public struct MorningBriefPosterCanvas: View {
         ZStack(alignment: .top) {
             ObsidianTheme.bgDeep
 
-            // Subtle institutional amber radial top glow
+            // Institutional obsidian-gold radial atmospheric blooms
             RadialGradient(
-                colors: [ObsidianTheme.amber.opacity(0.16), Color.clear],
+                colors: [ObsidianTheme.gold.opacity(0.18), ObsidianTheme.amber.opacity(0.06), Color.clear],
                 center: .topTrailing,
-                startRadius: 10,
-                endRadius: 230
+                startRadius: 8,
+                endRadius: 235
             )
 
-            VStack(alignment: .leading, spacing: 10) {
+            RadialGradient(
+                colors: [regimeColor.opacity(0.10), Color.clear],
+                center: .topLeading,
+                startRadius: 6,
+                endRadius: 200
+            )
+
+            VStack(alignment: .leading, spacing: 8) {
                 // Top Gold Terminal Bar
                 Rectangle()
                     .fill(
                         LinearGradient(
-                            colors: [ObsidianTheme.gold, ObsidianTheme.amber, ObsidianTheme.amber.opacity(0.25)],
+                            colors: [ObsidianTheme.gold, ObsidianTheme.amber, ObsidianTheme.amber.opacity(0.22)],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
@@ -386,44 +432,50 @@ public struct MorningBriefPosterCanvas: View {
                     .frame(height: 2.5)
 
                 // Masthead
-                HStack(alignment: .top) {
+                HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("MACROPULSE")
-                            .font(.system(size: 13, weight: .heavy, design: .monospaced))
-                            .tracking(2.0)
+                            .font(.system(size: 13.5, weight: .heavy, design: .monospaced))
+                            .tracking(2.2)
                             .foregroundStyle(ObsidianTheme.gold)
                         Text(l10n.posterMasthead)
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
                             .tracking(1.1)
                             .foregroundStyle(ObsidianTheme.textSecondary)
+                            .lineLimit(1)
                     }
-                    Spacer()
+                    Spacer(minLength: 6)
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(MacroFormatting.localizedFullDate(snapshot.updatedAt, isChinese: l10n.isChinese))
                             .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
                         Text(l10n.freshnessLabel(snapshot.freshness))
                             .font(.system(size: 8, weight: .bold, design: .monospaced))
                             .foregroundStyle(snapshot.freshness.isLiveAny ? ObsidianTheme.emerald : ObsidianTheme.amber)
+                            .lineLimit(1)
                     }
                 }
 
                 // Regime Hero Strip with Mini Vector Compass
                 HStack(spacing: 10) {
                     miniQuadrantBadge
-                        .frame(width: 58, height: 58)
+                        .frame(width: 54, height: 54)
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(assessment.regime.code)
                             .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .tracking(0.6)
                             .foregroundStyle(regimeColor)
+                            .lineLimit(1)
                         Text(l10n.regimeTitle(assessment.regime))
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.system(size: 15.5, weight: .bold))
                             .foregroundStyle(ObsidianTheme.textPrimary)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                            .minimumScaleFactor(0.78)
 
-                        HStack(spacing: 10) {
+                        HStack(spacing: 9) {
                             posterTriadPill(label: l10n.isChinese ? "流动" : "LIQ", value: "\(Int(assessment.liquidityScore.rounded()))", color: ObsidianTheme.emerald)
                             posterTriadPill(label: l10n.isChinese ? "增长" : "GRW", value: String(format: "%+.0f", assessment.growthScore), color: ObsidianTheme.cyan)
                             posterTriadPill(label: l10n.isChinese ? "压力" : "STR", value: "\(Int(assessment.stressScore.rounded()))", color: ObsidianTheme.amber)
@@ -431,11 +483,18 @@ public struct MorningBriefPosterCanvas: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(10)
+                .padding(9)
                 .background(ObsidianTheme.bgElevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(regimeColor.opacity(0.35), lineWidth: 0.75)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [regimeColor.opacity(0.55), ObsidianTheme.gold.opacity(0.18)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.9
+                        )
                 )
 
                 // Core 8-Asset Benchmark 2x4 Grid
@@ -446,31 +505,36 @@ public struct MorningBriefPosterCanvas: View {
 
                 LazyVGrid(
                     columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)],
-                    spacing: 6
+                    spacing: 5
                 ) {
                     ForEach(MacroAssetID.coreEight) { asset in
                         let quote = snapshot.quote(for: asset) ?? SnapshotStore.baselineQuote(for: asset)
                         let color = ObsidianTheme.deltaColor(quote.change1D)
-                        HStack {
+                        HStack(spacing: 4) {
                             Text(asset.shortTicker)
                                 .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                                 .foregroundStyle(ObsidianTheme.textSecondary)
+                                .lineLimit(1)
                             Spacer(minLength: 4)
                             VStack(alignment: .trailing, spacing: 0) {
                                 Text(MacroFormatting.price(quote.price, asset: asset, compact: true))
                                     .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                     .foregroundStyle(ObsidianTheme.textPrimary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.82)
                                 Text(MacroFormatting.primaryDelta(for: quote))
                                     .font(.system(size: 8.5, weight: .bold, design: .monospaced))
                                     .foregroundStyle(color)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.82)
                             }
                         }
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 5)
                         .background(ObsidianTheme.bgElevated, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+                                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.55)
                         )
                     }
                 }
@@ -490,32 +554,46 @@ public struct MorningBriefPosterCanvas: View {
                             Text(signal.code)
                                 .font(.system(size: 8.5, weight: .bold, design: .monospaced))
                                 .foregroundStyle(ObsidianTheme.gold)
+                                .lineLimit(1)
+                                .fixedSize()
                             Text(l10n.divergenceTitle(signal))
                                 .font(.system(size: 9.5, weight: .semibold))
                                 .foregroundStyle(ObsidianTheme.textPrimary)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.82)
                             Spacer(minLength: 2)
                             Text(signal.metricTag)
                                 .font(.system(size: 8.5, weight: .bold, design: .monospaced))
                                 .foregroundStyle(ObsidianTheme.textSecondary)
+                                .lineLimit(1)
+                                .fixedSize()
                         }
                     }
                 }
-                .padding(8)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 7)
                 .background(ObsidianTheme.bgElevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.55)
+                )
 
                 // Next Tier-1 Catalyst Strip
                 if let nextEvent {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Text(l10n.posterNextEvent)
                             .font(.system(size: 7.5, weight: .bold, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.amber)
+                            .lineLimit(1)
+                            .fixedSize()
                         Text("·")
                             .foregroundStyle(ObsidianTheme.textMuted)
                         Text("\(nextEvent.code) \(MacroFormatting.localizedShortDate(nextEvent.date, isChinese: l10n.isChinese))")
                             .font(.system(size: 9, weight: .bold, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.textPrimary)
-                        Spacer()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                        Spacer(minLength: 4)
                         Text(nextEvent.historicalVolTag)
                             .font(.system(size: 8, weight: .medium, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.textSecondary)
@@ -525,23 +603,41 @@ public struct MorningBriefPosterCanvas: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                     .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(ObsidianTheme.amberHairline.opacity(0.6), lineWidth: 0.6)
+                    )
                 }
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 2)
 
-                // Footer Watermark
+                // Gold hairline divider + Footer Watermark
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [ObsidianTheme.gold.opacity(0.32), ObsidianTheme.hairline, Color.clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(height: 0.75)
+
                 HStack {
                     Text(l10n.posterDisclaimer)
                         .font(.system(size: 7.5, weight: .medium))
                         .foregroundStyle(ObsidianTheme.textMuted)
                         .lineLimit(1)
-                    Spacer()
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 6)
                     Text("MACROPULSE iOS")
                         .font(.system(size: 7.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.gold.opacity(0.75))
+                        .foregroundStyle(ObsidianTheme.gold.opacity(0.85))
+                        .lineLimit(1)
+                        .fixedSize()
                 }
             }
-            .padding(14)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
         }
         .frame(width: 360, height: 450)
     }
@@ -564,14 +660,19 @@ public struct MorningBriefPosterCanvas: View {
             v.addLine(to: CGPoint(x: center.x, y: rect.maxY))
             context.stroke(v, with: .color(Color.white.opacity(0.18)), lineWidth: 0.6)
 
-            let px = center.x + CGFloat(assessment.coordinate.x) * (rect.width * 0.42)
-            let py = center.y - CGFloat(assessment.coordinate.y) * (rect.height * 0.42)
+            let nx = min(max(0.5 + assessment.coordinate.x * 0.34, 0.18), 0.82)
+            let ny = min(max(0.5 - assessment.coordinate.y * 0.34, 0.18), 0.82)
+            let px = rect.minX + rect.width * CGFloat(nx)
+            let py = rect.minY + rect.height * CGFloat(ny)
 
-            let halo = CGRect(x: px - 6, y: py - 6, width: 12, height: 12)
-            context.fill(Path(ellipseIn: halo), with: .color(regimeColor.opacity(0.30)))
+            let halo = CGRect(x: px - 6.5, y: py - 6.5, width: 13, height: 13)
+            context.fill(Path(ellipseIn: halo), with: .color(regimeColor.opacity(0.32)))
 
             let dot = CGRect(x: px - 3, y: py - 3, width: 6, height: 6)
             context.fill(Path(ellipseIn: dot), with: .color(regimeColor))
+
+            let core = CGRect(x: px - 1.25, y: py - 1.25, width: 2.5, height: 2.5)
+            context.fill(Path(ellipseIn: core), with: .color(Color.white.opacity(0.88)))
         }
     }
 

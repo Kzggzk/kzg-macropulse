@@ -380,6 +380,30 @@ final class MacroPulseTests: XCTestCase {
         XCTAssertNotEqual(enDate, zhDate)
     }
 
+    @MainActor
+    func testResolveInitialLanguageLaunchArguments() {
+        XCTAssertEqual(
+            MacroPulseViewModel.resolveInitialLanguage(arguments: ["-UITestMode", "-appLanguage", "zh-Hans"], storedRaw: "en"),
+            .zhHans
+        )
+        XCTAssertEqual(
+            MacroPulseViewModel.resolveInitialLanguage(arguments: ["-UITestMode", "-appLanguage", "en-US"], storedRaw: "zh-Hans"),
+            .en
+        )
+        XCTAssertEqual(
+            MacroPulseViewModel.resolveInitialLanguage(arguments: ["-UITestMode", "-UITestEnglish"], storedRaw: "zh-Hans"),
+            .en
+        )
+        XCTAssertEqual(
+            MacroPulseViewModel.resolveInitialLanguage(arguments: ["-UITestMode"], storedRaw: "zh-Hans"),
+            .zhHans
+        )
+        XCTAssertEqual(
+            MacroPulseViewModel.resolveInitialLanguage(arguments: [], storedRaw: nil),
+            .system
+        )
+    }
+
     // MARK: - Synthetic Fixture Helper
 
     private func makeSyntheticSnapshot(
