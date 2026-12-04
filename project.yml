@@ -35,8 +35,6 @@ targets:
       - path: Resources/Assets.xcassets
       - path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
-    info:
-      path: Resources/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kzg.macropulse
@@ -70,8 +68,6 @@ targets:
       - path: Resources/Assets.xcassets
       - path: Widget/PrivacyInfo.xcprivacy
         buildPhase: resources
-    info:
-      path: Widget/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kzg.macropulse.widget

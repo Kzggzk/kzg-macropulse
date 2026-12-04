@@ -92,7 +92,7 @@ public struct KrakenPairTicker: Decodable, Sendable {
 public actor MacroDataService {
     private let session: URLSession
 
-    private static let primaryHost = "query1.finance.yahoo.com"
+    public static let primaryHost = "query1.finance.yahoo.com"
     private static let secondaryHost = "query2.finance.yahoo.com"
     private static let primaryUserAgent = "Mozilla/5.0"
     private static let safariUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
