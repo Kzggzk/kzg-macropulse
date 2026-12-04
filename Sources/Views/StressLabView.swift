@@ -125,7 +125,7 @@ public struct StressLabView: View {
 
                                 Spacer(minLength: 0)
                             }
-                            .frame(width: 228, minHeight: 86, alignment: .topLeading)
+                            .frame(minWidth: 228, maxWidth: 228, minHeight: 86, alignment: .topLeading)
                             .obsidianCard(
                                 padding: 13,
                                 cornerRadius: 14,
