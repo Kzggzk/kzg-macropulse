@@ -365,25 +365,26 @@ public struct MacroPulseWidgetEntryView: View {
     // MARK: - Shared Helpers
 
     private func compactRow(label: String, quote: AssetQuote) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 3) {
             Text(label)
-                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                .font(.system(size: 9.2, weight: .bold, design: .monospaced))
                 .foregroundStyle(WidgetTheme.textSecondary)
-                .frame(width: 36, alignment: .leading)
+                .frame(width: 34, alignment: .leading)
+                .lineLimit(1)
 
             Spacer(minLength: 2)
 
             Text(MacroFormatting.price(quote.price, asset: quote.asset, compact: true))
-                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                .font(.system(size: 10.2, weight: .bold, design: .monospaced))
                 .foregroundStyle(WidgetTheme.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.72)
 
             Text(MacroFormatting.primaryDelta(for: quote))
-                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                .font(.system(size: 8.4, weight: .bold, design: .monospaced))
                 .foregroundStyle(WidgetTheme.deltaColor(quote.change1D))
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.70)
         }
     }
 

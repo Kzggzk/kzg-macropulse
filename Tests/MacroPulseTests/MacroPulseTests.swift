@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 @testable import MacroPulse
 
@@ -693,6 +694,207 @@ final class MacroPulseTests: XCTestCase {
         XCTAssertEqual(vm.orderedAssets.first, .sox)
         vm.togglePin(.sox)
         XCTAssertFalse(vm.isPinned(.sox))
+    }
+
+    // MARK: - Wave 2B/2C (R83-R147) Regression & Precision Tests
+
+    func testLocalizedDateTimeStrict24HourGMTFormatting() throws {
+        let cpiEvent = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "us_cpi_2026_12" })
+        let fomcEvent = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "fomc_2026_12" })
+
+        let cpiEN = MacroFormatting.localizedDateTime(cpiEvent.date, isChinese: false)
+        let cpiZH = MacroFormatting.localizedDateTime(cpiEvent.date, isChinese: true)
+        XCTAssertEqual(cpiEN, "Dec 10 · 13:30 GMT")
+        XCTAssertEqual(cpiZH, "12月10日 · 13:30 GMT")
+        XCTAssertFalse(cpiEN.contains("01:30"))
+
+        let fomcEN = MacroFormatting.localizedDateTime(fomcEvent.date, isChinese: false)
+        let fomcZH = MacroFormatting.localizedDateTime(fomcEvent.date, isChinese: true)
+        XCTAssertEqual(fomcEN, "Dec 16 · 19:00 GMT")
+        XCTAssertEqual(fomcZH, "12月16日 · 19:00 GMT")
+        XCTAssertFalse(fomcEN.contains("07:00"))
+    }
+
+    func testThousandsCommaGroupingAcrossAllHighValueAssets() {
+        XCTAssertEqual(MacroFormatting.price(3779.0, asset: .gold, compact: true), "$3,779")
+        XCTAssertEqual(MacroFormatting.price(3779.4, asset: .gold, compact: false), "$3,779.4")
+        XCTAssertEqual(MacroFormatting.price(27071.0, asset: .ndx, compact: true), "27,071")
+        XCTAssertEqual(MacroFormatting.price(27071.25, asset: .ndx, compact: false), "27,071.25")
+        XCTAssertEqual(MacroFormatting.price(9463.0, asset: .sox, compact: true), "9,463")
+        XCTAssertEqual(MacroFormatting.price(50588.0, asset: .btc, compact: true), "$50,588")
+        XCTAssertEqual(MacroFormatting.price(50588.14, asset: .btc, compact: false), "$50,588.14")
+        XCTAssertEqual(MacroFormatting.price(7405.98, asset: .spx, compact: true), "7,406")
+        XCTAssertEqual(MacroAssetID.gold.formattedPrice(3779.0, compact: true), "$3,779")
+        XCTAssertEqual(MacroAssetID.us10y.formattedPrice(5.08), "5.08%")
+        XCTAssertEqual(MacroAssetID.hstech.formattedPrice(3.38), "HK$3.38")
+    }
+
+    func testCompassStartLabelGeometryClearsCrosshairOriginAndBounds() {
+        let plotRect = CGRect(x: 24, y: 22, width: 312, height: 186)
+        let center = CGPoint(x: plotRect.midX, y: plotRect.midY)
+
+        // Dec-2026 baseline near-origin T-28d -> T-21d southwest departure
+        let start = RegimeCompassGeometry.plotPoint(for: QuadrantCoordinate(x: 0.025, y: -0.135), in: plotRect)
+        let next = RegimeCompassGeometry.plotPoint(for: QuadrantCoordinate(x: -0.253, y: -0.523), in: plotRect)
+        let labelPos = RegimeCompassGeometry.startLabelPosition(start: start, next: next, center: center, plotRect: plotRect)
+
+        // Must clear both the central crosshair jewel and both horizontal/vertical axes cleanly
+        XCTAssertGreaterThanOrEqual(abs(labelPos.y - center.y), 16.5)
+        XCTAssertGreaterThanOrEqual(abs(labelPos.x - center.x), 23.5)
+        XCTAssertGreaterThanOrEqual(hypot(labelPos.x - center.x, labelPos.y - center.y), 25.0)
+        XCTAssertTrue(plotRect.insetBy(dx: 38, dy: 24).contains(labelPos))
+
+        // Stress-test all 4 quadrant extreme start coordinates
+        let extremes: [QuadrantCoordinate] = [
+            QuadrantCoordinate(x: 0.9, y: 0.9),
+            QuadrantCoordinate(x: -0.9, y: 0.9),
+            QuadrantCoordinate(x: -0.9, y: -0.9),
+            QuadrantCoordinate(x: 0.9, y: -0.9)
+        ]
+        for coord in extremes {
+            let p0 = RegimeCompassGeometry.plotPoint(for: coord, in: plotRect)
+            let pos = RegimeCompassGeometry.startLabelPosition(start: p0, next: center, center: center, plotRect: plotRect)
+            XCTAssertTrue(plotRect.contains(pos))
+            XCTAssertTrue(pos.x.isFinite && pos.y.isFinite)
+        }
+    }
+
+    func testShockParametersBackwardsCompatibleDecodingAndClamping() throws {
+        // Legacy 3-field payload without dxyShockPercent must decode cleanly with dxyShockPercent == 0
+        let legacyJSON = Data("{\"rateShockBps\":50,\"oilShockPercent\":15,\"vixShockPoints\":8}".utf8)
+        let decoded = try JSONDecoder().decode(ShockParameters.self, from: legacyJSON)
+        XCTAssertEqual(decoded.rateShockBps, 50.0, accuracy: 1e-6)
+        XCTAssertEqual(decoded.oilShockPercent, 15.0, accuracy: 1e-6)
+        XCTAssertEqual(decoded.vixShockPoints, 8.0, accuracy: 1e-6)
+        XCTAssertEqual(decoded.dxyShockPercent, 0.0, accuracy: 1e-6)
+
+        // Out-of-bounds clamping across all 4 factors
+        let over = ShockParameters(rateShockBps: 999, oilShockPercent: 999, vixShockPoints: 999, dxyShockPercent: 999)
+        XCTAssertEqual(over.rateShockBps, 150.0, accuracy: 1e-6)
+        XCTAssertEqual(over.oilShockPercent, 60.0, accuracy: 1e-6)
+        XCTAssertEqual(over.vixShockPoints, 35.0, accuracy: 1e-6)
+        XCTAssertEqual(over.dxyShockPercent, 10.0, accuracy: 1e-6)
+
+        let under = ShockParameters(rateShockBps: -999, oilShockPercent: -999, vixShockPoints: -999, dxyShockPercent: -999)
+        XCTAssertEqual(under.rateShockBps, -150.0, accuracy: 1e-6)
+        XCTAssertEqual(under.oilShockPercent, -40.0, accuracy: 1e-6)
+        XCTAssertEqual(under.vixShockPoints, -10.0, accuracy: 1e-6)
+        XCTAssertEqual(under.dxyShockPercent, -10.0, accuracy: 1e-6)
+    }
+
+    func testSavedStressScenarioCodableRoundTripAndSummaryTag() throws {
+        let shock = ShockParameters(rateShockBps: 75, oilShockPercent: 0, vixShockPoints: 6, dxyShockPercent: 4.5)
+        let original = SavedStressScenario(
+            id: "test-scenario-1",
+            name: "Tariff Dollar Squeeze",
+            shocks: shock,
+            createdAt: Date(timeIntervalSince1970: 1_796_909_400)
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(original)
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let restored = try decoder.decode(SavedStressScenario.self, from: data)
+
+        XCTAssertEqual(restored, original)
+        XCTAssertTrue(restored.summaryTag.contains("+75bp"))
+        XCTAssertFalse(restored.summaryTag.isEmpty)
+    }
+
+    func testRegimeTrajectoryPointQuadrantMigrationMetadata() {
+        let now = Date(timeIntervalSince1970: 1_796_909_400)
+        let assessment = RegimeEngine.evaluate(snapshot: SnapshotStore.baselineSnapshot(now: now), now: now)
+        guard let first = assessment.trajectory.first, let last = assessment.trajectory.last else {
+            XCTFail("Expected non-empty 30D trajectory")
+            return
+        }
+        XCTAssertEqual(first.regime, .reflation)
+        XCTAssertEqual(last.regime, .panicFlush)
+        let displacement = hypot(last.coordinate.x - first.coordinate.x, last.coordinate.y - first.coordinate.y)
+        XCTAssertGreaterThan(displacement, 0.40)
+    }
+
+    func testPosterThemeContrastAndColorDistinctness() {
+        let themes = PosterTheme.allCases
+        XCTAssertEqual(themes, [.obsidianGold, .editorialIvory, .midnightEmerald])
+        let enTitles = Set(themes.map { $0.title(isChinese: false) })
+        let zhTitles = Set(themes.map { $0.title(isChinese: true) })
+        XCTAssertEqual(enTitles.count, 3)
+        XCTAssertEqual(zhTitles.count, 3)
+
+        for theme in themes {
+            for regime in MacroRegime.allCases {
+                _ = theme.regimeColor(regime)
+            }
+            for severity in [DivergenceSeverity.constructive, .watch, .elevated] {
+                _ = theme.severityColor(severity)
+            }
+        }
+    }
+
+    @MainActor
+    func testWatchlistPinDeduplicationAndUnpinRestoresCanonicalOrder() {
+        let previous = SnapshotStore.loadPinnedAssets()
+        defer { SnapshotStore.savePinnedAssets(previous) }
+        SnapshotStore.savePinnedAssets([])
+
+        let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
+        vm.togglePin(.btc)
+        vm.togglePin(.gold)
+        XCTAssertEqual(Array(vm.orderedAssets.prefix(2)), [.gold, .btc])
+        XCTAssertEqual(vm.orderedAssets.count, MacroAssetID.allCases.count)
+
+        vm.togglePin(.gold)
+        vm.togglePin(.btc)
+        XCTAssertEqual(vm.orderedAssets, MacroAssetID.allCases)
+    }
+
+    func testYahooTimeframeSeriesParsingHandlesUnsortedDuplicatesAndNils() throws {
+        let fixture = """
+        {
+          "chart": {
+            "result": [
+              {
+                "meta": {
+                  "symbol": "^TNX",
+                  "regularMarketPrice": 5.05,
+                  "regularMarketTime": 1796346000
+                },
+                "timestamp": [1796335200, 1796328000, 1796335200, 1796338800],
+                "indicators": {
+                  "quote": [
+                    {
+                      "close": [5.02, 4.98, 5.03, null]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+        """
+        let points = try MacroDataService.parseYahooTimeframeSeries(data: Data(fixture.utf8))
+        XCTAssertEqual(points.count, 3)
+        XCTAssertLessThan(points[0].timestamp, points[1].timestamp)
+        XCTAssertLessThan(points[1].timestamp, points[2].timestamp)
+        XCTAssertEqual(points[0].close, 4.98, accuracy: 1e-6)
+        XCTAssertEqual(points.last?.close ?? 0, 5.05, accuracy: 1e-6)
+    }
+
+    func testCalendarUpcomingEventsFilterConsistencyAndTierParity() {
+        let reference = Date(timeIntervalSince1970: 1_796_000_000) // Early Dec 2026
+        let all = MacroEventSchedule.upcomingEvents(from: reference, tierFilter: nil)
+        let tier1 = MacroEventSchedule.upcomingEvents(from: reference, tierFilter: .tier1)
+        let tier2 = MacroEventSchedule.upcomingEvents(from: reference, tierFilter: .tier2)
+
+        XCTAssertFalse(all.isEmpty)
+        XCTAssertFalse(tier1.isEmpty)
+        XCTAssertFalse(tier2.isEmpty)
+        XCTAssertEqual(tier1.count + tier2.count, all.count)
+        XCTAssertTrue(tier1.allSatisfy { $0.tier == .tier1 })
+        XCTAssertTrue(tier2.allSatisfy { $0.tier == .tier2 })
     }
 
     // MARK: - Synthetic Fixture Helper

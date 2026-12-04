@@ -21,23 +21,41 @@ public struct StressLabView: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 14) {
                     headerRow
                     scenarioPresetsStrip
                     if !viewModel.savedScenarios.isEmpty {
                         savedScenariosStrip
                     }
-                    shockSlidersCard
-                    regimeTransitionCard
-                    impulseBarChartCard
-                    educationalMixSimulatorCard
-                    correlationMatrixCard
+                    if horizontalSizeClass == .regular {
+                        HStack(alignment: .top, spacing: 14) {
+                            shockSlidersCard
+                                .frame(maxWidth: .infinity)
+                            VStack(spacing: 14) {
+                                regimeTransitionCard
+                                educationalMixSimulatorCard
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        HStack(alignment: .top, spacing: 14) {
+                            impulseBarChartCard
+                                .frame(maxWidth: .infinity)
+                            correlationMatrixCard
+                                .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        shockSlidersCard
+                        regimeTransitionCard
+                        impulseBarChartCard
+                        educationalMixSimulatorCard
+                        correlationMatrixCard
+                    }
                     educationalDisclaimerCard
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 40)
-                .frame(maxWidth: horizontalSizeClass == .regular ? 1040 : .infinity)
+                .frame(maxWidth: horizontalSizeClass == .regular ? 1080 : .infinity)
                 .frame(maxWidth: .infinity)
             }
             .background(ObsidianTheme.bgDeep.ignoresSafeArea())
@@ -219,8 +237,87 @@ public struct StressLabView: View {
 
     // MARK: - 4 Tactile CoreHaptics Sliders (US10Y, WTI, VIX, DXY)
 
+    private var liveProjectedShiftStrip: some View {
+        let baseCode = String(viewModel.assessment.regime.code.prefix(2))
+        let projCode = String(sim.projectedRegime.regime.code.prefix(2))
+        let projColor = ObsidianTheme.regimeColor(sim.projectedRegime.regime)
+        let strVal = Int(sim.projectedRegime.stressScore.rounded())
+        let strDelta = Int((sim.projectedRegime.stressScore - viewModel.assessment.stressScore).rounded())
+        let liqDelta = Int((sim.projectedRegime.liquidityScore - viewModel.assessment.liquidityScore).rounded())
+        let mixPct = mixResult.totalImpactPercent
+
+        return HStack(spacing: 8) {
+            if viewModel.shocks.isNeutral {
+                Circle()
+                    .fill(ObsidianTheme.textMuted)
+                    .frame(width: 5.5, height: 5.5)
+                Text(l10n.liveShiftNeutralLabel)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 4)
+                Text("\(baseCode) · \(l10n.isChinese ? "压力" : "STR") \(strVal)")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+            } else {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(projColor)
+                        .frame(width: 6, height: 6)
+                    Text("\(baseCode) → \(projCode)")
+                        .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                        .foregroundStyle(projColor)
+                }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2.5)
+                .background(projColor.opacity(0.14), in: Capsule(style: .continuous))
+
+                Text(
+                    l10n.isChinese
+                        ? "压力 \(strVal) (\(String(format: "%+d", strDelta)))"
+                        : "STR \(strVal) (\(String(format: "%+d", strDelta)))"
+                )
+                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                .foregroundStyle(strDelta > 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+                if liqDelta != 0 {
+                    Text(
+                        l10n.isChinese
+                            ? "流动 \(String(format: "%+d", liqDelta))"
+                            : "LIQ \(String(format: "%+d", liqDelta))"
+                    )
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(liqDelta > 0 ? ObsidianTheme.emerald : ObsidianTheme.amber)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                }
+
+                Spacer(minLength: 4)
+
+                Text("\(l10n.isChinese ? "组合" : "MIX") \(MacroFormatting.signedPercent(mixPct, decimals: 1))")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.deltaColor(mixPct))
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(viewModel.shocks.isNeutral ? ObsidianTheme.hairline : projColor.opacity(0.40), lineWidth: 0.75)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("stress_live_shift_strip")
+    }
+
     private var shockSlidersCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .center, spacing: 8) {
                 Text(l10n.shockControlsTitle)
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
@@ -253,10 +350,12 @@ public struct StressLabView: View {
                             .strokeBorder(viewModel.shocks.isNeutral ? ObsidianTheme.hairline : ObsidianTheme.gold.opacity(0.4), lineWidth: 0.7)
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(NoDimPillButtonStyle())
                 .disabled(viewModel.shocks.isNeutral)
                 .accessibilityIdentifier("stress_save_setup_button")
             }
+
+            liveProjectedShiftStrip
 
             if isShowingSaveComposer && !viewModel.shocks.isNeutral {
                 VStack(alignment: .leading, spacing: 8) {
@@ -765,6 +864,9 @@ public struct StressLabView: View {
                 step: 1
             )
             .tint(color)
+            .accessibilityLabel(label)
+            .accessibilityValue("\(Int(weight.rounded()))%, \(MacroFormatting.signedPercent(contribution, decimals: 1))")
+            .accessibilityHint(l10n.a11ySliderHint)
         }
     }
 
@@ -860,7 +962,10 @@ public struct StressLabView: View {
                                     )
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(row.shortTicker) vs \(col.shortTicker), correlation \(String(format: "%.2f", r))")
+                            .accessibilityLabel(l10n.isChinese ? "\(l10n.assetName(row)) 与 \(l10n.assetName(col))" : "\(row.shortTicker) versus \(col.shortTicker)")
+                            .accessibilityValue(String(format: "r = %+.2f", r))
+                            .accessibilityHint(l10n.a11yCorrelationCellHint)
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
                         }
                     }
                 }
@@ -894,6 +999,8 @@ public struct StressLabView: View {
             )
         }
         .obsidianCard(padding: 14, cornerRadius: 15)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stress_correlation_matrix")
     }
 
     private func shortMatrixHeader(_ asset: MacroAssetID) -> String {
@@ -934,23 +1041,27 @@ private struct ShockSliderRow: View {
     let accent: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4.5) {
             HStack {
                 Text(title)
                     .font(.system(.subheadline, design: .default).weight(.semibold))
                     .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 Spacer()
                 Text(valueLabel)
                     .font(.system(.subheadline, design: .monospaced).weight(.bold))
                     .foregroundStyle(abs(value) < 0.1 ? ObsidianTheme.textSecondary : accent)
                     .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 2.5)
                     .background(ObsidianTheme.bgPanel, in: Capsule())
                     .contentTransition(.numericText())
             }
 
             Slider(value: $value, in: range, step: step)
                 .tint(accent)
+                .accessibilityLabel(title)
+                .accessibilityValue(valueLabel)
 
             HStack {
                 Text(minLabel)

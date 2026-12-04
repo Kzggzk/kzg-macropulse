@@ -14,7 +14,7 @@ final class MacroPulseUITests: XCTestCase {
             stressTabLabel: "Stress Lab",
             calendarTabLabel: "Calendar",
             briefTabLabel: "Brief",
-            captureExtendedWave2AScreens: true
+            captureExtendedWaveScreens: true
         )
     }
 
@@ -26,7 +26,7 @@ final class MacroPulseUITests: XCTestCase {
             stressTabLabel: "压力测试",
             calendarTabLabel: "日历",
             briefTabLabel: "简报",
-            captureExtendedWave2AScreens: false
+            captureExtendedWaveScreens: false
         )
     }
 
@@ -58,7 +58,7 @@ final class MacroPulseUITests: XCTestCase {
         stressTabLabel: String,
         calendarTabLabel: String,
         briefTabLabel: String,
-        captureExtendedWave2AScreens: Bool
+        captureExtendedWaveScreens: Bool
     ) throws {
         let app = XCUIApplication()
         app.launchArguments = launchArguments
@@ -80,8 +80,8 @@ final class MacroPulseUITests: XCTestCase {
         attachScreenshot(app: app, named: "\(screenshotPrefix)02_asset_detail")
         closeDetail.tap()
 
-        // 06 (Wave 2A): Radar Bloomberg Heatmap Mode + 30D Metric Toggle
-        if captureExtendedWave2AScreens {
+        // 06 (Wave 2A/2B): Radar Bloomberg Heatmap Mode + 30D Metric Toggle
+        if captureExtendedWaveScreens {
             let heatmapButton = app.buttons["radar_mode_heatmap"]
             scrollUntilVisible(element: heatmapButton, in: app, maxSwipes: 3)
             XCTAssertTrue(heatmapButton.waitForExistence(timeout: 5.0), "Radar Heatmap mode toggle should exist.")
@@ -94,6 +94,7 @@ final class MacroPulseUITests: XCTestCase {
 
             let heatmapTile = app.buttons["heatmap_tile_US10Y"]
             XCTAssertTrue(heatmapTile.waitForExistence(timeout: 5.0), "Heatmap tiles should render cleanly.")
+            Thread.sleep(forTimeInterval: 0.25)
             attachScreenshot(app: app, named: "\(screenshotPrefix)06_radar_heatmap")
 
             let gridButton = app.buttons["radar_mode_grid"]
@@ -102,7 +103,7 @@ final class MacroPulseUITests: XCTestCase {
             }
         }
 
-        // 03: Stress Lab Tab + Trigger Hawkish Preset
+        // 03: Stress Lab Tab + Trigger Hawkish Preset + Above-the-Fold Shift Feedback
         let stressTab = app.tabBars.buttons[stressTabLabel]
         XCTAssertTrue(stressTab.waitForExistence(timeout: 6.0))
         stressTab.tap()
@@ -114,10 +115,22 @@ final class MacroPulseUITests: XCTestCase {
         let resetButton = app.buttons["stress_reset_button"]
         XCTAssertTrue(resetButton.waitForExistence(timeout: 4.0))
         XCTAssertTrue(resetButton.isEnabled, "Reset button should enable once a stress preset is active.")
+        Thread.sleep(forTimeInterval: 0.25)
         attachScreenshot(app: app, named: "\(screenshotPrefix)03_stress_lab")
-        resetButton.tap()
 
-        // 04: Calendar Tab + Tier-1 Filter
+        // 09 (Wave 2B/2C): Stress Lab Mix Sensitivity + 8x8 Crosshair Correlation Matrix
+        if captureExtendedWaveScreens {
+            let matrixCard = app.descendants(matching: .any)["stress_correlation_matrix"].firstMatch
+            scrollUntilVisible(element: matrixCard, in: app, maxSwipes: 6)
+            if matrixCard.waitForExistence(timeout: 4.0) {
+                Thread.sleep(forTimeInterval: 0.30)
+                attachScreenshot(app: app, named: "\(screenshotPrefix)09_stress_matrix")
+            }
+        } else {
+            resetButton.tap()
+        }
+
+        // 04: Calendar Tab + Tier-1 Filter (with 0.35s settle for crisp WCAG-AAA gold pill capture)
         let calendarTab = app.tabBars.buttons[calendarTabLabel]
         XCTAssertTrue(calendarTab.waitForExistence(timeout: 5.0))
         calendarTab.tap()
@@ -127,7 +140,21 @@ final class MacroPulseUITests: XCTestCase {
         let tier1Filter = app.buttons["calendar_filter_tier1"]
         XCTAssertTrue(tier1Filter.waitForExistence(timeout: 5.0))
         tier1Filter.tap()
+        Thread.sleep(forTimeInterval: 0.35)
         attachScreenshot(app: app, named: "\(screenshotPrefix)04_calendar")
+
+        // 08 (Wave 2B/2C): Expanded "What to Watch" 3-Bullet Institutional Prep Checklist
+        if captureExtendedWaveScreens {
+            let firstChecklistToggle = app.buttons.matching(
+                NSPredicate(format: "identifier BEGINSWITH 'event_brief_toggle_'")
+            ).firstMatch
+            scrollUntilVisible(element: firstChecklistToggle, in: app, maxSwipes: 3)
+            if firstChecklistToggle.waitForExistence(timeout: 4.0) {
+                firstChecklistToggle.tap()
+                Thread.sleep(forTimeInterval: 0.35)
+                attachScreenshot(app: app, named: "\(screenshotPrefix)08_calendar_checklist")
+            }
+        }
 
         // 05: Brief & Settings Tab + Full Poster Preview (Obsidian Gold)
         let briefTab = app.tabBars.buttons[briefTabLabel]
@@ -141,13 +168,15 @@ final class MacroPulseUITests: XCTestCase {
 
         let closePoster = app.buttons["brief_preview_close"]
         XCTAssertTrue(closePoster.waitForExistence(timeout: 5.0))
+        Thread.sleep(forTimeInterval: 0.25)
         attachScreenshot(app: app, named: "\(screenshotPrefix)05_brief_poster")
 
-        // 07 (Wave 2A): Editorial Ivory Swiss Paper Poster Edition inside Full Preview Sheet
-        if captureExtendedWave2AScreens {
+        // 07 (Wave 2A/2B): Editorial Ivory Swiss Paper Poster Edition inside Full Preview Sheet
+        if captureExtendedWaveScreens {
             let ivoryButton = app.buttons["sheet_poster_theme_editorialIvory"]
             if ivoryButton.waitForExistence(timeout: 4.0) {
                 ivoryButton.tap()
+                Thread.sleep(forTimeInterval: 0.30)
                 attachScreenshot(app: app, named: "\(screenshotPrefix)07_poster_ivory")
             }
             let goldButton = app.buttons["sheet_poster_theme_obsidianGold"]

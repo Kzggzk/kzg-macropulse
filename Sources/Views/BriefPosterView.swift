@@ -44,14 +44,23 @@ public struct BriefPosterView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     headerRow
-                    posterShowcaseCard
-                    widgetShowcaseCard
+                    if horizontalSizeClass == .regular {
+                        HStack(alignment: .top, spacing: 16) {
+                            posterShowcaseCard
+                                .frame(maxWidth: .infinity)
+                            widgetShowcaseCard
+                                .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        posterShowcaseCard
+                        widgetShowcaseCard
+                    }
                     SettingsView(viewModel: viewModel)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 40)
-                .frame(maxWidth: horizontalSizeClass == .regular ? 960 : .infinity)
+                .frame(maxWidth: horizontalSizeClass == .regular ? 1020 : .infinity)
                 .frame(maxWidth: .infinity)
             }
             .background(ObsidianTheme.bgDeep.ignoresSafeArea())
@@ -63,6 +72,7 @@ public struct BriefPosterView: View {
                     previewImage: renderedPreviewImage
                 )
                 .environment(\.locale, viewModel.locale)
+                .presentationBackground(ObsidianTheme.bgDeep)
             }
             .onAppear {
                 regeneratePoster()
@@ -154,7 +164,10 @@ public struct BriefPosterView: View {
                                     .strokeBorder(selected ? ObsidianTheme.gold : ObsidianTheme.hairlineStrong, lineWidth: 0.75)
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(NoDimPillButtonStyle())
+                        .accessibilityLabel(option.title(isChinese: l10n.isChinese))
+                        .accessibilityHint(l10n.a11yPosterThemeHint)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("poster_theme_\(option.rawValue)")
                     }
                 }
@@ -352,7 +365,8 @@ public struct BriefPosterView: View {
                         .strokeBorder(selected ? ObsidianTheme.violet : ObsidianTheme.hairline, lineWidth: 0.7)
                 )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
     }
 
@@ -501,7 +515,10 @@ private struct FullPosterPreviewSheet: View {
                                         .strokeBorder(selected ? ObsidianTheme.gold : ObsidianTheme.hairlineStrong, lineWidth: 0.75)
                                 )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(NoDimPillButtonStyle())
+                            .accessibilityLabel(option.title(isChinese: l10n.isChinese))
+                            .accessibilityHint(l10n.a11yPosterThemeHint)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                             .accessibilityIdentifier("sheet_poster_theme_\(option.rawValue)")
                         }
                     }
@@ -576,10 +593,12 @@ private struct FullPosterPreviewSheet: View {
                     .accessibilityIdentifier("brief_preview_close")
                 }
             }
-            .toolbarBackground(ObsidianTheme.bgElevated, for: .navigationBar)
+            .toolbarBackground(ObsidianTheme.bgDeep, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
         }
         .preferredColorScheme(.dark)
+        .presentationBackground(ObsidianTheme.bgDeep)
     }
 }
 
@@ -743,7 +762,7 @@ public struct MorningBriefPosterCanvas: View {
                                     .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                     .foregroundStyle(theme.primaryInk)
                                     .lineLimit(1)
-                                    .minimumScaleFactor(0.82)
+                                    .minimumScaleFactor(0.74)
                                 Text(MacroFormatting.primaryDelta(for: quote))
                                     .font(.system(size: 8.5, weight: .bold, design: .monospaced))
                                     .foregroundStyle(color)

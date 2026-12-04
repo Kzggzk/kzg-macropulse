@@ -254,6 +254,10 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
     public static let coreEight: [MacroAssetID] = [
         .us10y, .dxy, .vix, .gold, .wti, .ndx, .sox, .btc
     ]
+
+    public func formattedPrice(_ value: Double, compact: Bool = false) -> String {
+        MacroFormatting.price(value, asset: self, compact: compact)
+    }
 }
 
 public struct PricePoint: Codable, Identifiable, Hashable, Sendable {

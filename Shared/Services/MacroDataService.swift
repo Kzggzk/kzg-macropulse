@@ -97,7 +97,14 @@ public actor MacroDataService {
         let fetchedAt: Date
     }
 
+    private struct TimeframeFetchResult: Sendable {
+        let points: [PricePoint]
+        let isLive: Bool
+    }
+
     private var timeframeCache: [String: CachedTimeframeSeries] = [:]
+    private var inFlightSnapshotTask: Task<MarketSnapshot, Never>? = nil
+    private var inFlightTimeframeTasks: [String: Task<TimeframeFetchResult, Never>] = [:]
 
     public static let primaryHost = "query1.finance.yahoo.com"
     private static let secondaryHost = "query2.finance.yahoo.com"
@@ -117,8 +124,12 @@ public actor MacroDataService {
         }
     }
 
+    public func clearCache() {
+        timeframeCache.removeAll()
+    }
+
     /// Fetches multi-timeframe (`1W`, `1M`, `3M`, `1Y`) chart series from Yahoo Finance v8
-    /// with actor-isolated in-memory caching and deterministic synthesized offline fallback.
+    /// with actor-isolated in-memory caching, in-flight request deduplication, and deterministic offline fallback.
     public func fetchTimeframeHistory(
         for asset: MacroAssetID,
         timeframe: ChartTimeframe,
@@ -136,6 +147,40 @@ public actor MacroDataService {
             return (cached.points, true)
         }
 
+        if let existingTask = inFlightTimeframeTasks[cacheKey] {
+            let shared = await existingTask.value
+            return (shared.points, shared.isLive)
+        }
+
+        let task = Task<TimeframeFetchResult, Never> {
+            await self.performTimeframeFetch(
+                asset: asset,
+                timeframe: timeframe,
+                fallbackQuote: fallbackQuote,
+                now: now
+            )
+        }
+
+        inFlightTimeframeTasks[cacheKey] = task
+        defer {
+            if inFlightTimeframeTasks[cacheKey] == task {
+                inFlightTimeframeTasks[cacheKey] = nil
+            }
+        }
+        let result = await task.value
+
+        if result.isLive && result.points.count >= 2 {
+            timeframeCache[cacheKey] = CachedTimeframeSeries(points: result.points, fetchedAt: now)
+        }
+        return (result.points, result.isLive)
+    }
+
+    private func performTimeframeFetch(
+        asset: MacroAssetID,
+        timeframe: ChartTimeframe,
+        fallbackQuote: AssetQuote,
+        now: Date
+    ) async -> TimeframeFetchResult {
         let attempts: [(String, String)] = [
             (Self.primaryHost, Self.primaryUserAgent),
             (Self.secondaryHost, Self.safariUserAgent)
@@ -161,8 +206,7 @@ public actor MacroDataService {
                 }
                 let parsed = try Self.parseYahooTimeframeSeries(data: data, now: now)
                 if parsed.count >= 2 {
-                    timeframeCache[cacheKey] = CachedTimeframeSeries(points: parsed, fetchedAt: now)
-                    return (parsed, true)
+                    return TimeframeFetchResult(points: parsed, isLive: true)
                 }
             } catch {
                 continue
@@ -175,12 +219,35 @@ public actor MacroDataService {
             anchorQuote: fallbackQuote,
             now: now
         )
-        return (fallbackPoints, false)
+        return TimeframeFetchResult(points: fallbackPoints, isLive: false)
     }
 
     public func fetchLiveSnapshot(
         assets: [MacroAssetID] = MacroAssetID.allCases,
         fallbackSnapshot: MarketSnapshot? = nil
+    ) async -> MarketSnapshot {
+        let isFullSnapshot = assets == MacroAssetID.allCases
+        if isFullSnapshot, let active = inFlightSnapshotTask {
+            return await active.value
+        }
+
+        let task = Task<MarketSnapshot, Never> {
+            await self.performLiveSnapshotFetch(assets: assets, fallbackSnapshot: fallbackSnapshot)
+        }
+        if isFullSnapshot {
+            inFlightSnapshotTask = task
+        }
+        defer {
+            if isFullSnapshot, inFlightSnapshotTask == task {
+                inFlightSnapshotTask = nil
+            }
+        }
+        return await task.value
+    }
+
+    private func performLiveSnapshotFetch(
+        assets: [MacroAssetID],
+        fallbackSnapshot: MarketSnapshot?
     ) async -> MarketSnapshot {
         let now = Date()
         let fallback = fallbackSnapshot ?? SnapshotStore.loadInitialSnapshot(now: now)

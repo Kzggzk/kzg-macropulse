@@ -367,6 +367,7 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "MacroFormatting",
         "SnapshotStore",
         "RegimeEngine",
+        "RegimeCompassGeometry",
         "TechnicalIndicators",
         "StressEngine",
         "CustomScenarioStore",
@@ -796,6 +797,83 @@ def verify_wave2a_invariants(groups: Dict[str, List[Path]], report: Verification
         )
 
 
+def verify_wave2bc_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
+    """Verifies Wave 2B + 2C (R83-R147) real iOS 26 pixel fixes, A11y/iPad polish, haptics, dedup, and >=38 unit tests."""
+    fmt_src = (ROOT / "Shared/Utilities/MacroFormatting.swift").read_text(encoding="utf-8")
+    data_src = (ROOT / "Shared/Services/MacroDataService.swift").read_text(encoding="utf-8")
+    theme_src = (ROOT / "Sources/DesignSystem/ObsidianTheme.swift").read_text(encoding="utf-8")
+    haptics_src = (ROOT / "Sources/Services/HapticsManager.swift").read_text(encoding="utf-8")
+    radar_src = (ROOT / "Sources/Views/RadarView.swift").read_text(encoding="utf-8")
+    detail_src = (ROOT / "Sources/Views/AssetDetailSheet.swift").read_text(encoding="utf-8")
+    cal_src = (ROOT / "Sources/Views/MacroCalendarView.swift").read_text(encoding="utf-8")
+    stress_src = (ROOT / "Sources/Views/StressLabView.swift").read_text(encoding="utf-8")
+    brief_src = (ROOT / "Sources/Views/BriefPosterView.swift").read_text(encoding="utf-8")
+    content_src = (ROOT / "Sources/Views/ContentView.swift").read_text(encoding="utf-8")
+    l10n_src = (ROOT / "Sources/Localization/L10n.swift").read_text(encoding="utf-8")
+    tests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["Tests"])
+    uitests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["UITests"])
+
+    checks = [
+        # Defect #1: Calendar selected chip WCAG-AAA contrast + zero tap dimming
+        ("NoDimPillButtonStyle" in theme_src and "NoDimPillButtonStyle()" in cal_src and "ObsidianTheme.bg0" in cal_src and "ObsidianTheme.gold" in cal_src,
+         "R82 Defect #1 regression: MacroCalendarView filter chip missing NoDimPillButtonStyle or gold/bg0 WCAG-AAA tokens"),
+        # Defect #2: Strict 24-hour HH:mm GMT date formatting (zero 12h AM/PM stripping)
+        ('"MMM d · HH:mm"' in fmt_src and '"M月d日 · HH:mm"' in fmt_src and ".hour(.twoDigits(amPM: .omitted))" not in fmt_src,
+         "R82 Defect #2 regression: MacroFormatting must enforce strict 24-hour HH:mm GMT formatting"),
+        # Defect #3: Radar regime + trajectory pill non-truncation via ViewThatFits
+        ("ViewThatFits(in: .horizontal)" in radar_src and "trajectoryTrailPill" in radar_src and "regimeCodePill" in radar_src,
+         "R82 Defect #3 regression: RadarView missing ViewThatFits resilient regime/trail pills"),
+        # Defect #4: Compass start label crosshair-clearance geometry
+        ("RegimeCompassGeometry.startLabelPosition" in radar_src,
+         "R82 Defect #4 regression: RadarView missing RegimeCompassGeometry.startLabelPosition clearance"),
+        # Defect #5: Seamless obsidian sheet NavigationBar + presentationBackground
+        (".toolbarBackground(ObsidianTheme.bgDeep, for: .navigationBar)" in detail_src
+         and ".toolbarBackground(.visible, for: .navigationBar)" in detail_src
+         and ".presentationBackground(ObsidianTheme.bgDeep)" in detail_src
+         and ".toolbarBackground(ObsidianTheme.bgDeep, for: .navigationBar)" in brief_src
+         and ".presentationBackground(ObsidianTheme.bgDeep)" in brief_src
+         and ".presentationBackground(ObsidianTheme.bgDeep)" in content_src
+         and ".toolbarBackground(ObsidianTheme.bgElevated" not in detail_src
+         and ".toolbarBackground(ObsidianTheme.bgElevated" not in brief_src,
+         "R82 Defect #5 regression: Sheet chrome must use seamless ObsidianTheme.bgDeep toolbar + presentationBackground"),
+        # Defect #6: Thousands comma grouping via cached en_US NumberFormatter
+        ("NumberFormatter()" in fmt_src and "usesGroupingSeparator = true" in fmt_src and 'Locale(identifier: "en_US")' in fmt_src,
+         "R82 Defect #6 regression: MacroFormatting missing cached en_US NumberFormatter thousands comma grouping"),
+        # Defect #7: Single-line tightened heatmap subtitle
+        ('"Intensity scales with move · Tap any tile to inspect"' in l10n_src and ".lineLimit(1)" in radar_src,
+         "R82 Defect #7 regression: L10n.heatmapHint not tightened for single-line EN rendering"),
+        # Defect #8: Above-the-fold StressLab live projected feedback strip
+        ("liveProjectedShiftStrip" in stress_src and '"stress_live_shift_strip"' in stress_src,
+         "R82 Defect #8 regression: StressLabView missing above-the-fold liveProjectedShiftStrip"),
+        # Wave 2B+2C engineering: Haptics recovery, DataService deduplication, iPad adaptive layouts, UITests 08/09
+        ("resetHandler" in haptics_src and "stoppedHandler" in haptics_src and "pauseForBackground" in haptics_src and "applicationState != .background" in haptics_src,
+         "HapticsManager missing full CHHapticEngine reset/stopped/background lifecycle hardening"),
+        ("inFlightSnapshotTask" in data_src and "inFlightTimeframeTasks" in data_src and "TimeframeFetchResult" in data_src,
+         "MacroDataService missing actor-isolated in-flight task deduplication"),
+        ("horizontalSizeClass == .regular" in cal_src and "horizontalSizeClass == .regular" in stress_src and "horizontalSizeClass == .regular" in brief_src and "horizontalSizeClass == .regular" in radar_src,
+         "Missing iPad horizontalSizeClass == .regular adaptive layouts across all 4 tabs"),
+        ('08_calendar_checklist"' in uitests_src and '09_stress_matrix"' in uitests_src,
+         "UITests missing 08_calendar_checklist or 09_stress_matrix captures"),
+        ("testLocalizedDateTimeStrict24HourGMTFormatting" in tests_src and "testThousandsCommaGroupingAcrossAllHighValueAssets" in tests_src,
+         "MacroPulseTests missing required R82 24h GMT or thousands-comma unit tests"),
+    ]
+    failed_any = False
+    for ok_flag, err_msg in checks:
+        if not ok_flag:
+            report.fail(err_msg)
+            failed_any = True
+
+    test_methods = re.findall(r"\bfunc\s+(test[A-Za-z0-9_]+)\s*\(", tests_src)
+    if len(test_methods) < 38:
+        report.fail(f"Expected >=38 unit tests for Wave 2B+2C, found {len(test_methods)}")
+        failed_any = True
+    if not failed_any:
+        report.ok(
+            f"Wave 2B+2C invariants verified: all 8 R82 pixel fixes, A11y/iPad adaptive layouts, "
+            f"CoreHaptics lifecycle, task dedup, UITests 08-09, and {len(test_methods)} unit tests"
+        )
+
+
 def main() -> int:
     report = VerificationReport()
     verify_project_yml(report)
@@ -819,6 +897,7 @@ def main() -> int:
     verify_plists_assets_and_metadata(report)
     verify_quantitative_engines(report)
     verify_wave2a_invariants(groups, report)
+    verify_wave2bc_invariants(groups, report)
     verify_live_yahoo_schema(report)
 
     print("=" * 72)

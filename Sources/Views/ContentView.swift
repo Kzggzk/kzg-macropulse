@@ -48,6 +48,7 @@ public struct ContentView: View {
                 .environment(\.locale, viewModel.locale)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+                .presentationBackground(ObsidianTheme.bgDeep)
         }
         .task {
             await viewModel.onAppAppear()
@@ -57,6 +58,8 @@ public struct ContentView: View {
                 Task {
                     await viewModel.handleScenePhaseActive()
                 }
+            } else if newPhase == .background {
+                HapticsManager.shared.pauseForBackground()
             }
         }
         .onOpenURL { url in

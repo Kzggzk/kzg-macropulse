@@ -1,4 +1,68 @@
+import CoreGraphics
 import Foundation
+
+public enum RegimeCompassGeometry: Sendable {
+    /// Maps a normalized quadrant coordinate `[-1, 1]` into the safe visual corridor inside `plotRect`.
+    public static func plotPoint(for coordinate: QuadrantCoordinate, in plotRect: CGRect) -> CGPoint {
+        let normX = min(max(0.5 + coordinate.x * 0.34, 0.15), 0.85)
+        let normY = min(max(0.5 - coordinate.y * 0.31, 0.18), 0.82)
+        return CGPoint(
+            x: plotRect.minX + plotRect.width * CGFloat(normX),
+            y: plotRect.minY + plotRect.height * CGFloat(normY)
+        )
+    }
+
+    /// Computes a collision-free position for the `T-28d` / `28日前` trajectory start capsule
+    /// that steers away from the first departing trajectory segment AND clears both crosshair axes
+    /// and the central origin jewel.
+    public static func startLabelPosition(
+        start: CGPoint,
+        next: CGPoint,
+        center: CGPoint,
+        plotRect: CGRect
+    ) -> CGPoint {
+        let dx = next.x - start.x
+        let dy = next.y - start.y
+        let segLen = hypot(dx, dy)
+
+        // Default vector points opposite the departing trajectory segment (into open space)
+        var awayX: CGFloat = segLen > 2.0 ? (-dx / segLen) : (start.x >= center.x ? 1.0 : -1.0)
+        var awayY: CGFloat = segLen > 2.0 ? (-dy / segLen) : (start.y <= center.y ? -1.0 : 1.0)
+
+        // Keep horizontal & vertical components decisive so the pill never hugs an axis line
+        if abs(awayX) < 0.45 {
+            awayX = awayX >= 0 ? 0.65 : -0.65
+        }
+        if abs(awayY) < 0.45 {
+            awayY = awayY <= 0 ? -0.65 : 0.65
+        }
+        let norm = max(hypot(awayX, awayY), 1e-4)
+        awayX /= norm
+        awayY /= norm
+
+        var candidate = CGPoint(
+            x: start.x + awayX * 26.0,
+            y: start.y + awayY * 22.0
+        )
+
+        // Enforce strict vertical clearance away from the horizontal crosshair line (`center.y`)
+        let minAxisClearanceY: CGFloat = 17.0
+        if abs(candidate.y - center.y) < minAxisClearanceY {
+            candidate.y = center.y + (awayY <= 0 ? -minAxisClearanceY : minAxisClearanceY)
+        }
+
+        // Enforce strict horizontal clearance away from the vertical crosshair line (`center.x`)
+        let minAxisClearanceX: CGFloat = 24.0
+        if abs(candidate.x - center.x) < minAxisClearanceX {
+            candidate.x = center.x + (awayX >= 0 ? minAxisClearanceX : -minAxisClearanceX)
+        }
+
+        // Clamp cleanly inside plotRect with safe margin from outer bezel & corner quadrant tags
+        let clampedX = min(max(candidate.x, plotRect.minX + 40.0), plotRect.maxX - 40.0)
+        let clampedY = min(max(candidate.y, plotRect.minY + 26.0), plotRect.maxY - 26.0)
+        return CGPoint(x: clampedX, y: clampedY)
+    }
+}
 
 public enum RegimeEngine: Sendable {
     private struct CoreScores {

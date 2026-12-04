@@ -37,6 +37,28 @@ public struct MacroCalendarView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 28)
                                 .obsidianCard()
+                        } else if horizontalSizeClass == .regular {
+                            LazyVGrid(
+                                columns: [GridItem(.flexible(), spacing: 12, alignment: .top), GridItem(.flexible(), spacing: 12, alignment: .top)],
+                                spacing: 12
+                            ) {
+                                ForEach(events) { event in
+                                    MacroEventRowCard(
+                                        event: event,
+                                        now: now,
+                                        isScheduled: viewModel.scheduledEventIDs.contains(event.id),
+                                        l10n: l10n,
+                                        onToggleReminder: {
+                                            Task {
+                                                await viewModel.toggleEventReminder(event)
+                                            }
+                                        },
+                                        onTapAsset: { asset in
+                                            viewModel.selectAsset(asset)
+                                        }
+                                    )
+                                }
+                            }
                         } else {
                             LazyVStack(spacing: 10) {
                                 ForEach(events) { event in
@@ -61,7 +83,7 @@ public struct MacroCalendarView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                     .padding(.bottom, 40)
-                    .frame(maxWidth: horizontalSizeClass == .regular ? 980 : .infinity)
+                    .frame(maxWidth: horizontalSizeClass == .regular ? 1020 : .infinity)
                     .frame(maxWidth: .infinity)
                 }
                 .background(ObsidianTheme.bgDeep.ignoresSafeArea())
@@ -236,22 +258,23 @@ public struct MacroCalendarView: View {
     private func filterChip(title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(selected ? ObsidianTheme.bgDeep : ObsidianTheme.textPrimary.opacity(0.85))
+                .font(.system(size: 11.5, weight: selected ? .heavy : .bold, design: .monospaced))
+                .foregroundStyle(selected ? ObsidianTheme.bg0 : ObsidianTheme.textPrimary)
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 7.5)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(selected ? ObsidianTheme.gold : ObsidianTheme.bgElevated)
+                        .fill(selected ? ObsidianTheme.gold : ObsidianTheme.bg2)
                         .overlay(
                             Capsule(style: .continuous)
-                                .strokeBorder(selected ? ObsidianTheme.gold : ObsidianTheme.hairlineStrong, lineWidth: 0.85)
+                                .strokeBorder(selected ? ObsidianTheme.gold : ObsidianTheme.hairlineStrong, lineWidth: selected ? 1.0 : 0.85)
                         )
                 )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
     }
 
@@ -380,6 +403,9 @@ private struct MacroEventRowCard: View {
                         .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                         .foregroundStyle(volAccent)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(l10n.volImpactMeterLabel)
+                .accessibilityValue("\(Int((event.volatilityIntensity * 100.0).rounded())) / 100")
 
                 Spacer(minLength: 4)
 
@@ -399,15 +425,16 @@ private struct MacroEventRowCard: View {
                             .font(.system(size: 8.5, weight: .bold))
                     }
                     .foregroundStyle(ObsidianTheme.gold)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(ObsidianTheme.gold.opacity(0.11), in: Capsule(style: .continuous))
+                    .padding(.horizontal, 8.5)
+                    .padding(.vertical, 4.5)
+                    .background(ObsidianTheme.gold.opacity(0.12), in: Capsule(style: .continuous))
                     .overlay(
                         Capsule(style: .continuous)
-                            .strokeBorder(ObsidianTheme.gold.opacity(0.32), lineWidth: 0.65)
+                            .strokeBorder(ObsidianTheme.gold.opacity(0.36), lineWidth: 0.7)
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityHint(l10n.a11yToggleChecklistHint)
                 .accessibilityIdentifier("event_brief_toggle_\(event.id)")
             }
 

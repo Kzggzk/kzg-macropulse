@@ -7,6 +7,7 @@ public final class HapticsManager {
     public static let shared = HapticsManager()
 
     private var engine: CHHapticEngine?
+    private var isEngineRunning: Bool = false
     private let supportsCoreHaptics: Bool
     private var lastDetentTime: TimeInterval = 0
     private var lastScrubTime: TimeInterval = 0
@@ -33,7 +34,12 @@ public final class HapticsManager {
 
     private func prepareEngineIfNeeded() {
         guard supportsCoreHaptics else { return }
-        if engine != nil { return }
+        if engine != nil {
+            if !isEngineRunning {
+                restartEngine()
+            }
+            return
+        }
 
         do {
             let hapticEngine = try CHHapticEngine()
@@ -42,29 +48,45 @@ public final class HapticsManager {
 
             hapticEngine.stoppedHandler = { [weak self] _ in
                 Task { @MainActor [weak self] in
-                    self?.engine = nil
+                    self?.isEngineRunning = false
                 }
             }
             hapticEngine.resetHandler = { [weak self] in
                 Task { @MainActor [weak self] in
+                    self?.isEngineRunning = false
                     self?.restartEngine()
                 }
             }
 
             try hapticEngine.start()
             self.engine = hapticEngine
+            self.isEngineRunning = true
         } catch {
             self.engine = nil
+            self.isEngineRunning = false
         }
     }
 
     private func restartEngine() {
         guard supportsCoreHaptics else { return }
-        do {
-            try engine?.start()
-        } catch {
-            engine = nil
+        guard let engine else {
+            prepareEngineIfNeeded()
+            return
         }
+        do {
+            try engine.start()
+            isEngineRunning = true
+        } catch {
+            self.engine = nil
+            self.isEngineRunning = false
+        }
+    }
+
+    /// Cleanly pauses CoreHaptics when entering background so iOS never logs audio-session errors.
+    public func pauseForBackground() {
+        guard isEngineRunning else { return }
+        engine?.stop(completionHandler: nil)
+        isEngineRunning = false
     }
 
     /// Warms up haptic engine cleanly when the app returns to foreground.
@@ -131,6 +153,7 @@ public final class HapticsManager {
                     try player.start(atTime: CHHapticTimeImmediate)
                     return
                 } catch {
+                    isEngineRunning = false
                     // Fall through to UIImpactFeedbackGenerator gracefully
                 }
             }
@@ -151,12 +174,19 @@ public final class HapticsManager {
     }
 
     private func playTransientCoreHaptic(intensity: Float, sharpness: Float) -> Bool {
-        guard supportsCoreHaptics else { return false }
+        guard supportsCoreHaptics,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled,
+              UIApplication.shared.applicationState != .background else {
+            return false
+        }
         prepareEngineIfNeeded()
         guard let engine else { return false }
 
         do {
-            try engine.start()
+            if !isEngineRunning {
+                try engine.start()
+                isEngineRunning = true
+            }
             let clampedIntensity = min(max(intensity, 0.05), 1.0)
             let clampedSharpness = min(max(sharpness, 0.05), 1.0)
             let event = CHHapticEvent(
@@ -172,7 +202,9 @@ public final class HapticsManager {
             try player.start(atTime: CHHapticTimeImmediate)
             return true
         } catch {
+            isEngineRunning = false
             return false
         }
     }
 }
+

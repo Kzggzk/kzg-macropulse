@@ -122,10 +122,12 @@ public struct AssetDetailSheet: View {
                     .accessibilityIdentifier("asset_detail_close")
                 }
             }
-            .toolbarBackground(ObsidianTheme.bgElevated, for: .navigationBar)
+            .toolbarBackground(ObsidianTheme.bgDeep, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
         }
         .preferredColorScheme(.dark)
+        .presentationBackground(ObsidianTheme.bgDeep)
         .task(id: loadTaskID) {
             await fetchSelectedTimeframe()
         }
@@ -298,69 +300,84 @@ public struct AssetDetailSheet: View {
 
     // MARK: - Multi-Timeframe Interactive Chart + 20D EMA Technical Overlay
 
+    private var timeframeControlPill: some View {
+        HStack(spacing: 3) {
+            ForEach(ChartTimeframe.allCases) { tf in
+                let isSelected = selectedTimeframe == tf
+                Button {
+                    guard selectedTimeframe != tf else { return }
+                    HapticsManager.shared.playSelection()
+                    selectedTimeframe = tf
+                } label: {
+                    Text(tf.label(isChinese: l10n.isChinese))
+                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isSelected ? ObsidianTheme.bgDeep : ObsidianTheme.textSecondary)
+                        .lineLimit(1)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(isSelected ? ObsidianTheme.gold : Color.clear)
+                        )
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("chart_tf_\(tf.rawValue)")
+            }
+        }
+        .padding(3)
+        .background(ObsidianTheme.bgPanel, in: Capsule(style: .continuous))
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.7)
+        )
+    }
+
+    private var emaTogglePill: some View {
+        Button {
+            HapticsManager.shared.playSelection()
+            withAnimation(.easeInOut(duration: 0.2)) {
+                showEMA.toggle()
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Capsule()
+                    .fill(showEMA ? ObsidianTheme.gold : ObsidianTheme.textMuted)
+                    .frame(width: 10, height: 2.5)
+                Text(l10n.ema20Label)
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(showEMA ? ObsidianTheme.gold : ObsidianTheme.textMuted)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5.5)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(showEMA ? ObsidianTheme.gold.opacity(0.14) : ObsidianTheme.bgPanel)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(showEMA ? ObsidianTheme.gold.opacity(0.45) : ObsidianTheme.hairline, lineWidth: 0.7)
+            )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityAddTraits(showEMA ? .isSelected : [])
+        .accessibilityIdentifier("chart_ema_toggle")
+    }
+
     private var interactiveChartCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Timeframe Segmented Control + 20D EMA Toggle
-            HStack(spacing: 8) {
-                HStack(spacing: 3) {
-                    ForEach(ChartTimeframe.allCases) { tf in
-                        let isSelected = selectedTimeframe == tf
-                        Button {
-                            guard selectedTimeframe != tf else { return }
-                            HapticsManager.shared.playSelection()
-                            selectedTimeframe = tf
-                        } label: {
-                            Text(tf.label(isChinese: l10n.isChinese))
-                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                .foregroundStyle(isSelected ? ObsidianTheme.bgDeep : ObsidianTheme.textSecondary)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 5)
-                                .background(
-                                    Capsule(style: .continuous)
-                                        .fill(isSelected ? ObsidianTheme.gold : Color.clear)
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("chart_tf_\(tf.rawValue)")
-                    }
+            // Timeframe Segmented Control + 20D EMA Toggle (Dynamic Type ViewThatFits resilient)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    timeframeControlPill
+                    Spacer(minLength: 4)
+                    emaTogglePill
                 }
-                .padding(3)
-                .background(ObsidianTheme.bgPanel, in: Capsule(style: .continuous))
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.7)
-                )
-
-                Spacer(minLength: 4)
-
-                Button {
-                    HapticsManager.shared.playSelection()
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        showEMA.toggle()
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Capsule()
-                            .fill(showEMA ? ObsidianTheme.gold : ObsidianTheme.textMuted)
-                            .frame(width: 10, height: 2.5)
-                        Text(l10n.ema20Label)
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                            .foregroundStyle(showEMA ? ObsidianTheme.gold : ObsidianTheme.textMuted)
-                            .lineLimit(1)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5.5)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(showEMA ? ObsidianTheme.gold.opacity(0.14) : ObsidianTheme.bgPanel)
-                    )
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder(showEMA ? ObsidianTheme.gold.opacity(0.45) : ObsidianTheme.hairline, lineWidth: 0.7)
-                    )
+                VStack(alignment: .leading, spacing: 8) {
+                    timeframeControlPill
+                    emaTogglePill
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("chart_ema_toggle")
             }
 
             // Status / Period Return / Live EMA readout strip

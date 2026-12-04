@@ -7,6 +7,10 @@ public enum ObsidianTheme {
     public static let bgPanel = Color(hex: 0x151B26)
     public static let bgHighlight = Color(hex: 0x1D2534)
 
+    public static let bg0 = bgDeep
+    public static let bg1 = bgElevated
+    public static let bg2 = bgPanel
+
     // MARK: - Bloomberg Terminal Semantic Accents
     public static let amber = Color(hex: 0xF5A623)
     public static let gold = Color(hex: 0xFFD166)
@@ -335,3 +339,16 @@ public extension View {
         ))
     }
 }
+
+/// Tactile button style for terminal pills and filter chips that uses crisp micro-scaling
+/// without iOS `.plain` opacity dimming (preserving WCAG-AAA contrast immediately on tap).
+public struct NoDimPillButtonStyle: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+

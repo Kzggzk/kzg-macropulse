@@ -267,7 +267,7 @@ public struct L10n: Hashable, Sendable {
     public var pinAssetAction: String { text("Pin", zh: "置顶") }
     public var pinnedAssetAction: String { text("Pinned", zh: "已置顶") }
     public var unpinAssetAction: String { text("Unpin", zh: "取消置顶") }
-    public var heatmapHint: String { text("Color intensity scales with move magnitude · Tap any tile to inspect", zh: "色阶深度映射涨跌幅强度 · 轻点任意方块进入详情") }
+    public var heatmapHint: String { text("Intensity scales with move · Tap any tile to inspect", zh: "色阶映射涨跌幅强度 · 轻点任意方块查看详情") }
 
     public var ema20Label: String { text("20D EMA", zh: "20日均线") }
     public var fromStartLabel: String { text("FROM START", zh: "区间涨跌") }
@@ -283,6 +283,7 @@ public struct L10n: Hashable, Sendable {
     public var cancelButton: String { text("Cancel", zh: "取消") }
     public var savedCountLimitNote: String { text("Up to 5 custom setups stored locally", zh: "本地最多保存 5 组自定义情景") }
     public var customScenarioDefaultPrefix: String { text("Custom Setup", zh: "自定义情景") }
+    public var liveShiftNeutralLabel: String { text("BASELINE · MOVE SLIDERS TO SIMULATE", zh: "基准状态 · 拖动滑块实时推演") }
 
     public var mixSimulatorTitle: String { text("EDUCATIONAL MIX SENSITIVITY", zh: "教学多资产配比敏感度模拟") }
     public var mixSimulatorSubtitle: String { text("Auto-normalized to 100% · Educational research only", zh: "自动归一化至 100% · 仅供宏观教学研究") }
@@ -310,5 +311,13 @@ public struct L10n: Hashable, Sendable {
     public var widgetSizeSmall: String { text("Small", zh: "小号桌面") }
     public var widgetSizeMedium: String { text("Medium", zh: "中号桌面") }
     public var widgetSizeLock: String { text("Lock Screen", zh: "锁屏组件") }
+
+    // MARK: - Wave 2B/2C Bilingual Accessibility Hints
+
+    public var a11yCompassHint: String { text("Plots current macro growth versus global liquidity with a 30-day historical trajectory.", zh: "展示当前宏观增长动能与全球流动性坐标及近30日演化轨迹。") }
+    public var a11ySliderHint: String { text("Swipe up or down to adjust shock magnitude.", zh: "上下轻扫可调节宏观冲击幅度。") }
+    public var a11yCorrelationCellHint: String { text("Double tap to highlight row and column crosshair and inspect macro linkage.", zh: "轻点两下高亮行列十字定位并查看跨资产宏观传导解析。") }
+    public var a11yPosterThemeHint: String { text("Double tap to switch Morning Brief export edition theme.", zh: "轻点两下切换晨报导出卡片的视觉装帧主题。") }
+    public var a11yToggleChecklistHint: String { text("Double tap to expand or collapse 3-bullet institutional prep brief.", zh: "轻点两下展开或收起三条机构交易前瞻焦点清单。") }
 }
 

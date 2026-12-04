@@ -96,24 +96,92 @@ public enum MacroFormatting: Sendable {
         )
     }
 
-    public static func localizedDateTime(_ date: Date, isChinese: Bool) -> String {
-        let locale = Locale(identifier: isChinese ? "zh_Hans" : "en_US")
-        let tz = TimeZone.current.abbreviation() ?? "LOCAL"
-        let formatted = date.formatted(
-            Date.FormatStyle(locale: locale)
-                .month(.abbreviated)
-                .day()
-                .hour(.twoDigits(amPM: .omitted))
-                .minute(.twoDigits)
-        )
-        return "\(formatted) \(tz)"
+    private final class FormatterRegistry: @unchecked Sendable {
+        private let lock = NSLock()
+        private var numberFormatters: [Int: NumberFormatter] = [:]
+        private let enGMTDateFormatter: DateFormatter
+        private let zhGMTDateFormatter: DateFormatter
+
+        init() {
+            let gmt = TimeZone(secondsFromGMT: 0) ?? TimeZone.current
+            let gregorian = Calendar(identifier: .gregorian)
+
+            let enFmt = DateFormatter()
+            enFmt.calendar = gregorian
+            enFmt.timeZone = gmt
+            enFmt.locale = Locale(identifier: "en_US_POSIX")
+            enFmt.dateFormat = "MMM d · HH:mm"
+            self.enGMTDateFormatter = enFmt
+
+            let zhFmt = DateFormatter()
+            zhFmt.calendar = gregorian
+            zhFmt.timeZone = gmt
+            zhFmt.locale = Locale(identifier: "zh_Hans")
+            zhFmt.dateFormat = "M月d日 · HH:mm"
+            self.zhGMTDateFormatter = zhFmt
+        }
+
+        func formatGrouped(_ value: Double, decimals: Int) -> String {
+            let clampedDecimals = max(0, min(decimals, 6))
+            lock.lock()
+            defer { lock.unlock() }
+
+            let formatter: NumberFormatter
+            if let cached = numberFormatters[clampedDecimals] {
+                formatter = cached
+            } else {
+                let created = NumberFormatter()
+                created.locale = Locale(identifier: "en_US")
+                created.numberStyle = .decimal
+                created.usesGroupingSeparator = true
+                created.groupingSeparator = ","
+                created.decimalSeparator = "."
+                created.groupingSize = 3
+                created.minimumFractionDigits = clampedDecimals
+                created.maximumFractionDigits = clampedDecimals
+                numberFormatters[clampedDecimals] = created
+                formatter = created
+            }
+            return formatter.string(from: NSNumber(value: value))
+                ?? String(format: "%.\(clampedDecimals)f", value)
+        }
+
+        func formatGMT24Hour(_ date: Date, isChinese: Bool, timeZone: TimeZone?) -> String {
+            lock.lock()
+            defer { lock.unlock() }
+
+            if let timeZone, timeZone.secondsFromGMT(for: date) != 0 {
+                let custom = DateFormatter()
+                custom.calendar = Calendar(identifier: .gregorian)
+                custom.timeZone = timeZone
+                custom.locale = Locale(identifier: isChinese ? "zh_Hans" : "en_US_POSIX")
+                custom.dateFormat = isChinese ? "M月d日 · HH:mm" : "MMM d · HH:mm"
+                let tz = timeZone.abbreviation(for: date) ?? "LOCAL"
+                return "\(custom.string(from: date)) \(tz)"
+            }
+
+            let base = isChinese
+                ? zhGMTDateFormatter.string(from: date)
+                : enGMTDateFormatter.string(from: date)
+            return "\(base) GMT"
+        }
     }
 
+    private static let registry = FormatterRegistry()
+
+    /// Formats event release timestamps in strict 24-hour `HH:mm` GMT (e.g. `Dec 10 · 13:30 GMT` / `12月10日 · 13:30 GMT`).
+    public static func localizedDateTime(
+        _ date: Date,
+        isChinese: Bool,
+        timeZone: TimeZone? = nil
+    ) -> String {
+        registry.formatGMT24Hour(date, isChinese: isChinese, timeZone: timeZone)
+    }
+
+    /// Formats numbers with deterministic `en_US` thousands comma separators (`27,071`, `3,779.0`, `50,588`).
     public static func grouped(_ value: Double, decimals: Int) -> String {
-        let style = FloatingPointFormatStyle<Double>.number
-            .locale(Locale(identifier: "en_US_POSIX"))
-            .grouping(.automatic)
-            .precision(.fractionLength(decimals))
-        return value.formatted(style)
+        guard value.isFinite else { return "--" }
+        return registry.formatGrouped(value, decimals: decimals)
     }
 }
+
