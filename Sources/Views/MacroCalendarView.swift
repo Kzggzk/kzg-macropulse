@@ -218,15 +218,15 @@ public struct MacroCalendarView: View {
         HStack(spacing: 8) {
             filterChip(title: l10n.filterAll, selected: viewModel.eventTierFilter == nil, id: "calendar_filter_all") {
                 HapticsManager.shared.playSelection()
-                withAnimation(.easeInOut(duration: 0.18)) { viewModel.eventTierFilter = nil }
+                viewModel.eventTierFilter = nil
             }
             filterChip(title: l10n.filterTier1, selected: viewModel.eventTierFilter == .tier1, id: "calendar_filter_tier1") {
                 HapticsManager.shared.playSelection()
-                withAnimation(.easeInOut(duration: 0.18)) { viewModel.eventTierFilter = .tier1 }
+                viewModel.eventTierFilter = .tier1
             }
             filterChip(title: l10n.filterTier2, selected: viewModel.eventTierFilter == .tier2, id: "calendar_filter_tier2") {
                 HapticsManager.shared.playSelection()
-                withAnimation(.easeInOut(duration: 0.18)) { viewModel.eventTierFilter = .tier2 }
+                viewModel.eventTierFilter = .tier2
             }
             Spacer()
         }
@@ -236,17 +236,17 @@ public struct MacroCalendarView: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(selected ? ObsidianTheme.bgDeep : ObsidianTheme.textSecondary)
+                .foregroundStyle(selected ? ObsidianTheme.bgDeep : ObsidianTheme.textPrimary.opacity(0.85))
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(selected ? ObsidianTheme.amber : ObsidianTheme.bgElevated)
+                        .fill(selected ? ObsidianTheme.gold : ObsidianTheme.bgElevated)
                         .overlay(
                             Capsule(style: .continuous)
-                                .strokeBorder(selected ? ObsidianTheme.amber : ObsidianTheme.hairline, lineWidth: 0.75)
+                                .strokeBorder(selected ? ObsidianTheme.gold : ObsidianTheme.hairlineStrong, lineWidth: 0.85)
                         )
                 )
         }
