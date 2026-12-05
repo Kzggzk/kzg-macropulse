@@ -124,7 +124,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .vix: return "恐慌指数"
         case .gold: return "黄金期货"
         case .wti: return "WTI 原油"
-        case .ndx: return "纳斯达克100"
+        case .ndx: return "纳指 100"
         case .sox: return "费城半导体"
         case .btc: return "比特币现货"
         case .spx: return "标普 500"

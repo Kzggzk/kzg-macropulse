@@ -178,7 +178,7 @@ public struct L10n: Hashable, Sendable {
     public var impulseChartTitle: String { text("PROJECTED 10-ASSET IMPULSE (%)", zh: "十大资产预期冲击幅度 (%)") }
     public var neutralImpulseHint: String { text("Move any fader or tap a scenario preset to simulate cross-asset beta transmission.", zh: "拖动上方推杆或点击情景预设，实时观测跨资产 Beta 传导冲击。") }
     public var correlationMatrixTitle: String { text("8×8 CROSS-ASSET CORRELATION MATRIX", zh: "8×8 跨资产相关性热力矩阵") }
-    public var correlationTapHint: String { text("Tap any cell to inspect macro linkage", zh: "点击任意单元格查看宏观联动解析") }
+    public var correlationTapHint: String { text("Tap cell to inspect", zh: "点击单元格查联动") }
     public var stressDisclaimerTitle: String { text("EDUCATIONAL SIMULATION MODEL", zh: "教学与研究模拟模型说明") }
     public var stressDisclaimerBody: String {
         text(
