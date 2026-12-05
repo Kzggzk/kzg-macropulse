@@ -21,23 +21,23 @@ public struct StressLabView: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 20) {
                     headerRow
                     scenarioPresetsStrip
                     if !viewModel.savedScenarios.isEmpty {
                         savedScenariosStrip
                     }
                     if horizontalSizeClass == .regular {
-                        HStack(alignment: .top, spacing: 14) {
+                        HStack(alignment: .top, spacing: 16) {
                             shockSlidersCard
                                 .frame(maxWidth: .infinity)
-                            VStack(spacing: 14) {
+                            VStack(spacing: 16) {
                                 regimeTransitionCard
                                 educationalMixSimulatorCard
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        HStack(alignment: .top, spacing: 14) {
+                        HStack(alignment: .top, spacing: 16) {
                             impulseBarChartCard
                                 .frame(maxWidth: .infinity)
                             correlationMatrixCard
@@ -52,9 +52,9 @@ public struct StressLabView: View {
                     }
                     educationalDisclaimerCard
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 40)
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 44)
                 .frame(maxWidth: horizontalSizeClass == .regular ? 1080 : .infinity)
                 .frame(maxWidth: .infinity)
             }
@@ -63,22 +63,18 @@ public struct StressLabView: View {
         }
     }
 
-    // MARK: - Header
+    // MARK: - Minimal Institutional Header
 
     private var headerRow: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(ObsidianTheme.amber)
-                        .frame(width: 4, height: 16)
-                    Text(l10n.stressLabTitle)
-                        .font(.system(.headline, design: .monospaced).weight(.bold))
-                        .tracking(1.2)
-                        .foregroundStyle(ObsidianTheme.textPrimary)
-                }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(l10n.stressLabTitle)
+                    .font(.system(size: 23, weight: .semibold, design: .default))
+                    .tracking(-0.45)
+                    .foregroundStyle(ObsidianTheme.textPrimary)
                 Text(l10n.stressLabSubtitle)
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .tracking(0.6)
                     .foregroundStyle(ObsidianTheme.textMuted)
             }
 
@@ -88,24 +84,25 @@ public struct StressLabView: View {
                 viewModel.resetShocks()
                 isShowingSaveComposer = false
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: 4.5) {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: 10.5, weight: .semibold))
                     Text(l10n.resetButton)
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 }
-                .foregroundStyle(viewModel.shocks.isNeutral ? ObsidianTheme.textMuted : ObsidianTheme.amber)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .foregroundStyle(viewModel.shocks.isNeutral ? ObsidianTheme.textMuted : ObsidianTheme.champagne)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6.5)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(ObsidianTheme.bgElevated)
+                        .fill(ObsidianTheme.milledGraphite)
                         .overlay(
                             Capsule(style: .continuous)
-                                .strokeBorder(viewModel.shocks.isNeutral ? ObsidianTheme.hairline : ObsidianTheme.amberHairline, lineWidth: 0.75)
+                                .strokeBorder(viewModel.shocks.isNeutral ? ObsidianTheme.hairline : ObsidianTheme.champagneHairline, lineWidth: 0.5)
                         )
                 )
             }
+            .buttonStyle(NoDimPillButtonStyle())
             .disabled(viewModel.shocks.isNeutral)
             .accessibilityIdentifier("stress_reset_button")
         }
@@ -114,58 +111,60 @@ public struct StressLabView: View {
     // MARK: - 5 One-Tap Scenario Presets
 
     private var scenarioPresetsStrip: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(l10n.scenarioPresetsTitle)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .tracking(0.9)
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .tracking(1.0)
                 .foregroundStyle(ObsidianTheme.textSecondary)
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 11) {
+                HStack(spacing: 12) {
                     ForEach(StressEngine.presets) { preset in
                         let isSelected = viewModel.activePresetID == preset.id
                         Button {
                             viewModel.applyPreset(preset)
                         } label: {
-                            VStack(alignment: .leading, spacing: 5) {
+                            VStack(alignment: .leading, spacing: 6) {
                                 Text(preset.tag(isChinese: l10n.isChinese))
-                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(isSelected ? ObsidianTheme.bgDeep : ObsidianTheme.amber)
-                                    .padding(.horizontal, 7)
+                                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                    .tracking(0.3)
+                                    .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.champagne)
+                                    .padding(.horizontal, 7.5)
                                     .padding(.vertical, 2.5)
                                     .background(
-                                        isSelected ? ObsidianTheme.amber : ObsidianTheme.amber.opacity(0.14),
+                                        isSelected ? ObsidianTheme.champagne : ObsidianTheme.champagne.opacity(0.10),
                                         in: Capsule(style: .continuous)
                                     )
 
                                 Text(preset.title(isChinese: l10n.isChinese))
-                                    .font(.system(.subheadline, design: .default).weight(.bold))
+                                    .font(.system(size: 15, weight: .semibold, design: .default))
+                                    .tracking(-0.2)
                                     .foregroundStyle(ObsidianTheme.textPrimary)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.88)
 
                                 Text(preset.subtitle(isChinese: l10n.isChinese))
                                     .font(.system(size: 11.5))
-                                    .lineSpacing(1.8)
+                                    .lineSpacing(2)
                                     .foregroundStyle(ObsidianTheme.textSecondary)
                                     .multilineTextAlignment(.leading)
                                     .fixedSize(horizontal: false, vertical: true)
 
                                 Spacer(minLength: 0)
                             }
-                            .frame(minWidth: 228, maxWidth: 228, minHeight: 86, alignment: .topLeading)
+                            .frame(minWidth: 232, maxWidth: 232, minHeight: 88, alignment: .topLeading)
                             .obsidianCard(
-                                padding: 13,
-                                cornerRadius: 14,
-                                accentBorder: isSelected ? ObsidianTheme.amber : nil,
-                                background: isSelected ? ObsidianTheme.bgPanel : ObsidianTheme.bgElevated
+                                padding: 14,
+                                cornerRadius: 18,
+                                accentBorder: isSelected ? ObsidianTheme.champagne : nil,
+                                background: isSelected ? ObsidianTheme.anodizedSlate : ObsidianTheme.milledGraphite
                             )
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("preset_\(preset.id)")
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 2)
             }
         }
     }
@@ -173,15 +172,15 @@ public struct StressLabView: View {
     // MARK: - Saved Custom Scenarios Recall Strip
 
     private var savedScenariosStrip: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(l10n.savedScenariosTitle)
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .tracking(0.8)
-                    .foregroundStyle(ObsidianTheme.gold)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.9)
+                    .foregroundStyle(ObsidianTheme.champagne)
                 Spacer()
                 Text("\(viewModel.savedScenarios.count)/\(CustomScenarioStore.maxSavedCount)")
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textMuted)
             }
 
@@ -195,15 +194,15 @@ public struct StressLabView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(scenario.name)
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundStyle(isSelected ? ObsidianTheme.gold : ObsidianTheme.textPrimary)
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .foregroundStyle(isSelected ? ObsidianTheme.champagne : ObsidianTheme.textPrimary)
                                         .lineLimit(1)
                                     Text(scenario.summaryTag)
-                                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                        .font(.system(size: 9, weight: .medium, design: .monospaced))
                                         .foregroundStyle(ObsidianTheme.textSecondary)
                                         .lineLimit(1)
                                 }
-                                .padding(.leading, 10)
+                                .padding(.leading, 11)
                                 .padding(.trailing, 6)
                                 .padding(.vertical, 7)
                             }
@@ -214,7 +213,7 @@ public struct StressLabView: View {
                                 viewModel.deleteSavedScenario(id: scenario.id)
                             } label: {
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 9, weight: .bold))
+                                    .font(.system(size: 9, weight: .semibold))
                                     .foregroundStyle(ObsidianTheme.textMuted)
                                     .frame(width: 24, height: 28)
                                     .contentShape(Rectangle())
@@ -222,12 +221,12 @@ public struct StressLabView: View {
                             .buttonStyle(.plain)
                         }
                         .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(isSelected ? ObsidianTheme.bgPanel : ObsidianTheme.bgElevated)
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(isSelected ? ObsidianTheme.anodizedSlate : ObsidianTheme.milledGraphite)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(isSelected ? ObsidianTheme.gold : ObsidianTheme.hairlineStrong, lineWidth: isSelected ? 1.0 : 0.75)
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(isSelected ? ObsidianTheme.champagne : ObsidianTheme.hairline, lineWidth: isSelected ? 0.75 : 0.5)
                         )
                     }
                 }
@@ -235,7 +234,7 @@ public struct StressLabView: View {
         }
     }
 
-    // MARK: - 4 Tactile CoreHaptics Sliders (US10Y, WTI, VIX, DXY)
+    // MARK: - 4 Machined Tactile Faders (US10Y, WTI, VIX, DXY — Zero Rainbow Default Sliders)
 
     private var liveProjectedShiftStrip: some View {
         let baseCode = String(viewModel.assessment.regime.code.prefix(2))
@@ -250,36 +249,37 @@ public struct StressLabView: View {
             if viewModel.shocks.isNeutral {
                 Circle()
                     .fill(ObsidianTheme.textMuted)
-                    .frame(width: 5.5, height: 5.5)
+                    .frame(width: 5, height: 5)
                 Text(l10n.liveShiftNeutralLabel)
-                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
                 Text("\(baseCode) · \(l10n.isChinese ? "压力" : "STR") \(strVal)")
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textMuted)
                     .lineLimit(1)
             } else {
-                HStack(spacing: 4) {
+                HStack(spacing: 4.5) {
                     Circle()
                         .fill(projColor)
-                        .frame(width: 6, height: 6)
+                        .frame(width: 5.5, height: 5.5)
                     Text("\(baseCode) → \(projCode)")
-                        .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .foregroundStyle(projColor)
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2.5)
-                .background(projColor.opacity(0.14), in: Capsule(style: .continuous))
+
+                Text("·")
+                    .foregroundStyle(ObsidianTheme.textMuted)
 
                 Text(
                     l10n.isChinese
                         ? "压力 \(strVal) (\(String(format: "%+d", strDelta)))"
                         : "STR \(strVal) (\(String(format: "%+d", strDelta)))"
                 )
-                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
                 .foregroundStyle(strDelta > 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -290,8 +290,9 @@ public struct StressLabView: View {
                             ? "流动 \(String(format: "%+d", liqDelta))"
                             : "LIQ \(String(format: "%+d", liqDelta))"
                     )
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .foregroundStyle(liqDelta > 0 ? ObsidianTheme.emerald : ObsidianTheme.amber)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(liqDelta > 0 ? ObsidianTheme.emerald : ObsidianTheme.champagne)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 }
@@ -299,55 +300,56 @@ public struct StressLabView: View {
                 Spacer(minLength: 4)
 
                 Text("\(l10n.isChinese ? "组合" : "MIX") \(MacroFormatting.signedPercent(mixPct, decimals: 1))")
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.deltaColor(mixPct))
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(viewModel.shocks.isNeutral ? ObsidianTheme.hairline : projColor.opacity(0.40), lineWidth: 0.75)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(viewModel.shocks.isNeutral ? ObsidianTheme.hairline : projColor.opacity(0.28), lineWidth: 0.5)
         )
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("stress_live_shift_strip")
     }
 
     private var shockSlidersCard: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 8) {
                 Text(l10n.shockControlsTitle)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(0.9)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(1.0)
                     .foregroundStyle(ObsidianTheme.textMuted)
 
                 Spacer()
 
                 Button {
                     HapticsManager.shared.playSelection()
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(ObsidianTheme.horologySpring) {
                         isShowingSaveComposer.toggle()
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "bookmark.fill")
-                            .font(.system(size: 9.5, weight: .bold))
+                        Image(systemName: "bookmark")
+                            .font(.system(size: 9.5, weight: .semibold))
                         Text(l10n.saveScenarioButton)
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     }
-                    .foregroundStyle(viewModel.shocks.isNeutral ? ObsidianTheme.textMuted : ObsidianTheme.gold)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
+                    .foregroundStyle(viewModel.shocks.isNeutral ? ObsidianTheme.textMuted : ObsidianTheme.champagne)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4.5)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(viewModel.shocks.isNeutral ? ObsidianTheme.bgPanel : ObsidianTheme.gold.opacity(0.14))
+                            .fill(viewModel.shocks.isNeutral ? ObsidianTheme.anodizedSlate : ObsidianTheme.champagne.opacity(0.10))
                     )
                     .overlay(
                         Capsule(style: .continuous)
-                            .strokeBorder(viewModel.shocks.isNeutral ? ObsidianTheme.hairline : ObsidianTheme.gold.opacity(0.4), lineWidth: 0.7)
+                            .strokeBorder(viewModel.shocks.isNeutral ? ObsidianTheme.hairline : ObsidianTheme.champagneHairline, lineWidth: 0.5)
                     )
                 }
                 .buttonStyle(NoDimPillButtonStyle())
@@ -367,43 +369,43 @@ public struct StressLabView: View {
                         )
                         .font(.system(size: 12.5))
                         .foregroundStyle(ObsidianTheme.textPrimary)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
-                            .background(ObsidianTheme.bgDeep, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .strokeBorder(ObsidianTheme.gold.opacity(0.4), lineWidth: 0.75)
-                            )
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(ObsidianTheme.carbonObsidian, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
+                        )
 
                         Button {
                             viewModel.saveCurrentScenario(named: customScenarioName)
                             customScenarioName = ""
-                            withAnimation(.easeInOut(duration: 0.2)) {
+                            withAnimation(ObsidianTheme.horologySpring) {
                                 isShowingSaveComposer = false
                             }
                         } label: {
                             Text(l10n.confirmSaveButton)
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                .foregroundStyle(ObsidianTheme.bgDeep)
-                                .padding(.horizontal, 12)
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(ObsidianTheme.champagneInk)
+                                .padding(.horizontal, 13)
                                 .padding(.vertical, 8)
-                                .background(ObsidianTheme.gold, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .background(ObsidianTheme.champagne, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(NoDimPillButtonStyle())
                         .accessibilityIdentifier("stress_confirm_save_button")
                     }
 
                     Text(l10n.savedCountLimitNote)
-                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .font(.system(size: 9.5, weight: .regular, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.textMuted)
                 }
                 .padding(10)
-                .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
-            // 1. Rate Shock Slider (-150 ... +150 bps)
-            ShockSliderRow(
+            // 1. Rate Shock Precision Fader (-150 ... +150 bps)
+            ShockFaderRow(
                 title: l10n.rateShockLabel,
                 valueLabel: MacroFormatting.signedBps(viewModel.shocks.rateShockBps, decimals: 0),
                 minLabel: "-150 bps",
@@ -414,14 +416,14 @@ public struct StressLabView: View {
                 ),
                 range: -150...150,
                 step: 5,
-                accent: ObsidianTheme.cyan
+                hint: l10n.a11ySliderHint,
+                identifier: "slider_rate_shock"
             )
-            .accessibilityIdentifier("slider_rate_shock")
 
-            Divider().overlay(ObsidianTheme.hairline)
+            HairlineDivider()
 
-            // 2. Oil Shock Slider (-40 ... +60%)
-            ShockSliderRow(
+            // 2. Oil Shock Precision Fader (-40 ... +60%)
+            ShockFaderRow(
                 title: l10n.oilShockLabel,
                 valueLabel: MacroFormatting.signedPercent(viewModel.shocks.oilShockPercent, decimals: 0),
                 minLabel: "-40%",
@@ -432,14 +434,14 @@ public struct StressLabView: View {
                 ),
                 range: -40...60,
                 step: 2,
-                accent: ObsidianTheme.amber
+                hint: l10n.a11ySliderHint,
+                identifier: "slider_oil_shock"
             )
-            .accessibilityIdentifier("slider_oil_shock")
 
-            Divider().overlay(ObsidianTheme.hairline)
+            HairlineDivider()
 
-            // 3. VIX Shock Slider (-10 ... +35 pts)
-            ShockSliderRow(
+            // 3. VIX Shock Precision Fader (-10 ... +35 pts)
+            ShockFaderRow(
                 title: l10n.vixShockLabel,
                 valueLabel: String(format: "%+.0f pts", viewModel.shocks.vixShockPoints),
                 minLabel: "-10 pts",
@@ -450,14 +452,14 @@ public struct StressLabView: View {
                 ),
                 range: -10...35,
                 step: 1,
-                accent: ObsidianTheme.crimson
+                hint: l10n.a11ySliderHint,
+                identifier: "slider_vix_shock"
             )
-            .accessibilityIdentifier("slider_vix_shock")
 
-            Divider().overlay(ObsidianTheme.hairline)
+            HairlineDivider()
 
-            // 4. US Dollar Index (DXY) Shock Slider (-10% ... +10%)
-            ShockSliderRow(
+            // 4. US Dollar Index (DXY) Shock Precision Fader (-10% ... +10%)
+            ShockFaderRow(
                 title: l10n.dxyShockLabel,
                 valueLabel: MacroFormatting.signedPercent(viewModel.shocks.dxyShockPercent, decimals: 1),
                 minLabel: "-10%",
@@ -468,14 +470,14 @@ public struct StressLabView: View {
                 ),
                 range: -10...10,
                 step: 0.5,
-                accent: ObsidianTheme.gold
+                hint: l10n.a11ySliderHint,
+                identifier: "slider_dxy_shock"
             )
-            .accessibilityIdentifier("slider_dxy_shock")
         }
-        .obsidianCard(padding: 14, cornerRadius: 15)
+        .obsidianCard(padding: 18, cornerRadius: 22, background: ObsidianTheme.milledGraphite)
     }
 
-    // MARK: - Projected Regime Shift
+    // MARK: - Projected Regime Shift (Unified Hairline Ledger, Zero Nested Boxes)
 
     private var regimeTransitionCard: some View {
         let baseRegime = viewModel.assessment.regime
@@ -483,118 +485,127 @@ public struct StressLabView: View {
         let baseColor = ObsidianTheme.regimeColor(baseRegime)
         let projColor = ObsidianTheme.regimeColor(projRegime)
 
-        return VStack(alignment: .leading, spacing: 11) {
+        return VStack(alignment: .leading, spacing: 14) {
             Text(l10n.regimeTransitionTitle)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .tracking(0.9)
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .tracking(1.0)
                 .foregroundStyle(ObsidianTheme.textMuted)
 
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(l10n.currentLabel)
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .tracking(0.8)
                         .foregroundStyle(ObsidianTheme.textMuted)
                     Text(l10n.regimeShortTag(baseRegime))
-                        .font(.system(.subheadline, design: .monospaced).weight(.bold))
+                        .font(.system(size: 16, weight: .semibold, design: .monospaced))
                         .foregroundStyle(baseColor)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+                        .minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(11)
-                .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.75)
-                )
 
                 Image(systemName: "arrow.right")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(ObsidianTheme.amber)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(ObsidianTheme.champagne)
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .trailing, spacing: 4) {
                     Text(l10n.simulatedLabel)
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .tracking(0.8)
                         .foregroundStyle(ObsidianTheme.textMuted)
                     Text(l10n.regimeShortTag(projRegime))
-                        .font(.system(.subheadline, design: .monospaced).weight(.bold))
+                        .font(.system(size: 16, weight: .semibold, design: .monospaced))
                         .foregroundStyle(projColor)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+                        .minimumScaleFactor(0.8)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(11)
-                .background(
-                    LinearGradient(
-                        colors: [projColor.opacity(0.20), projColor.opacity(0.08)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(projColor.opacity(0.45), lineWidth: 0.9)
-                )
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
 
-            HStack(spacing: 8) {
-                deltaChip(
+            HairlineDivider()
+
+            HStack(spacing: 0) {
+                regimeDeltaColumn(
                     label: l10n.liquidityLabel,
                     value: Int(sim.projectedRegime.liquidityScore.rounded()),
-                    delta: Int((sim.projectedRegime.liquidityScore - viewModel.assessment.liquidityScore).rounded())
+                    delta: Int((sim.projectedRegime.liquidityScore - viewModel.assessment.liquidityScore).rounded()),
+                    invertSemantic: false
                 )
-                deltaChip(
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 2)
+                regimeDeltaColumn(
                     label: l10n.growthLabel,
                     value: Int(sim.projectedRegime.growthScore.rounded()),
-                    delta: Int((sim.projectedRegime.growthScore - viewModel.assessment.growthScore).rounded())
+                    delta: Int((sim.projectedRegime.growthScore - viewModel.assessment.growthScore).rounded()),
+                    invertSemantic: false
                 )
-                deltaChip(
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 2)
+                regimeDeltaColumn(
                     label: l10n.stressLabel,
                     value: Int(sim.projectedRegime.stressScore.rounded()),
-                    delta: Int((sim.projectedRegime.stressScore - viewModel.assessment.stressScore).rounded())
+                    delta: Int((sim.projectedRegime.stressScore - viewModel.assessment.stressScore).rounded()),
+                    invertSemantic: true
                 )
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .obsidianCard(padding: 15, cornerRadius: 15, accentBorder: projColor.opacity(0.36))
+        .obsidianCard(
+            padding: 18,
+            cornerRadius: 20,
+            accentBorder: projColor.opacity(0.30),
+            background: ObsidianTheme.milledGraphite
+        )
         .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(
                     RadialGradient(
-                        colors: [projColor.opacity(0.11), Color.clear],
+                        colors: [projColor.opacity(0.08), Color.clear],
                         center: .topTrailing,
                         startRadius: 8,
-                        endRadius: 210
+                        endRadius: 220
                     )
                 )
                 .allowsHitTesting(false)
         )
     }
 
-    private func deltaChip(label: String, value: Int, delta: Int) -> some View {
-        HStack(spacing: 4) {
+    private func regimeDeltaColumn(
+        label: String,
+        value: Int,
+        delta: Int,
+        invertSemantic: Bool
+    ) -> some View {
+        let deltaColor: Color = {
+            if delta == 0 { return ObsidianTheme.textMuted }
+            let isFavorable = invertSemantic ? (delta < 0) : (delta > 0)
+            return isFavorable ? ObsidianTheme.emerald : ObsidianTheme.crimson
+        }()
+
+        return VStack(alignment: .leading, spacing: 3) {
             Text(label)
-                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                .tracking(0.6)
                 .foregroundStyle(ObsidianTheme.textMuted)
-            Text("\(value)")
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(ObsidianTheme.textPrimary)
-            if delta != 0 {
-                Text(String(format: "(%+d)", delta))
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .foregroundStyle(delta > 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson)
+                .lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text("\(value)")
+                    .font(.system(size: 16, weight: .semibold, design: .default))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                if delta != 0 {
+                    Text(String(format: "%+d", delta))
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(deltaColor)
+                }
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity)
-        .background(ObsidianTheme.bgPanel.opacity(0.75), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.6)
-        )
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
     }
 
     // MARK: - Diverging Horizontal BarMark Impulse Chart
@@ -604,41 +615,34 @@ public struct StressLabView: View {
         let maxAbs = sorted.map { abs($0.projectedReturnPercent) }.max() ?? 0.0
         let axisBound = max(8.0, ceil(maxAbs * 1.48))
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             Text(l10n.impulseChartTitle)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .tracking(0.8)
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .tracking(1.0)
                 .foregroundStyle(ObsidianTheme.textMuted)
 
             if let headline = sim.impactHeadline(isChinese: l10n.isChinese) {
-                HStack(spacing: 6) {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(ObsidianTheme.gold)
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(ObsidianTheme.champagne)
+                        .frame(width: 5, height: 5)
                     Text(headline)
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.textPrimary)
                         .lineLimit(2)
                         .minimumScaleFactor(0.85)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(ObsidianTheme.amberHairline, lineWidth: 0.75)
-                )
+                HairlineDivider()
             } else if viewModel.shocks.isNeutral {
                 Text(l10n.neutralImpulseHint)
-                    .font(.system(.caption, design: .default))
+                    .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(ObsidianTheme.textSecondary)
-                    .padding(.vertical, 6)
+                HairlineDivider()
             }
 
             Chart {
                 RuleMark(x: .value("Zero", 0.0))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .lineStyle(StrokeStyle(lineWidth: 0.75))
                     .foregroundStyle(ObsidianTheme.hairlineStrong)
 
                 ForEach(sorted) { item in
@@ -648,15 +652,16 @@ public struct StressLabView: View {
                         xEnd: .value("Impulse", item.projectedReturnPercent),
                         y: .value("Asset", item.asset.shortTicker)
                     )
-                    .cornerRadius(4)
+                    .cornerRadius(3)
                     .foregroundStyle(
                         abs(item.projectedReturnPercent) < 0.05
                             ? ObsidianTheme.textMuted.opacity(0.4)
                             : (positive ? ObsidianTheme.emerald : ObsidianTheme.crimson)
                     )
-                    .annotation(position: positive ? .trailing : .leading, alignment: .center, spacing: 4) {
+                    .annotation(position: positive ? .trailing : .leading, alignment: .center, spacing: 5) {
                         Text(impulseAnnotation(for: item))
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
                             .foregroundStyle(ObsidianTheme.textPrimary)
                     }
                 }
@@ -678,14 +683,14 @@ public struct StressLabView: View {
             .chartYAxis {
                 AxisMarks(position: .leading) { _ in
                     AxisValueLabel()
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.textPrimary)
                 }
             }
             .frame(height: 296)
             .accessibilityIdentifier("stress_impulse_chart")
         }
-        .obsidianCard(padding: 14, cornerRadius: 15)
+        .obsidianCard(padding: 18, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
     }
 
     private func impulseAnnotation(for item: AssetImpulseResult) -> String {
@@ -695,28 +700,28 @@ public struct StressLabView: View {
         return MacroFormatting.signedPercent(item.projectedReturnPercent, decimals: 1)
     }
 
-    // MARK: - Educational Multi-Asset Mix Sensitivity Simulator (Collapsible)
+    // MARK: - Educational Multi-Asset Mix Sensitivity Simulator (Collapsible, Precision Faders)
 
     private var educationalMixSimulatorCard: some View {
         let totalImpact = mixResult.totalImpactPercent
         let impactColor = ObsidianTheme.deltaColor(totalImpact)
         let norm = mixResult.normalizedMix
 
-        return VStack(alignment: .leading, spacing: 11) {
+        return VStack(alignment: .leading, spacing: 12) {
             Button {
                 HapticsManager.shared.playSelection()
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.84)) {
+                withAnimation(ObsidianTheme.horologySpring) {
                     isMixExpanded.toggle()
                 }
             } label: {
                 HStack(alignment: .center, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(l10n.mixSimulatorTitle)
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .tracking(0.8)
-                            .foregroundStyle(ObsidianTheme.gold)
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .tracking(0.9)
+                            .foregroundStyle(ObsidianTheme.champagne)
                         Text(l10n.mixSimulatorSubtitle)
-                            .font(.system(size: 9.5, weight: .medium))
+                            .font(.system(size: 10, weight: .regular))
                             .foregroundStyle(ObsidianTheme.textMuted)
                             .lineLimit(1)
                             .minimumScaleFactor(0.82)
@@ -725,15 +730,13 @@ public struct StressLabView: View {
                     Spacer(minLength: 6)
 
                     Text(MacroFormatting.signedPercent(totalImpact, decimals: 1))
-                        .font(.system(size: 12.5, weight: .heavy, design: .monospaced))
+                        .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(impactColor)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3.5)
-                        .background(impactColor.opacity(0.14), in: Capsule(style: .continuous))
                         .contentTransition(.numericText())
 
                     Image(systemName: isMixExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(ObsidianTheme.textSecondary)
                 }
                 .contentShape(Rectangle())
@@ -741,64 +744,68 @@ public struct StressLabView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("stress_mix_toggle")
 
-            // Compact 100% Stacked Allocation Bar
+            // Compact 100% Stacked Allocation Hairline Bar
             GeometryReader { geo in
                 let totalW = max(geo.size.width - 6, 20)
                 HStack(spacing: 2) {
                     if norm.equitiesTech > 0.5 {
                         Capsule(style: .continuous)
-                            .fill(ObsidianTheme.emerald)
+                            .fill(ObsidianTheme.champagne)
                             .frame(width: totalW * CGFloat(norm.equitiesTech / 100.0))
                     }
                     if norm.goldCommodities > 0.5 {
                         Capsule(style: .continuous)
-                            .fill(ObsidianTheme.amber)
+                            .fill(ObsidianTheme.champagneSoft.opacity(0.68))
                             .frame(width: totalW * CGFloat(norm.goldCommodities / 100.0))
                     }
                     if norm.treasuriesCash > 0.5 {
                         Capsule(style: .continuous)
-                            .fill(ObsidianTheme.cyan)
+                            .fill(ObsidianTheme.textSecondary.opacity(0.65))
                             .frame(width: totalW * CGFloat(norm.treasuriesCash / 100.0))
                     }
                     if norm.digitalAssets > 0.5 {
                         Capsule(style: .continuous)
-                            .fill(ObsidianTheme.violet)
+                            .fill(ObsidianTheme.textMuted.opacity(0.85))
                             .frame(width: totalW * CGFloat(norm.digitalAssets / 100.0))
                     }
                 }
             }
-            .frame(height: 6)
+            .frame(height: 3.5)
 
             if isMixExpanded {
-                VStack(alignment: .leading, spacing: 10) {
-                    mixSliderRow(
+                VStack(alignment: .leading, spacing: 12) {
+                    HairlineDivider()
+
+                    mixFaderRow(
                         bucket: .equitiesTech,
                         label: l10n.mixEquitiesLabel,
                         weight: norm.equitiesTech,
                         contribution: mixResult.equitiesContribution,
-                        color: ObsidianTheme.emerald
+                        swatch: ObsidianTheme.champagne
                     )
-                    mixSliderRow(
+                    mixFaderRow(
                         bucket: .goldCommodities,
                         label: l10n.mixCommoditiesLabel,
                         weight: norm.goldCommodities,
                         contribution: mixResult.commoditiesContribution,
-                        color: ObsidianTheme.amber
+                        swatch: ObsidianTheme.champagneSoft.opacity(0.68)
                     )
-                    mixSliderRow(
+                    mixFaderRow(
                         bucket: .treasuriesCash,
                         label: l10n.mixTreasuriesLabel,
                         weight: norm.treasuriesCash,
                         contribution: mixResult.treasuriesContribution,
-                        color: ObsidianTheme.cyan
+                        swatch: ObsidianTheme.textSecondary.opacity(0.65)
                     )
-                    mixSliderRow(
+                    mixFaderRow(
                         bucket: .digitalAssets,
                         label: l10n.mixDigitalLabel,
                         weight: norm.digitalAssets,
                         contribution: mixResult.digitalContribution,
-                        color: ObsidianTheme.violet
+                        swatch: ObsidianTheme.textMuted
                     )
+
+                    HairlineDivider()
 
                     HStack {
                         Text(l10n.mixDisclaimerCaption)
@@ -810,63 +817,65 @@ public struct StressLabView: View {
                             viewModel.resetEducationalMix()
                         } label: {
                             Text(l10n.mixResetButton)
-                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                .foregroundStyle(ObsidianTheme.amber)
-                                .padding(.horizontal, 8)
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(ObsidianTheme.champagne)
+                                .padding(.horizontal, 9)
                                 .padding(.vertical, 5)
-                                .background(ObsidianTheme.bgPanel, in: Capsule(style: .continuous))
+                                .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
                                 .overlay(
                                     Capsule(style: .continuous)
-                                        .strokeBorder(ObsidianTheme.amberHairline, lineWidth: 0.7)
+                                        .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
                                 )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(NoDimPillButtonStyle())
                     }
                 }
-                .padding(.top, 4)
+                .padding(.top, 2)
                 .transition(.opacity)
             }
         }
-        .obsidianCard(padding: 14, cornerRadius: 15, accentBorder: ObsidianTheme.gold.opacity(0.32))
+        .obsidianCard(padding: 18, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
     }
 
-    private func mixSliderRow(
+    private func mixFaderRow(
         bucket: EducationalMixBucket,
         label: String,
         weight: Double,
         contribution: Double,
-        color: Color
+        swatch: Color
     ) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Circle()
-                    .fill(color)
-                    .frame(width: 6, height: 6)
+                    .fill(swatch)
+                    .frame(width: 5.5, height: 5.5)
                 Text(label)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(ObsidianTheme.textPrimary)
                 Spacer()
                 Text("\(Int(weight.rounded()))%")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textPrimary)
                 Text("(\(MacroFormatting.signedPercent(contribution, decimals: 1)))")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.deltaColor(contribution))
                     .frame(minWidth: 50, alignment: .trailing)
             }
 
-            Slider(
+            PrecisionFaderControl(
                 value: Binding(
                     get: { viewModel.educationalMix.weight(for: bucket) },
                     set: { viewModel.updateEducationalMix(bucket, to: $0) }
                 ),
-                in: 0...100,
-                step: 1
+                range: 0...100,
+                step: 1,
+                accessibilityLabel: label,
+                accessibilityValue: "\(Int(weight.rounded()))%, \(MacroFormatting.signedPercent(contribution, decimals: 1))",
+                accessibilityHint: l10n.a11ySliderHint,
+                showZeroNotch: false
             )
-            .tint(color)
-            .accessibilityLabel(label)
-            .accessibilityValue("\(Int(weight.rounded()))%, \(MacroFormatting.signedPercent(contribution, decimals: 1))")
-            .accessibilityHint(l10n.a11ySliderHint)
         }
     }
 
@@ -877,35 +886,34 @@ public struct StressLabView: View {
         let insight = viewModel.selectedCorrelationInsight
         let cellHeight: CGFloat = horizontalSizeClass == .regular ? 36 : 28
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(l10n.correlationMatrixTitle)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(0.8)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(0.9)
                     .foregroundStyle(ObsidianTheme.textMuted)
                 Spacer()
                 Text(l10n.correlationTapHint)
                     .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .foregroundStyle(ObsidianTheme.amber)
+                    .foregroundStyle(ObsidianTheme.champagne)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
 
             VStack(spacing: 3) {
-                // Column headers with active crosshair glow
                 HStack(spacing: 3) {
                     Text("")
                         .frame(width: 34)
                     ForEach(assets) { col in
                         let isColActive = (viewModel.selectedCorrCol == col)
                         Text(shortMatrixHeader(col))
-                            .font(.system(size: 8.5, weight: isColActive ? .heavy : .bold, design: .monospaced))
-                            .foregroundStyle(isColActive ? ObsidianTheme.gold : ObsidianTheme.textSecondary)
+                            .font(.system(size: 8.5, weight: isColActive ? .bold : .medium, design: .monospaced))
+                            .foregroundStyle(isColActive ? ObsidianTheme.champagne : ObsidianTheme.textSecondary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 2)
                             .background(
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(isColActive ? ObsidianTheme.amber.opacity(0.16) : Color.clear)
+                                    .fill(isColActive ? ObsidianTheme.champagne.opacity(0.14) : Color.clear)
                             )
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
@@ -916,13 +924,13 @@ public struct StressLabView: View {
                     let isRowActive = (viewModel.selectedCorrRow == row)
                     HStack(spacing: 3) {
                         Text(shortMatrixHeader(row))
-                            .font(.system(size: 8.5, weight: isRowActive ? .heavy : .bold, design: .monospaced))
-                            .foregroundStyle(isRowActive ? ObsidianTheme.gold : ObsidianTheme.textSecondary)
+                            .font(.system(size: 8.5, weight: isRowActive ? .bold : .medium, design: .monospaced))
+                            .foregroundStyle(isRowActive ? ObsidianTheme.champagne : ObsidianTheme.textSecondary)
                             .frame(width: 34, alignment: .leading)
                             .padding(.vertical, 2)
                             .background(
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(isRowActive ? ObsidianTheme.amber.opacity(0.16) : Color.clear)
+                                    .fill(isRowActive ? ObsidianTheme.champagne.opacity(0.14) : Color.clear)
                             )
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
@@ -935,29 +943,29 @@ public struct StressLabView: View {
                                 viewModel.selectCorrelation(row: row, col: col)
                             } label: {
                                 Text(row == col ? "1.0" : String(format: "%+.2f", r).replacingOccurrences(of: "0.", with: "."))
-                                    .font(.system(size: 8.5, weight: isSelected ? .heavy : (isOnCrosshair ? .bold : .semibold), design: .monospaced))
-                                    .foregroundStyle(isSelected ? ObsidianTheme.gold : ObsidianTheme.textPrimary)
+                                    .font(.system(size: 8.5, weight: isSelected ? .bold : (isOnCrosshair ? .semibold : .medium), design: .monospaced))
+                                    .foregroundStyle(isSelected ? ObsidianTheme.champagne : ObsidianTheme.textPrimary)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.65)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: cellHeight)
                                     .background(
                                         ZStack {
-                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                .fill(row == col ? ObsidianTheme.bgHighlight : ObsidianTheme.correlationCellColor(r))
+                                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                                .fill(row == col ? ObsidianTheme.brushedTitanium : ObsidianTheme.correlationCellColor(r))
                                             if isOnCrosshair {
-                                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                                    .fill(ObsidianTheme.amber.opacity(0.09))
+                                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                                    .fill(ObsidianTheme.champagne.opacity(0.08))
                                             }
                                         }
                                     )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 5, style: .continuous)
                                             .strokeBorder(
                                                 isSelected
-                                                    ? ObsidianTheme.gold
-                                                    : (isOnCrosshair ? ObsidianTheme.amber.opacity(0.62) : Color.clear),
-                                                lineWidth: isSelected ? 1.8 : 0.95
+                                                    ? ObsidianTheme.champagne
+                                                    : (isOnCrosshair ? ObsidianTheme.champagne.opacity(0.45) : Color.clear),
+                                                lineWidth: isSelected ? 1.4 : 0.75
                                             )
                                     )
                             }
@@ -971,34 +979,29 @@ public struct StressLabView: View {
                 }
             }
 
-            // Selected pair plain-language explanation card
+            HairlineDivider()
+
+            // Borderless Selected Pair Commentary
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
                     Text("\(insight.row.shortTicker) × \(insight.col.shortTicker)")
-                        .font(.system(.subheadline, design: .monospaced).weight(.bold))
-                        .foregroundStyle(ObsidianTheme.gold)
+                        .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.champagne)
                     Spacer()
                     Text(String(format: "r = %+.2f", insight.coefficient))
-                        .font(.system(size: 12, weight: .bold, design: .monospaced))
+                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.deltaColor(insight.coefficient))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(ObsidianTheme.bgDeep, in: Capsule())
                 }
 
                 Text(insight.explanation(isChinese: l10n.isChinese))
-                    .font(.system(.caption, design: .default))
+                    .font(.system(size: 12.5, weight: .regular))
+                    .lineSpacing(2.5)
                     .foregroundStyle(ObsidianTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(11)
-            .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(ObsidianTheme.amberHairline, lineWidth: 0.75)
-            )
         }
-        .obsidianCard(padding: 14, cornerRadius: 15)
+        .obsidianCard(padding: 18, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("stress_correlation_matrix")
     }
@@ -1012,25 +1015,30 @@ public struct StressLabView: View {
     private var educationalDisclaimerCard: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "shield.lefthalf.filled")
-                .font(.system(size: 14))
+                .font(.system(size: 13))
                 .foregroundStyle(ObsidianTheme.textMuted)
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(l10n.stressDisclaimerTitle)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(0.6)
                     .foregroundStyle(ObsidianTheme.textSecondary)
                 Text(l10n.stressDisclaimerBody)
-                    .font(.system(size: 11))
+                    .font(.system(size: 11.5))
+                    .lineSpacing(2)
                     .foregroundStyle(ObsidianTheme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .obsidianCard(padding: 12, cornerRadius: 12, background: ObsidianTheme.bgElevated.opacity(0.7))
+        .obsidianCard(padding: 14, cornerRadius: 16, background: ObsidianTheme.milledGraphite.opacity(0.8))
     }
 }
 
-private struct ShockSliderRow: View {
+// MARK: - Machined Shock Fader Row (Unified Satin Champagne Gold Track + Mathematical 0 Baseline)
+
+@MainActor
+private struct ShockFaderRow: View {
     let title: String
     let valueLabel: String
     let minLabel: String
@@ -1038,44 +1046,68 @@ private struct ShockSliderRow: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
-    let accent: Color
+    let hint: String
+    let identifier: String
+
+    private var valueInk: Color {
+        if abs(value) < 1e-6 {
+            return ObsidianTheme.textSecondary
+        }
+        return value > 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4.5) {
-            HStack {
+        let zeroFrac = CGFloat(PrecisionFaderMath.baselineFraction(in: range))
+
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
                 Text(title)
-                    .font(.system(.subheadline, design: .default).weight(.semibold))
+                    .font(.system(size: 14.5, weight: .medium, design: .default))
                     .foregroundStyle(ObsidianTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 Spacer()
                 Text(valueLabel)
-                    .font(.system(.subheadline, design: .monospaced).weight(.bold))
-                    .foregroundStyle(abs(value) < 0.1 ? ObsidianTheme.textSecondary : accent)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2.5)
-                    .background(ObsidianTheme.bgPanel, in: Capsule())
+                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(valueInk)
                     .contentTransition(.numericText())
             }
 
-            Slider(value: $value, in: range, step: step)
-                .tint(accent)
-                .accessibilityLabel(title)
-                .accessibilityValue(valueLabel)
+            PrecisionFaderControl(
+                value: $value,
+                range: range,
+                step: step,
+                accessibilityLabel: title,
+                accessibilityValue: valueLabel,
+                accessibilityHint: hint,
+                showZeroNotch: true
+            )
+            .accessibilityIdentifier(identifier)
 
-            HStack {
-                Text(minLabel)
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .foregroundStyle(ObsidianTheme.textMuted)
-                Spacer()
-                Text("0")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(ObsidianTheme.textMuted)
-                Spacer()
-                Text(maxLabel)
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .foregroundStyle(ObsidianTheme.textMuted)
+            GeometryReader { geo in
+                let usableW = max(geo.size.width - 22, 1)
+                let zeroX = 11 + usableW * zeroFrac
+                ZStack(alignment: .leading) {
+                    HStack {
+                        Text(minLabel)
+                            .font(.system(size: 9, weight: .regular, design: .monospaced))
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                        Spacer()
+                        Text(maxLabel)
+                            .font(.system(size: 9, weight: .regular, design: .monospaced))
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                    }
+
+                    if range.lowerBound < 0 && range.upperBound > 0 {
+                        Text("0")
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(abs(value) < 1e-6 ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
+                            .position(x: zeroX, y: geo.size.height * 0.5)
+                    }
+                }
             }
+            .frame(height: 12)
         }
     }
 }

@@ -1,42 +1,62 @@
 import SwiftUI
 
 public enum ObsidianTheme {
-    // MARK: - Core Obsidian Surface Hierarchy
-    public static let bgDeep = Color(hex: 0x07090D)
-    public static let bgElevated = Color(hex: 0x0E1219)
-    public static let bgPanel = Color(hex: 0x151B26)
-    public static let bgHighlight = Color(hex: 0x1D2534)
+    // MARK: - Wave 3 Private Bank Carbon Obsidian Surface Hierarchy
+    public static let carbonObsidian = Color(hex: 0x09090B)
+    public static let milledGraphite = Color(hex: 0x111216)
+    public static let anodizedSlate = Color(hex: 0x181A20)
+    public static let brushedTitanium = Color(hex: 0x232630)
+
+    // Backward-compatible semantic surface aliases
+    public static let bgDeep = carbonObsidian
+    public static let bgElevated = milledGraphite
+    public static let bgPanel = anodizedSlate
+    public static let bgHighlight = brushedTitanium
+    public static let cardSurface = milledGraphite
 
     public static let bg0 = bgDeep
     public static let bg1 = bgElevated
     public static let bg2 = bgPanel
 
-    // MARK: - Bloomberg Terminal Semantic Accents
-    public static let amber = Color(hex: 0xF5A623)
-    public static let gold = Color(hex: 0xFFD166)
-    public static let emerald = Color(hex: 0x10B981)
-    public static let crimson = Color(hex: 0xEF4444)
-    public static let cyan = Color(hex: 0x38BDF8)
-    public static let violet = Color(hex: 0xA78BFA)
+    // MARK: - Satin Champagne Gold Primary Accent & Restrained Semantic Data Inks
+    public static let champagne = Color(hex: 0xDFB66A)
+    public static let champagneSoft = Color(hex: 0xC49C54)
+    public static let champagneInk = Color(hex: 0x09090B)
 
-    // MARK: - High-Contrast Typography Ink
-    public static let textPrimary = Color(hex: 0xF4F6FA)
-    public static let textSecondary = Color(hex: 0x9AA6B8)
-    public static let textMuted = Color(hex: 0x64748B)
+    // Single primary accent (zero loud orange-yellow #F5A623 or neon chrome)
+    public static let gold = champagne
+    public static let amber = champagne
 
-    // MARK: - Precision Hairlines & Specular Edge Tokens
-    public static let hairline = Color.white.opacity(0.09)
-    public static let hairlineStrong = Color.white.opacity(0.16)
-    public static let amberHairline = Color(hex: 0xF5A623).opacity(0.38)
-    public static let specularTop = Color.white.opacity(0.16)
-    public static let specularMid = Color.white.opacity(0.08)
-    public static let specularBottom = Color.white.opacity(0.04)
-    public static let surfaceSheenTop = Color.white.opacity(0.038)
+    // Restrained semantic data inks (strictly for market deltas & regimes)
+    public static let emerald = Color(hex: 0x2EC486)
+    public static let crimson = Color(hex: 0xE55353)
+    public static let cyan = Color(hex: 0x6BA3BE)
+    public static let violet = Color(hex: 0x9C8FB8)
+
+    // MARK: - Editorial Typography Ink
+    public static let textPrimary = Color(hex: 0xF4F4F5)
+    public static let textSecondary = Color(hex: 0xA1A1AA)
+    public static let textMuted = Color(hex: 0x63636E)
+
+    // MARK: - Whisper Specular Hairlines & Top-Edge Rim Tokens
+    public static let hairline = Color.white.opacity(0.07)
+    public static let hairlineStrong = Color.white.opacity(0.11)
+    public static let champagneHairline = Color(hex: 0xDFB66A).opacity(0.28)
+    public static let amberHairline = champagneHairline
+    public static let specularTop = Color.white.opacity(0.13)
+    public static let specularMid = Color.white.opacity(0.06)
+    public static let specularBottom = Color.white.opacity(0.03)
+    public static let surfaceSheenTop = Color.white.opacity(0.025)
+
+    // MARK: - Horology Spring Motion
+    public static var horologySpring: Animation {
+        .spring(response: 0.36, dampingFraction: 0.84)
+    }
 
     public static func regimeColor(_ regime: MacroRegime) -> Color {
         switch regime {
         case .expansion: return emerald
-        case .reflation: return amber
+        case .reflation: return champagne
         case .stagflation: return cyan
         case .panicFlush: return crimson
         }
@@ -45,7 +65,7 @@ public enum ObsidianTheme {
     public static func severityColor(_ severity: DivergenceSeverity) -> Color {
         switch severity {
         case .elevated: return crimson
-        case .watch: return amber
+        case .watch: return champagne
         case .constructive: return emerald
         }
     }
@@ -59,32 +79,33 @@ public enum ObsidianTheme {
 
     public static func categoryAccent(_ category: AssetCategory) -> Color {
         switch category {
-        case .rates: return cyan
-        case .fx: return gold
+        case .rates: return textSecondary
+        case .fx: return champagne
         case .volatility: return crimson
-        case .commodities: return amber
+        case .commodities: return champagneSoft
         case .equities: return emerald
-        case .crypto: return violet
+        case .crypto: return textSecondary
         }
     }
 
     public static func correlationCellColor(_ r: Double) -> Color {
         let clamped = min(max(r, -1.0), 1.0)
         if abs(clamped) < 0.08 {
-            return bgPanel
+            return anodizedSlate
         }
-        let intensity = 0.16 + abs(clamped) * 0.56
+        let intensity = 0.11 + abs(clamped) * 0.34
         return clamped > 0 ? emerald.opacity(intensity) : crimson.opacity(intensity)
     }
 
+    /// Refined dark-tinted translucent wash capped strictly in 14–26% opacity (never garish neon blocks).
     public static func heatmapTileFill(changePercent: Double, isTightening: Bool = false) -> Color {
         let mag = min(abs(changePercent), 10.0) / 10.0
         if abs(changePercent) < 0.05 {
-            return bgPanel
+            return milledGraphite
         }
-        let alpha = 0.18 + mag * 0.44
+        let alpha = 0.14 + mag * 0.12
         if isTightening {
-            return changePercent > 0 ? amber.opacity(alpha) : cyan.opacity(alpha)
+            return changePercent > 0 ? champagne.opacity(alpha) : cyan.opacity(alpha)
         }
         return changePercent > 0 ? emerald.opacity(alpha) : crimson.opacity(alpha)
     }
@@ -92,11 +113,11 @@ public enum ObsidianTheme {
     public static func heatmapTileBorder(changePercent: Double, isTightening: Bool = false) -> Color {
         let mag = min(abs(changePercent), 10.0) / 10.0
         if abs(changePercent) < 0.05 {
-            return hairlineStrong
+            return hairline
         }
-        let alpha = 0.34 + mag * 0.46
+        let alpha = 0.18 + mag * 0.16
         if isTightening {
-            return changePercent > 0 ? amber.opacity(alpha) : cyan.opacity(alpha)
+            return changePercent > 0 ? champagne.opacity(alpha) : cyan.opacity(alpha)
         }
         return changePercent > 0 ? emerald.opacity(alpha) : crimson.opacity(alpha)
     }
@@ -119,7 +140,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var titleZH: String {
         switch self {
-        case .obsidianGold: return "彭博黑金"
+        case .obsidianGold: return "黑曜香槟"
         case .editorialIvory: return "瑞士白纸"
         case .midnightEmerald: return "深海翡翠"
         }
@@ -135,97 +156,97 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var canvasBackground: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.bgDeep
+        case .obsidianGold: return ObsidianTheme.carbonObsidian
         case .editorialIvory: return Color(hex: 0xF6F2E9)
-        case .midnightEmerald: return Color(hex: 0x041114)
+        case .midnightEmerald: return Color(hex: 0x071110)
         }
     }
 
     public var cardBackground: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.bgElevated
+        case .obsidianGold: return ObsidianTheme.milledGraphite
         case .editorialIvory: return Color(hex: 0xEFE9DC)
-        case .midnightEmerald: return Color(hex: 0x0A1D21)
+        case .midnightEmerald: return Color(hex: 0x0D1B19)
         }
     }
 
     public var panelBackground: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.bgPanel
-        case .editorialIvory: return Color(hex: 0xE6DEC9)
-        case .midnightEmerald: return Color(hex: 0x102A30)
+        case .obsidianGold: return ObsidianTheme.anodizedSlate
+        case .editorialIvory: return Color(hex: 0xE8E0CF)
+        case .midnightEmerald: return Color(hex: 0x132623)
         }
     }
 
     public var primaryInk: Color {
         switch self {
         case .obsidianGold: return ObsidianTheme.textPrimary
-        case .editorialIvory: return Color(hex: 0x14181F)
-        case .midnightEmerald: return Color(hex: 0xECFDF5)
+        case .editorialIvory: return Color(hex: 0x171614)
+        case .midnightEmerald: return Color(hex: 0xF0F5F3)
         }
     }
 
     public var secondaryInk: Color {
         switch self {
         case .obsidianGold: return ObsidianTheme.textSecondary
-        case .editorialIvory: return Color(hex: 0x475569)
-        case .midnightEmerald: return Color(hex: 0x94B8B4)
+        case .editorialIvory: return Color(hex: 0x52504A)
+        case .midnightEmerald: return Color(hex: 0x94ADA8)
         }
     }
 
     public var mutedInk: Color {
         switch self {
         case .obsidianGold: return ObsidianTheme.textMuted
-        case .editorialIvory: return Color(hex: 0x6B7280)
-        case .midnightEmerald: return Color(hex: 0x5F8583)
+        case .editorialIvory: return Color(hex: 0x7D7970)
+        case .midnightEmerald: return Color(hex: 0x5C7671)
         }
     }
 
     public var brandAccent: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.gold
-        case .editorialIvory: return Color(hex: 0x9A6B26)
-        case .midnightEmerald: return Color(hex: 0x2DD4BF)
+        case .obsidianGold: return ObsidianTheme.champagne
+        case .editorialIvory: return Color(hex: 0x9A6B2F)
+        case .midnightEmerald: return Color(hex: 0x3CD099)
         }
     }
 
     public var secondaryAccent: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.amber
-        case .editorialIvory: return Color(hex: 0x7C5318)
-        case .midnightEmerald: return Color(hex: 0x10B981)
+        case .obsidianGold: return ObsidianTheme.champagneSoft
+        case .editorialIvory: return Color(hex: 0x7A5322)
+        case .midnightEmerald: return Color(hex: 0xDFB66A)
         }
     }
 
     public var hairline: Color {
         switch self {
-        case .obsidianGold: return Color.white.opacity(0.10)
-        case .editorialIvory: return Color(hex: 0x14181F).opacity(0.13)
-        case .midnightEmerald: return Color(hex: 0x2DD4BF).opacity(0.18)
+        case .obsidianGold: return Color.white.opacity(0.08)
+        case .editorialIvory: return Color(hex: 0x171614).opacity(0.12)
+        case .midnightEmerald: return Color(hex: 0x3CD099).opacity(0.15)
         }
     }
 
     public var strongBorder: Color {
         switch self {
-        case .obsidianGold: return Color.white.opacity(0.18)
-        case .editorialIvory: return Color(hex: 0x14181F).opacity(0.24)
-        case .midnightEmerald: return Color(hex: 0x2DD4BF).opacity(0.32)
+        case .obsidianGold: return Color.white.opacity(0.15)
+        case .editorialIvory: return Color(hex: 0x171614).opacity(0.24)
+        case .midnightEmerald: return Color(hex: 0x3CD099).opacity(0.28)
         }
     }
 
     public var positiveInk: Color {
         switch self {
         case .obsidianGold: return ObsidianTheme.emerald
-        case .editorialIvory: return Color(hex: 0x0F7654)
-        case .midnightEmerald: return Color(hex: 0x34D399)
+        case .editorialIvory: return Color(hex: 0x1B7A56)
+        case .midnightEmerald: return Color(hex: 0x3CD099)
         }
     }
 
     public var negativeInk: Color {
         switch self {
         case .obsidianGold: return ObsidianTheme.crimson
-        case .editorialIvory: return Color(hex: 0xB91C1C)
-        case .midnightEmerald: return Color(hex: 0xF87171)
+        case .editorialIvory: return Color(hex: 0xB53838)
+        case .midnightEmerald: return Color(hex: 0xE55353)
         }
     }
 
@@ -240,10 +261,10 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
     public func regimeColor(_ regime: MacroRegime) -> Color {
         if self == .editorialIvory {
             switch regime {
-            case .expansion: return Color(hex: 0x0F7654)
-            case .reflation: return Color(hex: 0xB45309)
-            case .stagflation: return Color(hex: 0x0369A1)
-            case .panicFlush: return Color(hex: 0xB91C1C)
+            case .expansion: return Color(hex: 0x1B7A56)
+            case .reflation: return Color(hex: 0x9A6B2F)
+            case .stagflation: return Color(hex: 0x2F6680)
+            case .panicFlush: return Color(hex: 0xB53838)
             }
         }
         return ObsidianTheme.regimeColor(regime)
@@ -252,9 +273,9 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
     public func severityColor(_ severity: DivergenceSeverity) -> Color {
         if self == .editorialIvory {
             switch severity {
-            case .elevated: return Color(hex: 0xB91C1C)
-            case .watch: return Color(hex: 0xB45309)
-            case .constructive: return Color(hex: 0x0F7654)
+            case .elevated: return Color(hex: 0xB53838)
+            case .watch: return Color(hex: 0x9A6B2F)
+            case .constructive: return Color(hex: 0x1B7A56)
             }
         }
         return ObsidianTheme.severityColor(severity)
@@ -270,6 +291,34 @@ public extension Color {
     }
 }
 
+// MARK: - Reusable 0.5pt Whisper Specular Hairline Divider
+
+public struct HairlineDivider: View {
+    public enum Axis: Sendable {
+        case horizontal
+        case vertical
+    }
+
+    let axis: Axis
+    let color: Color
+
+    public init(axis: Axis = .horizontal, color: Color = ObsidianTheme.hairline) {
+        self.axis = axis
+        self.color = color
+    }
+
+    public var body: some View {
+        Rectangle()
+            .fill(color)
+            .frame(
+                width: axis == .vertical ? 0.5 : nil,
+                height: axis == .horizontal ? 0.5 : nil
+            )
+    }
+}
+
+// MARK: - Top-Lit Chamfered Specular Card Surface
+
 public struct ObsidianCardModifier: ViewModifier {
     let padding: CGFloat
     let cornerRadius: CGFloat
@@ -280,9 +329,9 @@ public struct ObsidianCardModifier: ViewModifier {
         if let accentBorder {
             return LinearGradient(
                 colors: [
-                    accentBorder,
-                    accentBorder.opacity(0.55),
-                    accentBorder.opacity(0.24)
+                    accentBorder.opacity(0.62),
+                    accentBorder.opacity(0.22),
+                    ObsidianTheme.specularBottom
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -317,19 +366,19 @@ public struct ObsidianCardModifier: ViewModifier {
                 }
                 .overlay(
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(borderGradient, lineWidth: accentBorder == nil ? 0.85 : 1.0)
+                        .strokeBorder(borderGradient, lineWidth: accentBorder == nil ? 0.5 : 0.65)
                 )
             )
-            .shadow(color: Color.black.opacity(0.36), radius: 10, x: 0, y: 5)
+            .shadow(color: ObsidianTheme.carbonObsidian.opacity(0.42), radius: 10, x: 0, y: 5)
     }
 }
 
 public extension View {
     func obsidianCard(
-        padding: CGFloat = 14,
-        cornerRadius: CGFloat = 14,
+        padding: CGFloat = 16,
+        cornerRadius: CGFloat = 20,
         accentBorder: Color? = nil,
-        background: Color = ObsidianTheme.bgElevated
+        background: Color = ObsidianTheme.milledGraphite
     ) -> some View {
         modifier(ObsidianCardModifier(
             padding: padding,
@@ -351,4 +400,3 @@ public struct NoDimPillButtonStyle: ButtonStyle {
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
-

@@ -97,7 +97,7 @@ public final class HapticsManager {
         }
     }
 
-    /// Crisp mechanical detent used when dragging Stress Lab sliders.
+    /// Crisp mechanical detent used when dragging Stress Lab faders.
     public func playSliderDetent(intensity: Float = 0.55, sharpness: Float = 0.78) {
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastDetentTime >= 0.032 else { return }
@@ -109,6 +109,19 @@ public final class HapticsManager {
         }
         lightImpact.impactOccurred(intensity: CGFloat(min(max(intensity, 0.2), 1.0)))
         lightImpact.prepare()
+    }
+
+    /// Distinct heavier mechanical crown detent when crossing or snapping onto the 0 baseline.
+    public func playZeroDetent() {
+        let now = ProcessInfo.processInfo.systemUptime
+        lastDetentTime = now
+
+        if !ProcessInfo.processInfo.isLowPowerModeEnabled,
+           playTransientCoreHaptic(intensity: 0.86, sharpness: 0.94) {
+            return
+        }
+        rigidImpact.impactOccurred(intensity: 0.85)
+        rigidImpact.prepare()
     }
 
     /// Ultra-light high-precision tick when scrubbing across Swift Charts points.

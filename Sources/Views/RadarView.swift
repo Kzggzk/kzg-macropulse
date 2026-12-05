@@ -18,27 +18,27 @@ public struct RadarView: View {
 
     private var gridColumns: [GridItem] {
         let count = horizontalSizeClass == .regular ? 4 : 2
-        return Array(repeating: GridItem(.flexible(), spacing: 10), count: count)
+        return Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
     }
 
     private var heatmapColumns: [GridItem] {
         let count = horizontalSizeClass == .regular ? 5 : 2
-        return Array(repeating: GridItem(.flexible(), spacing: 8), count: count)
+        return Array(repeating: GridItem(.flexible(), spacing: 10), count: count)
     }
 
     public var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 22) {
                     terminalHeader
                     regimeCompassCard
                     triadMetricsRow
                     divergencesSection
                     assetPulseGridSection
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 40)
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 44)
                 .frame(maxWidth: horizontalSizeClass == .regular ? 1040 : .infinity)
                 .frame(maxWidth: .infinity)
             }
@@ -49,7 +49,7 @@ public struct RadarView: View {
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
                 if !reduceMotion && !pulseActive {
-                    withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) {
+                    withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
                         pulseActive = true
                     }
                 }
@@ -57,20 +57,15 @@ public struct RadarView: View {
         }
     }
 
-    // MARK: - Top Terminal Header
+    // MARK: - Minimal Institutional Masthead
 
     private var terminalHeader: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(ObsidianTheme.amber)
-                        .frame(width: 4, height: 16)
-                    Text(l10n.appBrandName)
-                        .font(.system(.headline, design: .monospaced).weight(.bold))
-                        .tracking(1.4)
-                        .foregroundStyle(ObsidianTheme.textPrimary)
-                }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(l10n.appBrandName)
+                    .font(.system(size: 23, weight: .semibold, design: .default))
+                    .tracking(-0.45)
+                    .foregroundStyle(ObsidianTheme.textPrimary)
                 Text(l10n.appBrandSubtitle)
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .tracking(0.8)
@@ -79,7 +74,7 @@ public struct RadarView: View {
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 freshnessPill
                 Button {
                     Task {
@@ -90,18 +85,18 @@ public struct RadarView: View {
                         if viewModel.isRefreshing {
                             ProgressView()
                                 .controlSize(.small)
-                                .tint(ObsidianTheme.amber)
+                                .tint(ObsidianTheme.champagne)
                         } else {
                             Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(ObsidianTheme.amber)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(ObsidianTheme.champagne)
                         }
                     }
-                    .frame(width: 32, height: 32)
+                    .frame(width: 34, height: 34)
                     .background(
                         Circle()
-                            .fill(ObsidianTheme.bgElevated)
-                            .overlay(Circle().strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.75))
+                            .fill(ObsidianTheme.milledGraphite)
+                            .overlay(Circle().strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5))
                     )
                 }
                 .disabled(viewModel.isRefreshing)
@@ -116,7 +111,7 @@ public struct RadarView: View {
         let dotColor: Color = {
             switch freshness {
             case .live: return ObsidianTheme.emerald
-            case .partialLive: return ObsidianTheme.amber
+            case .partialLive: return ObsidianTheme.champagne
             case .cached, .baseline: return ObsidianTheme.textSecondary
             }
         }()
@@ -124,14 +119,14 @@ public struct RadarView: View {
         return HStack(spacing: 6) {
             Circle()
                 .fill(dotColor)
-                .frame(width: 6, height: 6)
-                .shadow(color: dotColor.opacity(freshness.isLiveAny ? 0.85 : 0.0), radius: 4)
-            VStack(alignment: .trailing, spacing: 0) {
+                .frame(width: 5.5, height: 5.5)
+            VStack(alignment: .trailing, spacing: 1) {
                 Text(l10n.freshnessLabel(freshness))
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.4)
                     .foregroundStyle(freshness.isLiveAny ? dotColor : ObsidianTheme.textSecondary)
                 Text(MacroFormatting.relativeAge(from: viewModel.snapshot.updatedAt, isChinese: l10n.isChinese))
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .font(.system(size: 9, weight: .regular, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textMuted)
             }
         }
@@ -139,13 +134,13 @@ public struct RadarView: View {
         .padding(.vertical, 5)
         .background(
             Capsule(style: .continuous)
-                .fill(ObsidianTheme.bgElevated)
-                .overlay(Capsule(style: .continuous).strokeBorder(dotColor.opacity(0.32), lineWidth: 0.75))
+                .fill(ObsidianTheme.milledGraphite)
+                .overlay(Capsule(style: .continuous).strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5))
         )
         .accessibilityIdentifier("radar_freshness_pill")
     }
 
-    // MARK: - Horology-Grade 4-Quadrant Regime Compass v2
+    // MARK: - Unified Hero Regime Compass (Zero Box-in-Box Soup)
 
     private var trajectorySummaryTag: String {
         guard let start = assessment.trajectory.first, let end = assessment.trajectory.last else {
@@ -164,43 +159,43 @@ public struct RadarView: View {
         HStack(spacing: 4.5) {
             Circle()
                 .fill(regimeColor)
-                .frame(width: 5.5, height: 5.5)
-                .shadow(color: regimeColor.opacity(0.9), radius: 3)
+                .frame(width: 5, height: 5)
             Text(assessment.regime.code)
-                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                .tracking(0.35)
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .tracking(0.45)
                 .foregroundStyle(regimeColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
         }
         .fixedSize(horizontal: true, vertical: false)
-        .padding(.horizontal, 7.5)
+        .padding(.horizontal, 8)
         .padding(.vertical, 3.5)
-        .background(regimeColor.opacity(0.14), in: Capsule(style: .continuous))
+        .background(regimeColor.opacity(0.10), in: Capsule(style: .continuous))
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(regimeColor.opacity(0.38), lineWidth: 0.75)
+                .strokeBorder(regimeColor.opacity(0.24), lineWidth: 0.5)
         )
     }
 
     private var trajectoryTrailPill: some View {
         HStack(spacing: 3.5) {
             Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                .font(.system(size: 8.5, weight: .bold))
-                .foregroundStyle(ObsidianTheme.gold)
+                .font(.system(size: 8.5, weight: .semibold))
+                .foregroundStyle(ObsidianTheme.champagne)
             Text(trajectorySummaryTag)
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(ObsidianTheme.gold)
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .tracking(0.3)
+                .foregroundStyle(ObsidianTheme.champagne)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
         }
         .fixedSize(horizontal: true, vertical: false)
-        .padding(.horizontal, 6.5)
+        .padding(.horizontal, 7.5)
         .padding(.vertical, 3.5)
-        .background(ObsidianTheme.gold.opacity(0.11), in: Capsule(style: .continuous))
+        .background(ObsidianTheme.champagne.opacity(0.08), in: Capsule(style: .continuous))
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(ObsidianTheme.gold.opacity(0.30), lineWidth: 0.65)
+                .strokeBorder(ObsidianTheme.champagne.opacity(0.22), lineWidth: 0.5)
         )
     }
 
@@ -218,22 +213,24 @@ public struct RadarView: View {
     private var regimeCompassCard: some View {
         let confidenceFrac = min(max(assessment.confidence / 100.0, 0.1), 1.0)
 
-        return VStack(alignment: .leading, spacing: 13) {
+        return VStack(alignment: .leading, spacing: 16) {
+            // Hero Header Row
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(l10n.regimeCompassTitle)
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .tracking(1.2)
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .tracking(1.1)
                         .foregroundStyle(ObsidianTheme.textMuted)
 
                     Text(l10n.regimeTitle(assessment.regime))
-                        .font(.system(size: 21, weight: .bold, design: .default))
+                        .font(.system(size: 23, weight: .semibold, design: .default))
+                        .tracking(-0.4)
                         .foregroundStyle(ObsidianTheme.textPrimary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.78)
+                        .minimumScaleFactor(0.76)
 
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 6) {
                             regimeCodePill
                             trajectoryTrailPill
                         }
@@ -244,34 +241,31 @@ public struct RadarView: View {
                     }
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 6)
 
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(l10n.confidenceLabel)
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                        .tracking(0.8)
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .tracking(0.9)
                         .foregroundStyle(ObsidianTheme.textMuted)
                     Text("\(Int(assessment.confidence.rounded()))%")
-                        .font(.system(size: 21, weight: .bold, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.gold)
+                        .font(.system(size: 30, weight: .light, design: .default))
+                        .tracking(-0.8)
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.champagne)
                         .contentTransition(.numericText())
                     ZStack(alignment: .leading) {
                         Capsule(style: .continuous)
-                            .fill(ObsidianTheme.bgHighlight)
-                            .frame(width: 44, height: 3.5)
+                            .fill(ObsidianTheme.anodizedSlate)
+                            .frame(width: 48, height: 2)
                         Capsule(style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [ObsidianTheme.amber, ObsidianTheme.gold],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                            .frame(width: 44 * confidenceFrac, height: 3.5)
+                            .fill(ObsidianTheme.champagne)
+                            .frame(width: 48 * confidenceFrac, height: 2)
                     }
                 }
             }
 
+            // Borderless Engraved Sapphire Compass Plot
             RegimeCompassCanvas(
                 coordinate: assessment.coordinate,
                 regime: assessment.regime,
@@ -279,42 +273,36 @@ public struct RadarView: View {
                 l10n: l10n,
                 pulseActive: pulseActive
             )
-            .frame(height: horizontalSizeClass == .regular ? 260 : 230)
+            .frame(height: horizontalSizeClass == .regular ? 264 : 232)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(l10n.regimeCompassTitle)
             .accessibilityValue(compassAccessibilityValue)
             .accessibilityHint(l10n.a11yCompassHint)
             .accessibilityIdentifier("radar_regime_compass")
 
-            HStack(alignment: .top, spacing: 9) {
-                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                    .fill(regimeColor)
-                    .frame(width: 2.5)
-                Text(l10n.regimeDescription(assessment.regime))
-                    .font(.system(size: 12.5, weight: .regular))
-                    .lineSpacing(2.5)
-                    .foregroundStyle(ObsidianTheme.textSecondary)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ObsidianTheme.bgPanel.opacity(0.88), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.75)
-            )
+            HairlineDivider()
+
+            // Borderless Editorial Thesis (Zero Nested Box)
+            Text(l10n.regimeDescription(assessment.regime))
+                .font(.system(size: 13, weight: .regular))
+                .lineSpacing(3.5)
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .obsidianCard(padding: 15, cornerRadius: 16, accentBorder: regimeColor.opacity(0.42))
+        .obsidianCard(
+            padding: 18,
+            cornerRadius: 24,
+            accentBorder: regimeColor.opacity(0.32),
+            background: ObsidianTheme.milledGraphite
+        )
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(
                     RadialGradient(
-                        colors: [regimeColor.opacity(0.13), Color.clear],
+                        colors: [regimeColor.opacity(0.08), Color.clear],
                         center: .topLeading,
-                        startRadius: 6,
+                        startRadius: 8,
                         endRadius: 240
                     )
                 )
@@ -322,55 +310,63 @@ public struct RadarView: View {
         )
     }
 
-    // MARK: - Liquidity / Growth / Stress Triad Gauges
+    // MARK: - Unified 3-Column Hairline-Divided KPI Ledger
 
     private var triadMetricsRow: some View {
-        HStack(spacing: 10) {
-            MetricGaugeTile(
+        HStack(spacing: 0) {
+            MetricLedgerColumn(
                 title: l10n.liquidityLabel,
                 displayValue: "\(Int(assessment.liquidityScore.rounded()))",
                 rangeTag: "0–100",
                 normalizedProgress: assessment.liquidityScore / 100.0,
-                accent: assessment.liquidityScore >= 50 ? ObsidianTheme.emerald : ObsidianTheme.amber
+                accent: assessment.liquidityScore >= 50 ? ObsidianTheme.emerald : ObsidianTheme.champagne
             )
 
-            MetricGaugeTile(
+            HairlineDivider(axis: .vertical)
+                .padding(.vertical, 4)
+
+            MetricLedgerColumn(
                 title: l10n.growthLabel,
                 displayValue: String(format: "%+.0f", assessment.growthScore),
                 rangeTag: "-100..+100",
                 normalizedProgress: (assessment.growthScore + 100.0) / 200.0,
-                accent: assessment.growthScore >= 0 ? ObsidianTheme.cyan : ObsidianTheme.crimson
+                accent: assessment.growthScore >= 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson
             )
 
-            MetricGaugeTile(
+            HairlineDivider(axis: .vertical)
+                .padding(.vertical, 4)
+
+            MetricLedgerColumn(
                 title: l10n.stressLabel,
                 displayValue: "\(Int(assessment.stressScore.rounded()))",
                 rangeTag: "0–100",
                 normalizedProgress: assessment.stressScore / 100.0,
-                accent: assessment.stressScore >= 58 ? ObsidianTheme.crimson : (assessment.stressScore >= 36 ? ObsidianTheme.amber : ObsidianTheme.emerald)
+                accent: assessment.stressScore >= 58 ? ObsidianTheme.crimson : (assessment.stressScore >= 36 ? ObsidianTheme.champagne : ObsidianTheme.emerald)
             )
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .obsidianCard(padding: 14, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
     }
 
     // MARK: - Divergence Alerts
 
     private var divergencesSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
                 Text(l10n.divergenceSectionTitle)
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .tracking(1.0)
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .tracking(1.1)
                     .foregroundStyle(ObsidianTheme.textSecondary)
                 Spacer()
                 Text("\(assessment.divergences.count)")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(ObsidianTheme.amber)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.champagne)
             }
 
             if horizontalSizeClass == .regular {
                 LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
-                    spacing: 10
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3),
+                    spacing: 12
                 ) {
                     ForEach(assessment.divergences.prefix(3)) { signal in
                         DivergenceSignalCard(signal: signal, l10n: l10n) {
@@ -379,7 +375,7 @@ public struct RadarView: View {
                     }
                 }
             } else {
-                VStack(spacing: 8) {
+                VStack(spacing: 10) {
                     ForEach(assessment.divergences.prefix(3)) { signal in
                         DivergenceSignalCard(signal: signal, l10n: l10n) {
                             viewModel.selectAsset(signal.primaryAsset)
@@ -390,28 +386,28 @@ public struct RadarView: View {
         }
     }
 
-    // MARK: - 10-Asset Global Pulse Grid / Bloomberg Heatmap
+    // MARK: - 10-Asset Global Pulse Grid / Translucent Heatmap
 
     private var assetPulseGridSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 8) {
                 Text(l10n.livePulseGridTitle)
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .tracking(1.0)
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .tracking(1.1)
                     .foregroundStyle(ObsidianTheme.textSecondary)
                 Spacer()
                 if !viewModel.pinnedAssets.isEmpty {
                     HStack(spacing: 3) {
                         Image(systemName: "star.fill")
                             .font(.system(size: 8.5))
-                            .foregroundStyle(ObsidianTheme.gold)
+                            .foregroundStyle(ObsidianTheme.champagne)
                         Text("\(viewModel.pinnedAssets.count)")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(ObsidianTheme.gold)
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(ObsidianTheme.champagne)
                     }
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, 6.5)
                     .padding(.vertical, 2)
-                    .background(ObsidianTheme.gold.opacity(0.12), in: Capsule(style: .continuous))
+                    .background(ObsidianTheme.champagne.opacity(0.10), in: Capsule(style: .continuous))
                 }
                 if viewModel.snapshot.liveCount > 0 {
                     Text("\(viewModel.snapshot.liveCount)/\(viewModel.snapshot.totalCount) \(l10n.liveFeedsCountSuffix)")
@@ -434,7 +430,7 @@ public struct RadarView: View {
                         id: "radar_mode_grid"
                     ) {
                         HapticsManager.shared.playSelection()
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        withAnimation(ObsidianTheme.horologySpring) {
                             viewModel.radarDisplayMode = .grid
                         }
                     }
@@ -446,16 +442,16 @@ public struct RadarView: View {
                         id: "radar_mode_heatmap"
                     ) {
                         HapticsManager.shared.playSelection()
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        withAnimation(ObsidianTheme.horologySpring) {
                             viewModel.radarDisplayMode = .heatmap
                         }
                     }
                 }
                 .padding(3)
-                .background(ObsidianTheme.bgElevated, in: Capsule(style: .continuous))
+                .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
                 .overlay(
                     Capsule(style: .continuous)
-                        .strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.75)
+                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
                 )
 
                 Spacer(minLength: 6)
@@ -467,7 +463,7 @@ public struct RadarView: View {
                         id: "radar_metric_1d"
                     ) {
                         HapticsManager.shared.playSelection()
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(ObsidianTheme.horologySpring) {
                             viewModel.radarMetricPeriod = .oneDay
                         }
                     }
@@ -478,21 +474,21 @@ public struct RadarView: View {
                         id: "radar_metric_30d"
                     ) {
                         HapticsManager.shared.playSelection()
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(ObsidianTheme.horologySpring) {
                             viewModel.radarMetricPeriod = .thirtyDay
                         }
                     }
                 }
                 .padding(3)
-                .background(ObsidianTheme.bgElevated, in: Capsule(style: .continuous))
+                .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
                 .overlay(
                     Capsule(style: .continuous)
-                        .strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.75)
+                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
                 )
             }
 
             if viewModel.radarDisplayMode == .grid {
-                LazyVGrid(columns: gridColumns, spacing: 10) {
+                LazyVGrid(columns: gridColumns, spacing: 12) {
                     ForEach(viewModel.orderedAssets) { assetID in
                         let quote = viewModel.quote(for: assetID)
                         AssetPulseTile(
@@ -506,14 +502,14 @@ public struct RadarView: View {
                     }
                 }
             } else {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     Text(l10n.heatmapHint)
-                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.textMuted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
 
-                    LazyVGrid(columns: heatmapColumns, spacing: 8) {
+                    LazyVGrid(columns: heatmapColumns, spacing: 10) {
                         ForEach(viewModel.orderedAssets) { assetID in
                             let quote = viewModel.quote(for: assetID)
                             AssetHeatmapTile(
@@ -542,17 +538,17 @@ public struct RadarView: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 10, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .lineLimit(1)
             }
-            .foregroundStyle(selected ? ObsidianTheme.bgDeep : ObsidianTheme.textSecondary)
+            .foregroundStyle(selected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
             .padding(.horizontal, 10)
             .padding(.vertical, 5.5)
             .background(
                 Capsule(style: .continuous)
-                    .fill(selected ? ObsidianTheme.gold : Color.clear)
+                    .fill(selected ? ObsidianTheme.champagne : Color.clear)
             )
         }
         .buttonStyle(NoDimPillButtonStyle())
@@ -568,14 +564,14 @@ public struct RadarView: View {
     ) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                .foregroundStyle(selected ? ObsidianTheme.bgDeep : ObsidianTheme.textSecondary)
+                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(selected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5.5)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(selected ? ObsidianTheme.amber : Color.clear)
+                        .fill(selected ? ObsidianTheme.champagne : Color.clear)
                 )
         }
         .buttonStyle(NoDimPillButtonStyle())
@@ -584,7 +580,7 @@ public struct RadarView: View {
     }
 }
 
-// MARK: - Horology-Grade Precision 4-Quadrant Canvas with 30D Trajectory Trail
+// MARK: - Borderless Engraved Sapphire 4-Quadrant Compass with 30D Trajectory Trail
 
 private struct RegimeCompassCanvas: View {
     let coordinate: QuadrantCoordinate
@@ -596,8 +592,8 @@ private struct RegimeCompassCanvas: View {
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            let padX: CGFloat = 24
-            let padY: CGFloat = 22
+            let padX: CGFloat = 14
+            let padY: CGFloat = 20
             let plotRect = CGRect(
                 x: padX,
                 y: padY,
@@ -613,140 +609,123 @@ private struct RegimeCompassCanvas: View {
                 Canvas { context, _ in
                     let halfW = plotRect.width / 2
                     let halfH = plotRect.height / 2
-                    let borderPath = Path(roundedRect: plotRect, cornerRadius: 11)
-                    let innerBezelPath = Path(roundedRect: plotRect.insetBy(dx: 3.5, dy: 3.5), cornerRadius: 8.5)
+                    let maxRadius = min(halfW, halfH) * 0.94
 
-                    context.drawLayer { layer in
-                        layer.clip(to: borderPath)
-
-                        // Refined semantic quadrant fills clipped cleanly to rounded border
-                        let q1 = CGRect(x: center.x, y: plotRect.minY, width: halfW, height: halfH)
-                        let q2 = CGRect(x: plotRect.minX, y: plotRect.minY, width: halfW, height: halfH)
-                        let q3 = CGRect(x: plotRect.minX, y: center.y, width: halfW, height: halfH)
-                        let q4 = CGRect(x: center.x, y: center.y, width: halfW, height: halfH)
-
-                        layer.fill(Path(q1), with: .color(ObsidianTheme.emerald.opacity(regime == .expansion ? 0.15 : 0.035)))
-                        layer.fill(Path(q2), with: .color(ObsidianTheme.cyan.opacity(regime == .stagflation ? 0.15 : 0.035)))
-                        layer.fill(Path(q3), with: .color(ObsidianTheme.crimson.opacity(regime == .panicFlush ? 0.16 : 0.035)))
-                        layer.fill(Path(q4), with: .color(ObsidianTheme.amber.opacity(regime == .reflation ? 0.16 : 0.035)))
-
-                        // Ambient radial glow behind active beacon coordinate
-                        let glowRadius = max(plotRect.width, plotRect.height) * 0.44
-                        layer.fill(
-                            borderPath,
-                            with: .radialGradient(
-                                Gradient(colors: [accent.opacity(0.24), accent.opacity(0.06), Color.clear]),
-                                center: beaconPoint,
-                                startRadius: 4,
-                                endRadius: glowRadius
-                            )
+                    // Soft ambient radial glow behind active beacon (borderless, fades naturally into Milled Graphite)
+                    let glowRadius = max(plotRect.width, plotRect.height) * 0.42
+                    context.fill(
+                        Path(CGRect(origin: .zero, size: size)),
+                        with: .radialGradient(
+                            Gradient(colors: [accent.opacity(0.15), accent.opacity(0.03), Color.clear]),
+                            center: beaconPoint,
+                            startRadius: 2,
+                            endRadius: glowRadius
                         )
+                    )
 
-                        // Patek/Leica chronograph hairline graduation ticks along outer bezel
-                        drawChronographTicks(in: layer, rect: plotRect)
-
-                        // Concentric radar rings (echoing AppIcon obsidian dial)
-                        let maxRadius = min(halfW, halfH) * 0.88
-                        for factor in [0.33, 0.66, 1.0] {
-                            let r = maxRadius * factor
-                            let ringRect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
-                            layer.stroke(
-                                Path(ellipseIn: ringRect),
-                                with: .color(Color.white.opacity(factor == 1.0 ? 0.085 : 0.05)),
-                                style: StrokeStyle(lineWidth: 0.7, dash: factor < 1.0 ? [2.5, 4] : [])
-                            )
-                        }
-
-                        // Subtle inner horological double-bezel hairline
-                        layer.stroke(innerBezelPath, with: .color(Color.white.opacity(0.055)), lineWidth: 0.6)
-
-                        // Orthogonal crosshairs
-                        var hAxis = Path()
-                        hAxis.move(to: CGPoint(x: plotRect.minX, y: center.y))
-                        hAxis.addLine(to: CGPoint(x: plotRect.maxX, y: center.y))
-                        layer.stroke(hAxis, with: .color(Color.white.opacity(0.18)), lineWidth: 0.85)
-
-                        var vAxis = Path()
-                        vAxis.move(to: CGPoint(x: center.x, y: plotRect.minY))
-                        vAxis.addLine(to: CGPoint(x: center.x, y: plotRect.maxY))
-                        layer.stroke(vAxis, with: .color(Color.white.opacity(0.18)), lineWidth: 0.85)
-
-                        // Origin precision crosshair jewel
-                        let originRect = CGRect(x: center.x - 2.5, y: center.y - 2.5, width: 5, height: 5)
-                        layer.fill(Path(ellipseIn: originRect), with: .color(Color.white.opacity(0.32)))
-
-                        // Subtle dashed vector ray from origin to current coordinate
-                        var vectorRay = Path()
-                        vectorRay.move(to: center)
-                        vectorRay.addLine(to: beaconPoint)
-                        layer.stroke(
-                            vectorRay,
-                            with: .color(accent.opacity(0.32)),
-                            style: StrokeStyle(lineWidth: 1.0, dash: [3, 3.5])
+                    // Concentric engraved sapphire watch-dial rings
+                    for factor in [0.34, 0.67, 1.0] {
+                        let r = maxRadius * factor
+                        let ringRect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
+                        context.stroke(
+                            Path(ellipseIn: ringRect),
+                            with: .color(Color.white.opacity(factor == 1.0 ? 0.095 : 0.055)),
+                            style: StrokeStyle(lineWidth: 0.6, dash: factor < 1.0 ? [2, 4] : [])
                         )
-
-                        // 30-Day Regime Trajectory Trail (curved luminous path + fade-in dots + directional arrowhead)
-                        if mappedTrail.count >= 2 {
-                            let trailPath = smoothTrajectoryPath(through: mappedTrail)
-                            let startPt = mappedTrail[0]
-                            let endPt = mappedTrail[mappedTrail.count - 1]
-
-                            // Outer warm luminous aura
-                            layer.stroke(
-                                trailPath,
-                                with: .linearGradient(
-                                    Gradient(colors: [ObsidianTheme.gold.opacity(0.08), accent.opacity(0.32)]),
-                                    startPoint: startPt,
-                                    endPoint: endPt
-                                ),
-                                style: StrokeStyle(lineWidth: 5.0, lineCap: .round, lineJoin: .round)
-                            )
-
-                            // Crisp core trajectory filament
-                            layer.stroke(
-                                trailPath,
-                                with: .linearGradient(
-                                    Gradient(colors: [ObsidianTheme.gold.opacity(0.34), ObsidianTheme.gold.opacity(0.75), accent.opacity(0.96)]),
-                                    startPoint: startPt,
-                                    endPoint: endPt
-                                ),
-                                style: StrokeStyle(lineWidth: 1.85, lineCap: .round, lineJoin: .round)
-                            )
-
-                            // Fade-in historical checkpoint nodes (T-28d ... T-3d)
-                            let histCount = max(mappedTrail.count - 1, 1)
-                            for idx in 0..<(mappedTrail.count - 1) {
-                                let pt = mappedTrail[idx]
-                                let progress = Double(idx) / Double(histCount)
-                                let radius = CGFloat(2.1 + progress * 1.1)
-                                let dotAlpha = 0.32 + progress * 0.56
-                                let dotColor = idx == 0 ? ObsidianTheme.gold : accent
-                                let dotRect = CGRect(x: pt.x - radius, y: pt.y - radius, width: radius * 2, height: radius * 2)
-                                layer.fill(Path(ellipseIn: dotRect), with: .color(dotColor.opacity(dotAlpha)))
-                                if idx == 0 {
-                                    let haloRect = CGRect(x: pt.x - 4.8, y: pt.y - 4.8, width: 9.6, height: 9.6)
-                                    layer.stroke(Path(ellipseIn: haloRect), with: .color(ObsidianTheme.gold.opacity(0.55)), lineWidth: 0.85)
-                                }
-                            }
-
-                            // Directional arrowhead aligned to final trajectory tangent
-                            drawTrajectoryArrowhead(in: layer, points: mappedTrail, color: accent)
-                        }
                     }
 
-                    // Outer top-lit anodized bezel border
+                    // Engraved radial horology dial graduation ticks around outer sapphire ring
+                    drawRadialDialTicks(in: context, center: center, radius: maxRadius)
+
+                    // Fine fading orthogonal crosshairs
+                    var hAxis = Path()
+                    hAxis.move(to: CGPoint(x: plotRect.minX, y: center.y))
+                    hAxis.addLine(to: CGPoint(x: plotRect.maxX, y: center.y))
                     context.stroke(
-                        borderPath,
+                        hAxis,
                         with: .linearGradient(
-                            Gradient(colors: [ObsidianTheme.specularTop, ObsidianTheme.gold.opacity(0.18), ObsidianTheme.specularBottom]),
-                            startPoint: CGPoint(x: plotRect.midX, y: plotRect.minY),
-                            endPoint: CGPoint(x: plotRect.midX, y: plotRect.maxY)
+                            Gradient(colors: [Color.clear, Color.white.opacity(0.13), Color.white.opacity(0.13), Color.clear]),
+                            startPoint: CGPoint(x: plotRect.minX, y: center.y),
+                            endPoint: CGPoint(x: plotRect.maxX, y: center.y)
                         ),
-                        lineWidth: 0.95
+                        lineWidth: 0.65
                     )
+
+                    var vAxis = Path()
+                    vAxis.move(to: CGPoint(x: center.x, y: plotRect.minY))
+                    vAxis.addLine(to: CGPoint(x: center.x, y: plotRect.maxY))
+                    context.stroke(
+                        vAxis,
+                        with: .linearGradient(
+                            Gradient(colors: [Color.clear, Color.white.opacity(0.13), Color.white.opacity(0.13), Color.clear]),
+                            startPoint: CGPoint(x: center.x, y: plotRect.minY),
+                            endPoint: CGPoint(x: center.x, y: plotRect.maxY)
+                        ),
+                        lineWidth: 0.65
+                    )
+
+                    // Origin precision crosshair jewel
+                    let originRect = CGRect(x: center.x - 2.2, y: center.y - 2.2, width: 4.4, height: 4.4)
+                    context.fill(Path(ellipseIn: originRect), with: .color(Color.white.opacity(0.28)))
+
+                    // Delicate dashed vector ray from origin to current coordinate
+                    var vectorRay = Path()
+                    vectorRay.move(to: center)
+                    vectorRay.addLine(to: beaconPoint)
+                    context.stroke(
+                        vectorRay,
+                        with: .color(accent.opacity(0.26)),
+                        style: StrokeStyle(lineWidth: 0.85, dash: [2.5, 3.5])
+                    )
+
+                    // 30-Day Regime Trajectory Trail (curved Satin Champagne Gold spline + checkpoint nodes + arrowhead)
+                    if mappedTrail.count >= 2 {
+                        let trailPath = smoothTrajectoryPath(through: mappedTrail)
+                        let startPt = mappedTrail[0]
+                        let endPt = mappedTrail[mappedTrail.count - 1]
+
+                        // Subtle outer satin aura
+                        context.stroke(
+                            trailPath,
+                            with: .linearGradient(
+                                Gradient(colors: [ObsidianTheme.champagne.opacity(0.06), accent.opacity(0.22)]),
+                                startPoint: startPt,
+                                endPoint: endPt
+                            ),
+                            style: StrokeStyle(lineWidth: 4.2, lineCap: .round, lineJoin: .round)
+                        )
+
+                        // Crisp Satin Champagne Gold core filament
+                        context.stroke(
+                            trailPath,
+                            with: .linearGradient(
+                                Gradient(colors: [ObsidianTheme.champagne.opacity(0.36), ObsidianTheme.champagne.opacity(0.82), accent.opacity(0.95)]),
+                                startPoint: startPt,
+                                endPoint: endPt
+                            ),
+                            style: StrokeStyle(lineWidth: 1.65, lineCap: .round, lineJoin: .round)
+                        )
+
+                        let histCount = max(mappedTrail.count - 1, 1)
+                        for idx in 0..<(mappedTrail.count - 1) {
+                            let pt = mappedTrail[idx]
+                            let progress = Double(idx) / Double(histCount)
+                            let radius = CGFloat(1.9 + progress * 1.0)
+                            let dotAlpha = 0.34 + progress * 0.52
+                            let dotColor = idx == 0 ? ObsidianTheme.champagne : accent
+                            let dotRect = CGRect(x: pt.x - radius, y: pt.y - radius, width: radius * 2, height: radius * 2)
+                            context.fill(Path(ellipseIn: dotRect), with: .color(dotColor.opacity(dotAlpha)))
+                            if idx == 0 {
+                                let haloRect = CGRect(x: pt.x - 4.5, y: pt.y - 4.5, width: 9.0, height: 9.0)
+                                context.stroke(Path(ellipseIn: haloRect), with: .color(ObsidianTheme.champagne.opacity(0.52)), lineWidth: 0.75)
+                            }
+                        }
+
+                        drawTrajectoryArrowhead(in: context, points: mappedTrail, color: accent)
+                    }
                 }
 
-                // Quadrant corner micro-labels
+                // Subtle Quadrant Corner Micro-Labels
                 VStack {
                     HStack {
                         quadrantLabel(l10n.quadrantStagflationTag, active: regime == .stagflation, color: ObsidianTheme.cyan)
@@ -757,42 +736,41 @@ private struct RegimeCompassCanvas: View {
                     HStack {
                         quadrantLabel(l10n.quadrantPanicTag, active: regime == .panicFlush, color: ObsidianTheme.crimson)
                         Spacer()
-                        quadrantLabel(l10n.quadrantReflationTag, active: regime == .reflation, color: ObsidianTheme.amber)
+                        quadrantLabel(l10n.quadrantReflationTag, active: regime == .reflation, color: ObsidianTheme.champagne)
                     }
                 }
-                .padding(.horizontal, padX + 10)
-                .padding(.vertical, padY + 9)
+                .padding(.horizontal, padX + 2)
+                .padding(.vertical, padY + 4)
 
-                // Axis edge captions (Vertical Liquidity + Horizontal Growth)
+                // Quiet Axis Edge Captions (Zero Box Clutter)
                 VStack {
                     Text(l10n.axisLiquidityTop)
-                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                        .tracking(0.8)
                         .foregroundStyle(ObsidianTheme.textMuted)
                     Spacer()
                     Text(l10n.axisLiquidityBottom)
-                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                        .tracking(0.8)
                         .foregroundStyle(ObsidianTheme.textMuted)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 2)
 
                 HStack {
                     Text(l10n.axisGrowthLeft)
-                        .font(.system(size: 7.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.textMuted.opacity(0.88))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(ObsidianTheme.bgDeep.opacity(0.82), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .font(.system(size: 7.5, weight: .medium, design: .monospaced))
+                        .tracking(0.5)
+                        .foregroundStyle(ObsidianTheme.textMuted.opacity(0.85))
                     Spacer()
                     Text(l10n.axisGrowthRight)
-                        .font(.system(size: 7.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.textMuted.opacity(0.88))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(ObsidianTheme.bgDeep.opacity(0.82), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .font(.system(size: 7.5, weight: .medium, design: .monospaced))
+                        .tracking(0.5)
+                        .foregroundStyle(ObsidianTheme.textMuted.opacity(0.85))
                 }
-                .padding(.horizontal, padX + 8)
+                .padding(.horizontal, padX + 2)
+                .offset(y: -10)
 
-                // Starting anchor micro-caption ("T-28d" / "28日前") positioned away from crosshair & trail
+                // Starting anchor micro-caption ("T-28d" / "28日前") with clean clearance & dashed Champagne Gold leader line
                 if let startPt = mappedTrail.first,
                    let firstStop = trajectory.first,
                    hypot(beaconPoint.x - startPt.x, beaconPoint.y - startPt.y) > 26 {
@@ -808,37 +786,37 @@ private struct RegimeCompassCanvas: View {
                         leader.move(to: startPt)
                         leader.addLine(to: labelPos)
                     }
-                    .stroke(ObsidianTheme.gold.opacity(0.45), style: StrokeStyle(lineWidth: 0.65, dash: [2, 2]))
+                    .stroke(ObsidianTheme.champagne.opacity(0.45), style: StrokeStyle(lineWidth: 0.6, dash: [2, 2]))
                     .allowsHitTesting(false)
 
                     Text(firstStop.label(isChinese: l10n.isChinese))
-                        .font(.system(size: 7.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.gold)
-                        .padding(.horizontal, 5)
+                        .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(ObsidianTheme.bgDeep.opacity(0.92), in: Capsule(style: .continuous))
+                        .background(ObsidianTheme.milledGraphite.opacity(0.95), in: Capsule(style: .continuous))
                         .overlay(
                             Capsule(style: .continuous)
-                                .strokeBorder(ObsidianTheme.gold.opacity(0.38), lineWidth: 0.6)
+                                .strokeBorder(ObsidianTheme.champagne.opacity(0.32), lineWidth: 0.5)
                         )
                         .position(x: labelPos.x, y: labelPos.y)
                 }
 
-                // Pulsing coordinate beacon with specular inner jewel core
+                // Pulsing coordinate beacon with specular jewel core
                 ZStack {
                     Circle()
-                        .fill(accent.opacity(pulseActive ? 0.14 : 0.34))
-                        .frame(width: pulseActive ? 34 : 18, height: pulseActive ? 34 : 18)
+                        .fill(accent.opacity(pulseActive ? 0.10 : 0.28))
+                        .frame(width: pulseActive ? 32 : 16, height: pulseActive ? 32 : 16)
                     Circle()
-                        .strokeBorder(accent.opacity(0.82), lineWidth: 1.25)
-                        .frame(width: 17, height: 17)
+                        .strokeBorder(accent.opacity(0.75), lineWidth: 1.0)
+                        .frame(width: 15, height: 15)
                     Circle()
                         .fill(accent)
-                        .frame(width: 9, height: 9)
-                        .shadow(color: accent.opacity(0.95), radius: 7)
+                        .frame(width: 8, height: 8)
+                        .shadow(color: accent.opacity(0.75), radius: 5)
                     Circle()
-                        .fill(Color.white.opacity(0.90))
-                        .frame(width: 3.5, height: 3.5)
+                        .fill(ObsidianTheme.textPrimary)
+                        .frame(width: 3, height: 3)
                 }
                 .position(x: beaconPoint.x, y: beaconPoint.y)
             }
@@ -849,43 +827,24 @@ private struct RegimeCompassCanvas: View {
         RegimeCompassGeometry.plotPoint(for: coord, in: plotRect)
     }
 
-    private func drawChronographTicks(in context: GraphicsContext, rect: CGRect) {
-        let hDivisions = 20
-        for step in 1..<hDivisions {
-            let x = rect.minX + (rect.width * CGFloat(step) / CGFloat(hDivisions))
-            let isMajor = step % 5 == 0
-            let tickLen: CGFloat = isMajor ? 5.5 : 2.8
-            let color = isMajor ? ObsidianTheme.gold.opacity(0.42) : Color.white.opacity(0.16)
-            let width: CGFloat = isMajor ? 0.9 : 0.6
+    private func drawRadialDialTicks(in context: GraphicsContext, center: CGPoint, radius: CGFloat) {
+        let totalTicks = 48
+        for idx in 0..<totalTicks {
+            let angle = (Double(idx) / Double(totalTicks)) * (2.0 * Double.pi)
+            let isCardinal = idx % 12 == 0
+            let isMajor = idx % 4 == 0
+            let innerR = radius - (isCardinal ? 6.0 : (isMajor ? 4.0 : 2.2))
+            let cosA = CGFloat(cos(angle))
+            let sinA = CGFloat(sin(angle))
 
-            var topTick = Path()
-            topTick.move(to: CGPoint(x: x, y: rect.minY))
-            topTick.addLine(to: CGPoint(x: x, y: rect.minY + tickLen))
-            context.stroke(topTick, with: .color(color), lineWidth: width)
+            var tick = Path()
+            tick.move(to: CGPoint(x: center.x + cosA * innerR, y: center.y + sinA * innerR))
+            tick.addLine(to: CGPoint(x: center.x + cosA * radius, y: center.y + sinA * radius))
 
-            var bottomTick = Path()
-            bottomTick.move(to: CGPoint(x: x, y: rect.maxY))
-            bottomTick.addLine(to: CGPoint(x: x, y: rect.maxY - tickLen))
-            context.stroke(bottomTick, with: .color(color), lineWidth: width)
-        }
-
-        let vDivisions = 16
-        for step in 1..<vDivisions {
-            let y = rect.minY + (rect.height * CGFloat(step) / CGFloat(vDivisions))
-            let isMajor = step % 4 == 0
-            let tickLen: CGFloat = isMajor ? 5.5 : 2.8
-            let color = isMajor ? ObsidianTheme.gold.opacity(0.42) : Color.white.opacity(0.16)
-            let width: CGFloat = isMajor ? 0.9 : 0.6
-
-            var leftTick = Path()
-            leftTick.move(to: CGPoint(x: rect.minX, y: y))
-            leftTick.addLine(to: CGPoint(x: rect.minX + tickLen, y: y))
-            context.stroke(leftTick, with: .color(color), lineWidth: width)
-
-            var rightTick = Path()
-            rightTick.move(to: CGPoint(x: rect.maxX, y: y))
-            rightTick.addLine(to: CGPoint(x: rect.maxX - tickLen, y: y))
-            context.stroke(rightTick, with: .color(color), lineWidth: width)
+            let color = isCardinal
+                ? ObsidianTheme.champagne.opacity(0.45)
+                : (isMajor ? Color.white.opacity(0.18) : Color.white.opacity(0.08))
+            context.stroke(tick, with: .color(color), lineWidth: isCardinal ? 0.9 : 0.55)
         }
     }
 
@@ -917,7 +876,6 @@ private struct RegimeCompassCanvas: View {
     ) {
         guard points.count >= 2 else { return }
         let end = points[points.count - 1]
-        // Walk backwards to find a non-degenerate tangent anchor
         var prev = points[points.count - 2]
         for idx in stride(from: points.count - 2, through: 0, by: -1) {
             let candidate = points[idx]
@@ -933,10 +891,9 @@ private struct RegimeCompassCanvas: View {
 
         let ux = dx / length
         let uy = dy / length
-        // Place tip just behind Today's outer beacon ring
-        let tip = CGPoint(x: end.x - ux * 10.5, y: end.y - uy * 10.5)
-        let arrowLen: CGFloat = 6.2
-        let halfWing: CGFloat = 3.4
+        let tip = CGPoint(x: end.x - ux * 9.5, y: end.y - uy * 9.5)
+        let arrowLen: CGFloat = 5.8
+        let halfWing: CGFloat = 3.1
         let baseX = tip.x - ux * arrowLen
         let baseY = tip.y - uy * arrowLen
         let leftWing = CGPoint(x: baseX - uy * halfWing, y: baseY + ux * halfWing)
@@ -952,14 +909,15 @@ private struct RegimeCompassCanvas: View {
 
     private func quadrantLabel(_ text: String, active: Bool, color: Color) -> some View {
         Text(text)
-            .font(.system(size: 8.5, weight: active ? .bold : .medium, design: .monospaced))
-            .foregroundStyle(active ? color : ObsidianTheme.textMuted.opacity(0.75))
+            .font(.system(size: 8.5, weight: active ? .semibold : .medium, design: .monospaced))
+            .tracking(0.4)
+            .foregroundStyle(active ? color : ObsidianTheme.textMuted.opacity(0.70))
     }
 }
 
 // MARK: - Subcomponents
 
-private struct MetricGaugeTile: View {
+private struct MetricLedgerColumn: View {
     let title: String
     let displayValue: String
     let rangeTag: String
@@ -969,41 +927,40 @@ private struct MetricGaugeTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .tracking(0.6)
+                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                .tracking(0.8)
                 .foregroundStyle(ObsidianTheme.textMuted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
 
             Text(displayValue)
-                .font(.system(.title3, design: .monospaced).weight(.bold))
+                .font(.system(size: 28, weight: .light, design: .default))
+                .tracking(-0.7)
+                .monospacedDigit()
                 .foregroundStyle(ObsidianTheme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .contentTransition(.numericText())
 
             GeometryReader { geo in
-                let clamped = min(max(normalizedProgress, 0.05), 1.0)
+                let clamped = min(max(normalizedProgress, 0.04), 1.0)
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
-                        .fill(ObsidianTheme.bgHighlight)
+                        .fill(ObsidianTheme.anodizedSlate)
                     Capsule(style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [accent.opacity(0.72), accent],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: geo.size.width * clamped)
-                        .shadow(color: accent.opacity(0.45), radius: 3)
+                        .fill(accent)
+                        .frame(width: max(geo.size.width * clamped, 3))
                 }
             }
-            .frame(height: 5.5)
+            .frame(height: 2)
+            .padding(.top, 2)
 
             Text(rangeTag)
-                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                .font(.system(size: 8.5, weight: .regular, design: .monospaced))
                 .foregroundStyle(ObsidianTheme.textMuted)
         }
-        .obsidianCard(padding: 11, cornerRadius: 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
     }
 }
 
@@ -1015,38 +972,37 @@ private struct DivergenceSignalCard: View {
     var body: some View {
         let color = ObsidianTheme.severityColor(signal.severity)
         Button(action: onTap) {
-            HStack(alignment: .top, spacing: 10) {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(color)
-                    .frame(width: 3.5)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(signal.code)
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(color)
-                        Spacer()
-                        Text(signal.metricTag)
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(ObsidianTheme.textPrimary)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(ObsidianTheme.bgPanel, in: Capsule())
-                    }
-
-                    Text(l10n.divergenceTitle(signal))
-                        .font(.system(.subheadline, design: .default).weight(.semibold))
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .center, spacing: 6) {
+                    Circle()
+                        .fill(color)
+                        .frame(width: 5, height: 5)
+                    Text(signal.code)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(0.6)
+                        .foregroundStyle(color)
+                    Spacer()
+                    Text(signal.metricTag)
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.textPrimary)
-                        .multilineTextAlignment(.leading)
-
-                    Text(l10n.divergenceDetail(signal))
-                        .font(.system(.caption, design: .default))
-                        .foregroundStyle(ObsidianTheme.textSecondary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
+
+                Text(l10n.divergenceTitle(signal))
+                    .font(.system(size: 15, weight: .semibold, design: .default))
+                    .tracking(-0.2)
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .multilineTextAlignment(.leading)
+
+                Text(l10n.divergenceDetail(signal))
+                    .font(.system(size: 12.5, weight: .regular))
+                    .lineSpacing(2.5)
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .obsidianCard(padding: 12, cornerRadius: 13, accentBorder: color.opacity(0.28))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .obsidianCard(padding: 15, cornerRadius: 18, background: ObsidianTheme.milledGraphite)
         }
         .buttonStyle(.plain)
     }
@@ -1063,7 +1019,6 @@ private struct AssetPulseTile: View {
     var body: some View {
         let primaryDeltaValue = metricPeriod == .oneDay ? quote.change1D : quote.change30DPercent
         let deltaColor = ObsidianTheme.deltaColor(primaryDeltaValue)
-        let catColor = ObsidianTheme.categoryAccent(quote.asset.category)
         let points = quote.history
         let closes = points.map(\.close)
         let rawMin = closes.min() ?? quote.price
@@ -1083,29 +1038,30 @@ private struct AssetPulseTile: View {
         ZStack(alignment: .topTrailing) {
             Button(action: onTap) {
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .center, spacing: 5) {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text(quote.asset.shortTicker)
-                            .font(.system(.subheadline, design: .monospaced).weight(.bold))
+                            .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.textPrimary)
                         Text(l10n.categoryTitle(quote.asset.category))
-                            .font(.system(size: 8, weight: .bold, design: .monospaced))
-                            .foregroundStyle(catColor)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(catColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                            .tracking(0.4)
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                            .lineLimit(1)
                         Spacer(minLength: 22)
                     }
 
                     Text(l10n.assetName(quote.asset))
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(ObsidianTheme.textSecondary)
                         .lineLimit(1)
 
                     Text(MacroFormatting.price(quote.price, asset: quote.asset, compact: true))
-                        .font(.system(.headline, design: .monospaced).weight(.bold))
+                        .font(.system(size: 19, weight: .semibold, design: .default))
+                        .tracking(-0.4)
+                        .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.textPrimary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+                        .minimumScaleFactor(0.80)
 
                     if points.count >= 2 {
                         Chart(points) { point in
@@ -1117,7 +1073,7 @@ private struct AssetPulseTile: View {
                             .interpolationMethod(.catmullRom)
                             .foregroundStyle(
                                 LinearGradient(
-                                    colors: [deltaColor.opacity(0.28), deltaColor.opacity(0.0)],
+                                    colors: [deltaColor.opacity(0.18), deltaColor.opacity(0.0)],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )
@@ -1128,38 +1084,38 @@ private struct AssetPulseTile: View {
                                 y: .value("Close", point.close)
                             )
                             .interpolationMethod(.catmullRom)
-                            .lineStyle(StrokeStyle(lineWidth: 1.6))
+                            .lineStyle(StrokeStyle(lineWidth: 1.45, lineCap: .round))
                             .foregroundStyle(deltaColor)
                         }
                         .chartXAxis(.hidden)
                         .chartYAxis(.hidden)
                         .chartYScale(domain: yLow...yHigh)
-                        .frame(height: 34)
+                        .frame(height: 32)
                     }
 
-                    HStack(alignment: .center, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(primaryBadgeText)
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
                             .foregroundStyle(deltaColor)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(deltaColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
 
                         Spacer(minLength: 2)
 
                         Text(secondaryBadgeText)
-                            .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                            .font(.system(size: 9.5, weight: .regular, design: .monospaced))
+                            .monospacedDigit()
                             .foregroundStyle(ObsidianTheme.textMuted)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
                 }
                 .obsidianCard(
-                    padding: 12,
-                    cornerRadius: 14,
-                    accentBorder: isPinned ? ObsidianTheme.gold.opacity(0.55) : nil
+                    padding: 14,
+                    cornerRadius: 18,
+                    accentBorder: isPinned ? ObsidianTheme.champagne.opacity(0.55) : nil,
+                    background: ObsidianTheme.milledGraphite
                 )
             }
             .buttonStyle(.plain)
@@ -1171,14 +1127,14 @@ private struct AssetPulseTile: View {
             // Sibling quick-pin button (zero Button nesting)
             Button(action: onTogglePin) {
                 Image(systemName: isPinned ? "star.fill" : "star")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(isPinned ? ObsidianTheme.gold : ObsidianTheme.textMuted.opacity(0.65))
-                    .frame(width: 26, height: 26)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(isPinned ? ObsidianTheme.champagne : ObsidianTheme.textMuted.opacity(0.65))
+                    .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.top, 6)
-            .padding(.trailing, 6)
+            .padding(.top, 7)
+            .padding(.trailing, 7)
             .accessibilityLabel(isPinned ? l10n.unpinAssetAction : l10n.pinAssetAction)
             .accessibilityIdentifier("pin_tile_\(quote.asset.shortTicker)")
         }
@@ -1196,7 +1152,7 @@ private struct AssetHeatmapTile: View {
     var body: some View {
         let metricPct = metricPeriod == .oneDay ? quote.change1DPercent : quote.change30DPercent
         let fill = ObsidianTheme.heatmapTileFill(changePercent: metricPct)
-        let border = isPinned ? ObsidianTheme.gold.opacity(0.78) : ObsidianTheme.heatmapTileBorder(changePercent: metricPct)
+        let border = isPinned ? ObsidianTheme.champagne.opacity(0.72) : ObsidianTheme.heatmapTileBorder(changePercent: metricPct)
         let accentText = ObsidianTheme.deltaColor(metricPct)
         let intensity = min(abs(metricPct), 10.0) / 10.0
 
@@ -1209,35 +1165,35 @@ private struct AssetHeatmapTile: View {
 
         ZStack(alignment: .topTrailing) {
             Button(action: onTap) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 5) {
                         Text(quote.asset.shortTicker)
-                            .font(.system(.subheadline, design: .monospaced).weight(.heavy))
+                            .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.textPrimary)
                         Text(metricPeriod == .oneDay ? l10n.oneDayLabel : l10n.thirtyDayLabel)
-                            .font(.system(size: 8, weight: .bold, design: .monospaced))
-                            .foregroundStyle(ObsidianTheme.textSecondary)
-                            .padding(.horizontal, 4.5)
-                            .padding(.vertical, 1.5)
-                            .background(ObsidianTheme.bgDeep.opacity(0.55), in: Capsule(style: .continuous))
+                            .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(ObsidianTheme.textMuted)
                         Spacer(minLength: 20)
                     }
 
                     Text(deltaDisplay)
-                        .font(.system(size: 20, weight: .heavy, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .font(.system(size: 22, weight: .semibold, design: .default))
+                        .tracking(-0.5)
+                        .monospacedDigit()
+                        .foregroundStyle(accentText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
 
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(MacroFormatting.price(quote.price, asset: quote.asset, compact: true))
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(ObsidianTheme.textPrimary.opacity(0.92))
+                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(ObsidianTheme.textPrimary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                         Spacer(minLength: 4)
                         Text(l10n.assetName(quote.asset))
-                            .font(.system(size: 9.5, weight: .medium))
+                            .font(.system(size: 9.5, weight: .regular))
                             .foregroundStyle(ObsidianTheme.textSecondary)
                             .lineLimit(1)
                     }
@@ -1245,26 +1201,26 @@ private struct AssetHeatmapTile: View {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
                             Capsule(style: .continuous)
-                                .fill(ObsidianTheme.bgDeep.opacity(0.45))
+                                .fill(ObsidianTheme.carbonObsidian.opacity(0.45))
                             Capsule(style: .continuous)
-                                .fill(accentText)
-                                .frame(width: max(geo.size.width * CGFloat(max(intensity, 0.08)), 6))
+                                .fill(accentText.opacity(0.85))
+                                .frame(width: max(geo.size.width * CGFloat(max(intensity, 0.08)), 5))
                         }
                     }
-                    .frame(height: 3.5)
+                    .frame(height: 2)
                 }
-                .padding(11)
+                .padding(14)
                 .background(
                     ZStack {
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .fill(ObsidianTheme.bgElevated)
-                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(ObsidianTheme.milledGraphite)
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .fill(fill)
                     }
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        .strokeBorder(border, lineWidth: isPinned ? 1.2 : 0.9)
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(border, lineWidth: isPinned ? 0.85 : 0.5)
                 )
             }
             .buttonStyle(.plain)
@@ -1276,14 +1232,14 @@ private struct AssetHeatmapTile: View {
 
             Button(action: onTogglePin) {
                 Image(systemName: isPinned ? "star.fill" : "star")
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(isPinned ? ObsidianTheme.gold : ObsidianTheme.textPrimary.opacity(0.55))
-                    .frame(width: 26, height: 26)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(isPinned ? ObsidianTheme.champagne : ObsidianTheme.textSecondary.opacity(0.65))
+                    .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.top, 5)
-            .padding(.trailing, 5)
+            .padding(.top, 6)
+            .padding(.trailing, 6)
             .accessibilityLabel(isPinned ? l10n.unpinAssetAction : l10n.pinAssetAction)
         }
     }

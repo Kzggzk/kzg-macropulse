@@ -86,20 +86,20 @@ public struct AssetDetailSheet: View {
         NavigationStack {
             ScrollViewReader { scrollProxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 20) {
                         Color.clear
                             .frame(height: 0)
                             .id("asset_detail_top")
                         heroPriceHeader
                         interactiveChartCard
                         thirtyDayRangeCard
-                        keyMetricsGrid
+                        unifiedMetricsLedger
                         macroDriverCard
                         correlatedPeersSection
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 12)
-                    .padding(.bottom, 38)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
+                    .padding(.bottom, 42)
                 }
                 .background(ObsidianTheme.bgDeep.ignoresSafeArea())
                 .onChange(of: asset) { _, _ in
@@ -118,7 +118,7 @@ public struct AssetDetailSheet: View {
                         dismiss()
                     }
                     .font(.system(.subheadline, design: .default).weight(.semibold))
-                    .foregroundStyle(ObsidianTheme.amber)
+                    .foregroundStyle(ObsidianTheme.champagne)
                     .accessibilityIdentifier("asset_detail_close")
                 }
             }
@@ -164,101 +164,92 @@ public struct AssetDetailSheet: View {
         }
     }
 
-    // MARK: - Hero Readout + Watchlist Pin Button
+    // MARK: - Editorial Hero Price Header
 
     private var heroPriceHeader: some View {
         let displayPrice = inspectedPoint?.close ?? quote.price
         let deltaColor = ObsidianTheme.deltaColor(quote.change1D)
-        let catColor = ObsidianTheme.categoryAccent(asset.category)
 
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 7) {
+            HStack(alignment: .center, spacing: 6) {
                 Text(l10n.categoryTitle(asset.category))
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .foregroundStyle(catColor)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(catColor.opacity(0.15), in: Capsule(style: .continuous))
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder(catColor.opacity(0.32), lineWidth: 0.6)
-                    )
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(ObsidianTheme.champagne)
 
-                HStack(spacing: 5) {
-                    Text(asset.shortTicker)
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.amber)
-                    Text("·")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(ObsidianTheme.textMuted)
-                    Text(asset.yahooSymbol)
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(ObsidianTheme.bgPanel, in: Capsule(style: .continuous))
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.65)
-                )
+                Text("·")
+                    .foregroundStyle(ObsidianTheme.textMuted)
 
-                Spacer(minLength: 4)
+                Text(asset.shortTicker)
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+
+                Text("·")
+                    .foregroundStyle(ObsidianTheme.textMuted)
+
+                Text(asset.yahooSymbol)
+                    .font(.system(size: 10, weight: .regular, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                Spacer(minLength: 6)
 
                 Button {
                     viewModel.togglePin(asset)
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: isPinned ? "star.fill" : "star")
-                            .font(.system(size: 10.5, weight: .bold))
+                            .font(.system(size: 10, weight: .semibold))
                         Text(isPinned ? l10n.pinnedAssetAction : l10n.pinAssetAction)
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .lineLimit(1)
                     }
-                    .foregroundStyle(isPinned ? ObsidianTheme.bgDeep : ObsidianTheme.gold)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
+                    .foregroundStyle(isPinned ? ObsidianTheme.champagneInk : ObsidianTheme.champagne)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4.5)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(isPinned ? ObsidianTheme.gold : ObsidianTheme.gold.opacity(0.12))
+                            .fill(isPinned ? ObsidianTheme.champagne : ObsidianTheme.milledGraphite)
                     )
                     .overlay(
                         Capsule(style: .continuous)
-                            .strokeBorder(ObsidianTheme.gold.opacity(0.45), lineWidth: 0.7)
+                            .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(NoDimPillButtonStyle())
                 .accessibilityIdentifier("asset_detail_pin_button")
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(l10n.assetName(asset))
-                    .font(.system(.title2, design: .default).weight(.bold))
+                    .font(.system(size: 22, weight: .semibold, design: .default))
+                    .tracking(-0.35)
                     .foregroundStyle(ObsidianTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.80)
 
                 Spacer(minLength: 6)
 
-                HStack(spacing: 4) {
+                HStack(spacing: 4.5) {
                     Circle()
-                        .fill(quote.source.isLive ? ObsidianTheme.emerald : ObsidianTheme.textSecondary)
-                        .frame(width: 5.5, height: 5.5)
+                        .fill(quote.source.isLive ? ObsidianTheme.emerald : ObsidianTheme.textMuted)
+                        .frame(width: 5, height: 5)
                     Text(l10n.sourceLabel(quote.source))
-                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                         .foregroundStyle(quote.source.isLive ? ObsidianTheme.emerald : ObsidianTheme.textSecondary)
                 }
             }
 
-            HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .lastTextBaseline, spacing: 12) {
                 Text(MacroFormatting.price(displayPrice, asset: asset, compact: false))
-                    .font(.system(size: 33, weight: .bold, design: .monospaced))
+                    .font(.system(size: 38, weight: .light, design: .default))
+                    .tracking(-0.9)
+                    .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textPrimary)
                     .contentTransition(.numericText())
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.76)
 
                 if let inspected = inspectedPoint {
                     let scrubDeltaPct = TechnicalIndicators.returnFromStartPercent(
@@ -268,31 +259,23 @@ public struct AssetDetailSheet: View {
                     let scrubColor = ObsidianTheme.deltaColor(scrubDeltaPct)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(l10n.inspectingDateLabel) · \(formattedShortDate(inspected.date))")
-                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(ObsidianTheme.amber)
+                            .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(ObsidianTheme.champagne)
                         HStack(spacing: 4) {
                             Text(MacroFormatting.signedPercent(scrubDeltaPct))
-                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .monospacedDigit()
                                 .foregroundStyle(scrubColor)
                             Text(l10n.fromStartLabel)
-                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                                 .foregroundStyle(ObsidianTheme.textMuted)
                         }
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(scrubColor.opacity(0.14), in: Capsule(style: .continuous))
                     }
                 } else {
                     Text(MacroFormatting.primaryDelta(for: quote))
-                        .font(.system(.subheadline, design: .monospaced).weight(.bold))
+                        .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(deltaColor)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 3.5)
-                        .background(deltaColor.opacity(0.15), in: Capsule(style: .continuous))
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .strokeBorder(deltaColor.opacity(0.32), lineWidth: 0.7)
-                        )
                 }
             }
         }
@@ -310,14 +293,14 @@ public struct AssetDetailSheet: View {
                     selectedTimeframe = tf
                 } label: {
                     Text(tf.label(isChinese: l10n.isChinese))
-                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(isSelected ? ObsidianTheme.bgDeep : ObsidianTheme.textSecondary)
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
                         .lineLimit(1)
-                        .padding(.horizontal, 9)
+                        .padding(.horizontal, 9.5)
                         .padding(.vertical, 5)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(isSelected ? ObsidianTheme.gold : Color.clear)
+                                .fill(isSelected ? ObsidianTheme.champagne : Color.clear)
                         )
                 }
                 .buttonStyle(NoDimPillButtonStyle())
@@ -326,38 +309,38 @@ public struct AssetDetailSheet: View {
             }
         }
         .padding(3)
-        .background(ObsidianTheme.bgPanel, in: Capsule(style: .continuous))
+        .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.7)
+                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
         )
     }
 
     private var emaTogglePill: some View {
         Button {
             HapticsManager.shared.playSelection()
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(ObsidianTheme.horologySpring) {
                 showEMA.toggle()
             }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 4.5) {
                 Capsule()
-                    .fill(showEMA ? ObsidianTheme.gold : ObsidianTheme.textMuted)
-                    .frame(width: 10, height: 2.5)
+                    .fill(showEMA ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
+                    .frame(width: 10, height: 2)
                 Text(l10n.ema20Label)
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .foregroundStyle(showEMA ? ObsidianTheme.gold : ObsidianTheme.textMuted)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(showEMA ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 9)
             .padding(.vertical, 5.5)
             .background(
                 Capsule(style: .continuous)
-                    .fill(showEMA ? ObsidianTheme.gold.opacity(0.14) : ObsidianTheme.bgPanel)
+                    .fill(showEMA ? ObsidianTheme.champagne.opacity(0.10) : ObsidianTheme.anodizedSlate)
             )
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(showEMA ? ObsidianTheme.gold.opacity(0.45) : ObsidianTheme.hairline, lineWidth: 0.7)
+                    .strokeBorder(showEMA ? ObsidianTheme.champagneHairline : ObsidianTheme.hairline, lineWidth: 0.5)
             )
         }
         .buttonStyle(NoDimPillButtonStyle())
@@ -366,8 +349,7 @@ public struct AssetDetailSheet: View {
     }
 
     private var interactiveChartCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // Timeframe Segmented Control + 20D EMA Toggle (Dynamic Type ViewThatFits resilient)
+        VStack(alignment: .leading, spacing: 12) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
                     timeframeControlPill
@@ -380,20 +362,19 @@ public struct AssetDetailSheet: View {
                 }
             }
 
-            // Status / Period Return / Live EMA readout strip
             HStack(spacing: 8) {
                 if isLoadingSeries {
                     HStack(spacing: 5) {
                         ProgressView()
                             .controlSize(.mini)
-                            .tint(ObsidianTheme.amber)
+                            .tint(ObsidianTheme.champagne)
                         Text(l10n.loadingSeriesLabel)
                             .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.textMuted)
                     }
                 } else {
                     Text(l10n.dragChartHint)
-                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .font(.system(size: 9.5, weight: .regular, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.textMuted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -403,13 +384,15 @@ public struct AssetDetailSheet: View {
 
                 if let emaVal = inspectedEMAClose {
                     Text("EMA \(MacroFormatting.price(emaVal, asset: asset, compact: true))")
-                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.gold)
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.champagne)
                         .lineLimit(1)
                 }
 
-                Text("\(selectedTimeframe.label(isChinese: l10n.isChinese)): \(MacroFormatting.signedPercent(activeReturnPercent))")
-                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                Text("\(selectedTimeframe.label(isChinese: l10n.isChinese)) \(MacroFormatting.signedPercent(activeReturnPercent))")
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(chartAccent)
                     .lineLimit(1)
             }
@@ -425,7 +408,7 @@ public struct AssetDetailSheet: View {
                         .interpolationMethod(.catmullRom)
                         .foregroundStyle(
                             LinearGradient(
-                                colors: [chartAccent.opacity(0.28), chartAccent.opacity(0.02)],
+                                colors: [chartAccent.opacity(0.20), chartAccent.opacity(0.01)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -437,7 +420,7 @@ public struct AssetDetailSheet: View {
                             series: .value("Series", "Price")
                         )
                         .interpolationMethod(.catmullRom)
-                        .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                        .lineStyle(StrokeStyle(lineWidth: 2.0, lineCap: .round))
                         .foregroundStyle(chartAccent)
                     }
 
@@ -449,22 +432,22 @@ public struct AssetDetailSheet: View {
                                 series: .value("Series", "20D EMA")
                             )
                             .interpolationMethod(.catmullRom)
-                            .lineStyle(StrokeStyle(lineWidth: 1.45, lineCap: .round, dash: [5, 3]))
-                            .foregroundStyle(ObsidianTheme.gold.opacity(0.90))
+                            .lineStyle(StrokeStyle(lineWidth: 1.35, lineCap: .round, dash: [5, 3]))
+                            .foregroundStyle(ObsidianTheme.champagne.opacity(0.88))
                         }
                     }
 
                     if let inspected = inspectedPoint {
                         RuleMark(x: .value("Selected", inspected.date))
-                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                            .foregroundStyle(ObsidianTheme.amber.opacity(0.85))
+                            .lineStyle(StrokeStyle(lineWidth: 0.85, dash: [4, 3]))
+                            .foregroundStyle(ObsidianTheme.champagne.opacity(0.80))
 
                         PointMark(
                             x: .value("Selected", inspected.date),
                             y: .value("SelectedClose", inspected.close)
                         )
-                        .symbolSize(78)
-                        .foregroundStyle(ObsidianTheme.gold)
+                        .symbolSize(72)
+                        .foregroundStyle(ObsidianTheme.champagne)
                     }
                 }
                 .chartYScale(domain: yDomain)
@@ -494,163 +477,189 @@ public struct AssetDetailSheet: View {
                     .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 120)
-                    .background(ObsidianTheme.bgPanel, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
+
+            HairlineDivider()
 
             HStack {
                 Text(isSeriesLive ? l10n.timeframeLiveTag : l10n.timeframeOfflineTag)
-                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.6)
                     .foregroundStyle(isSeriesLive ? ObsidianTheme.emerald : ObsidianTheme.textMuted)
                 Spacer()
                 Text("\(activeHistory.count) pts · \(selectedTimeframe.yahooRange)/\(selectedTimeframe.yahooInterval)")
-                    .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                    .font(.system(size: 8.5, weight: .regular, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textMuted)
             }
         }
-        .obsidianCard(padding: 14, cornerRadius: 15, accentBorder: chartAccent.opacity(0.30))
+        .obsidianCard(padding: 16, cornerRadius: 22, background: ObsidianTheme.milledGraphite)
     }
 
-    // MARK: - 30-Day Range Bar
+    // MARK: - Machined 30-Day Trading Range Bar (Monochrome Champagne Language)
 
     private var thirtyDayRangeCard: some View {
         let pctPos = Int((quote.rangePosition30D * 100.0).rounded())
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 11) {
             HStack {
                 Text(l10n.thirtyDayRangeTitle)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(0.8)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.9)
                     .foregroundStyle(ObsidianTheme.textMuted)
                 Spacer()
                 Text("\(l10n.currentPositionLabel) \(pctPos)%")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(ObsidianTheme.gold)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.champagne)
             }
 
             GeometryReader { geo in
                 let width = max(geo.size.width, 10)
-                let markerX = width * CGFloat(quote.rangePosition30D)
+                let clampedPos = min(max(CGFloat(quote.rangePosition30D), 0.0), 1.0)
+                let markerX = width * clampedPos
                 ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(ObsidianTheme.anodizedSlate)
+                        .frame(height: 3)
+
                     Capsule(style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: [ObsidianTheme.crimson.opacity(0.45), ObsidianTheme.amber.opacity(0.55), ObsidianTheme.emerald.opacity(0.65)],
+                                colors: [ObsidianTheme.champagneSoft.opacity(0.45), ObsidianTheme.champagne],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             )
                         )
-                        .frame(height: 6)
+                        .frame(width: max(markerX, 3), height: 3)
 
                     Circle()
-                        .fill(ObsidianTheme.gold)
-                        .frame(width: 14, height: 14)
-                        .overlay(Circle().strokeBorder(ObsidianTheme.bgDeep, lineWidth: 2))
-                        .shadow(color: ObsidianTheme.amber.opacity(0.7), radius: 5)
-                        .offset(x: min(max(markerX - 7, 0), width - 14))
+                        .fill(ObsidianTheme.textPrimary)
+                        .frame(width: 11, height: 11)
+                        .overlay(Circle().strokeBorder(ObsidianTheme.champagne, lineWidth: 1.5))
+                        .offset(x: min(max(markerX - 5.5, 0), width - 11))
                 }
             }
-            .frame(height: 16)
+            .frame(height: 14)
 
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(l10n.low30DLabel)
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.textMuted)
                     Text(MacroFormatting.price(quote.low30D, asset: asset, compact: false))
-                        .font(.system(.caption, design: .monospaced).weight(.semibold))
+                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.textPrimary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(l10n.high30DLabel)
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.textMuted)
                     Text(MacroFormatting.price(quote.high30D, asset: asset, compact: false))
-                        .font(.system(.caption, design: .monospaced).weight(.semibold))
+                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.textPrimary)
                 }
             }
         }
-        .obsidianCard(padding: 14, cornerRadius: 14)
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
     }
 
-    // MARK: - Key Metrics Grid
+    // MARK: - Unified 2×2 Hairline-Divided Stat Ledger (Replaces 4 Heavy Boxed Cards)
 
-    private var keyMetricsGrid: some View {
-        let cols = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
-        return LazyVGrid(columns: cols, spacing: 10) {
-            metricBox(
-                label: l10n.previousCloseLabel,
-                value: MacroFormatting.price(quote.previousClose, asset: asset, compact: false),
-                color: ObsidianTheme.textPrimary
-            )
-            metricBox(
-                label: l10n.change1DLabel,
-                value: MacroFormatting.primaryDelta(for: quote),
-                color: ObsidianTheme.deltaColor(quote.change1D)
-            )
-            metricBox(
-                label: l10n.change30DLabel,
-                value: MacroFormatting.signedPercent(quote.change30DPercent),
-                color: ObsidianTheme.deltaColor(quote.change30DPercent)
-            )
-            metricBox(
-                label: l10n.feedSourceLabel,
-                value: l10n.sourceLabel(quote.source),
-                color: quote.source.isLive ? ObsidianTheme.emerald : ObsidianTheme.textSecondary
-            )
+    private var unifiedMetricsLedger: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ledgerCell(
+                    label: l10n.previousCloseLabel,
+                    value: MacroFormatting.price(quote.previousClose, asset: asset, compact: false),
+                    color: ObsidianTheme.textPrimary
+                )
+                HairlineDivider(axis: .vertical)
+                ledgerCell(
+                    label: l10n.change1DLabel,
+                    value: MacroFormatting.primaryDelta(for: quote),
+                    color: ObsidianTheme.deltaColor(quote.change1D)
+                )
+            }
+            .fixedSize(horizontal: false, vertical: true)
+
+            HairlineDivider()
+
+            HStack(spacing: 0) {
+                ledgerCell(
+                    label: l10n.change30DLabel,
+                    value: MacroFormatting.signedPercent(quote.change30DPercent),
+                    color: ObsidianTheme.deltaColor(quote.change30DPercent)
+                )
+                HairlineDivider(axis: .vertical)
+                ledgerCell(
+                    label: l10n.feedSourceLabel,
+                    value: l10n.sourceLabel(quote.source),
+                    color: quote.source.isLive ? ObsidianTheme.emerald : ObsidianTheme.textSecondary
+                )
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
+        .obsidianCard(padding: 0, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
     }
 
-    private func metricBox(label: String, value: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func ledgerCell(label: String, value: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
             Text(label)
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                .tracking(0.8)
                 .foregroundStyle(ObsidianTheme.textMuted)
             Text(value)
-                .font(.system(.subheadline, design: .monospaced).weight(.bold))
+                .font(.system(size: 17, weight: .semibold, design: .default))
+                .tracking(-0.3)
+                .monospacedDigit()
                 .foregroundStyle(color)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.78)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .obsidianCard(padding: 12, cornerRadius: 12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
     }
 
-    // MARK: - Macro Driver Card
+    // MARK: - Editorial Macro Driver Card
 
     private var macroDriverCard: some View {
-        HStack(alignment: .top, spacing: 10) {
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(ObsidianTheme.amber)
-                .frame(width: 3.5)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(l10n.macroDriverTitle)
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .tracking(1.0)
+                .foregroundStyle(ObsidianTheme.champagne)
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text(l10n.macroDriverTitle)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(0.8)
-                    .foregroundStyle(ObsidianTheme.amber)
-
-                Text(l10n.driverSummary(asset))
-                    .font(.system(.subheadline, design: .default))
-                    .foregroundStyle(ObsidianTheme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text(l10n.driverSummary(asset))
+                .font(.system(size: 13.5, weight: .regular))
+                .lineSpacing(3.5)
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .obsidianCard(padding: 14, cornerRadius: 14, accentBorder: ObsidianTheme.amberHairline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
     }
 
-    // MARK: - Correlated Peers
+    // MARK: - Unified Correlated Peers Ledger Strip
 
     private var correlatedPeersSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let peers = asset.correlatedPeers
+        return VStack(alignment: .leading, spacing: 10) {
             Text(l10n.correlatedPeersTitle)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .tracking(0.8)
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .tracking(1.0)
                 .foregroundStyle(ObsidianTheme.textSecondary)
 
-            HStack(spacing: 10) {
-                ForEach(asset.correlatedPeers) { peer in
+            HStack(spacing: 0) {
+                ForEach(Array(peers.enumerated()), id: \.element.id) { idx, peer in
+                    if idx > 0 {
+                        HairlineDivider(axis: .vertical)
+                            .padding(.vertical, 4)
+                    }
                     let peerQuote = viewModel.quote(for: peer)
                     let peerColor = ObsidianTheme.deltaColor(peerQuote.change1D)
                     Button {
@@ -658,23 +667,31 @@ public struct AssetDetailSheet: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(peer.shortTicker)
-                                .font(.system(.caption, design: .monospaced).weight(.bold))
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(ObsidianTheme.textPrimary)
                             Text(MacroFormatting.price(peerQuote.price, asset: peer, compact: true))
-                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .font(.system(size: 13.5, weight: .medium, design: .default))
+                                .monospacedDigit()
                                 .foregroundStyle(ObsidianTheme.textSecondary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                             Text(MacroFormatting.primaryDelta(for: peerQuote))
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .monospacedDigit()
                                 .foregroundStyle(peerColor)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .obsidianCard(padding: 10, cornerRadius: 12)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .obsidianCard(padding: 2, cornerRadius: 18, background: ObsidianTheme.milledGraphite)
         }
     }
 

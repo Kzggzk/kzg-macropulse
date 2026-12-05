@@ -41,7 +41,7 @@ public struct ContentView: View {
                 }
                 .tag(AppTab.brief)
         }
-        .tint(ObsidianTheme.amber)
+        .tint(ObsidianTheme.champagne)
         .preferredColorScheme(.dark)
         .sheet(item: $viewModel.selectedAsset) { asset in
             AssetDetailSheet(asset: asset, viewModel: viewModel)
@@ -73,11 +73,11 @@ public struct ContentView: View {
 
         let appearance = UITabBarAppearance()
         appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = UIColor(red: 0.043, green: 0.055, blue: 0.082, alpha: 0.98)
-        appearance.shadowColor = UIColor(white: 1.0, alpha: 0.09)
+        appearance.backgroundColor = UIColor(red: 0.035, green: 0.035, blue: 0.043, alpha: 0.98)
+        appearance.shadowColor = UIColor(white: 1.0, alpha: 0.07)
 
-        let normalColor = UIColor(red: 0.45, green: 0.51, blue: 0.61, alpha: 1.0)
-        let selectedColor = UIColor(red: 0.961, green: 0.651, blue: 0.137, alpha: 1.0)
+        let normalColor = UIColor(red: 0.388, green: 0.388, blue: 0.431, alpha: 1.0)
+        let selectedColor = UIColor(red: 0.875, green: 0.714, blue: 0.416, alpha: 1.0)
         let normalAttrs: [NSAttributedString.Key: Any] = [.foregroundColor: normalColor]
         let selectedAttrs: [NSAttributedString.Key: Any] = [.foregroundColor: selectedColor]
 

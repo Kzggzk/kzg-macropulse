@@ -116,7 +116,7 @@ public struct L10n: Hashable, Sendable {
 
     // MARK: - Radar Terminal
 
-    public var appBrandName: String { text("MACROPULSE", zh: "宏观脉搏") }
+    public var appBrandName: String { text("MacroPulse", zh: "宏观脉搏") }
     public var appBrandSubtitle: String { text("CROSS-ASSET REGIME TERMINAL", zh: "跨资产宏观状态终端") }
     public var regimeCompassTitle: String { text("MACRO REGIME COMPASS", zh: "四象限宏观状态罗盘") }
     public var confidenceLabel: String { text("CONFIDENCE", zh: "置信度") }
@@ -160,11 +160,11 @@ public struct L10n: Hashable, Sendable {
 
     // MARK: - Stress Lab
 
-    public var stressLabTitle: String { text("STRESS LAB", zh: "宏观压力实验室") }
+    public var stressLabTitle: String { text("Stress Lab", zh: "宏观压力实验室") }
     public var stressLabSubtitle: String { text("CROSS-ASSET SHOCK & SENSITIVITY SIMULATOR", zh: "跨资产冲击与相关性敏感度模拟") }
     public var resetButton: String { text("Reset", zh: "重置") }
     public var scenarioPresetsTitle: String { text("ONE-TAP MACRO SCENARIOS", zh: "一键宏观冲击情景") }
-    public var shockControlsTitle: String { text("EXOGENOUS SHOCK CONTROLS", zh: "外生冲击滑块调节") }
+    public var shockControlsTitle: String { text("EXOGENOUS SHOCK CONTROLS", zh: "外生冲击推杆调节") }
     public var rateShockLabel: String { text("US 10Y Rate Shock", zh: "美债10年利率冲击") }
     public var oilShockLabel: String { text("WTI Crude Oil Shock", zh: "WTI 原油价格冲击") }
     public var vixShockLabel: String { text("VIX Volatility Shock", zh: "VIX 波动率冲击") }
@@ -172,7 +172,7 @@ public struct L10n: Hashable, Sendable {
     public var currentLabel: String { text("CURRENT", zh: "当前状态") }
     public var simulatedLabel: String { text("SIMULATED", zh: "冲击后状态") }
     public var impulseChartTitle: String { text("PROJECTED 10-ASSET IMPULSE (%)", zh: "十大资产预期冲击幅度 (%)") }
-    public var neutralImpulseHint: String { text("Move any slider or tap a scenario preset to simulate cross-asset beta transmission.", zh: "拖动上方滑块或点击情景预设，实时观测跨资产 Beta 传导冲击。") }
+    public var neutralImpulseHint: String { text("Move any fader or tap a scenario preset to simulate cross-asset beta transmission.", zh: "拖动上方推杆或点击情景预设，实时观测跨资产 Beta 传导冲击。") }
     public var correlationMatrixTitle: String { text("8×8 CROSS-ASSET CORRELATION MATRIX", zh: "8×8 跨资产相关性热力矩阵") }
     public var correlationTapHint: String { text("Tap any cell to inspect macro linkage", zh: "点击任意单元格查看宏观联动解析") }
     public var stressDisclaimerTitle: String { text("EDUCATIONAL SIMULATION MODEL", zh: "教学与研究模拟模型说明") }
@@ -185,7 +185,7 @@ public struct L10n: Hashable, Sendable {
 
     // MARK: - Macro Calendar
 
-    public var calendarTitle: String { text("CATALYST CALENDAR", zh: "宏观催化日历") }
+    public var calendarTitle: String { text("Catalyst Calendar", zh: "宏观催化日历") }
     public var calendarSubtitle: String { text("TIER-1 CENTRAL BANKS, INFLATION & SEMI EARNINGS", zh: "重磅央行议息、通胀数据与半导体财报") }
     public var nextCatalystLabel: String { text("NEXT MAJOR CATALYST", zh: "下一重磅宏观催化") }
     public var filterAll: String { text("All", zh: "全部") }
@@ -193,7 +193,7 @@ public struct L10n: Hashable, Sendable {
     public var filterTier2: String { text("Tier 2", zh: "二级关注") }
     public var historicalVolLabel: String { text("HIST VOL", zh: "历史波动") }
     public var reminderSetLabel: String { text("Alert On", zh: "已设提醒") }
-    public var reminderOffLabel: String { text("Remind Me", zh: "设提醒") }
+    public var reminderOffLabel: String { text("Remind", zh: "设提醒") }
     public var reminderScheduledBanner: String { text("Local alert set 30 min prior to release.", zh: "已设置公布前 30 分钟本地提醒。") }
     public var reminderRemovedBanner: String { text("Event alert removed.", zh: "已取消该事件提醒。") }
     public var reminderDeniedBanner: String { text("Notifications are disabled in iOS Settings.", zh: "系统通知权限未开启，可在系统设置中允许提醒。") }
@@ -202,8 +202,8 @@ public struct L10n: Hashable, Sendable {
 
     // MARK: - Brief Poster & Settings
 
-    public var briefTitle: String { text("MORNING BRIEF", zh: "每日宏观简报") }
-    public var briefSubtitle: String { text("EXECUTIVE 1080×1350 BLOOMBERG-STYLE EXPORT", zh: "1080×1350 高清黑金机构晨报卡片") }
+    public var briefTitle: String { text("Morning Brief", zh: "每日宏观简报") }
+    public var briefSubtitle: String { text("SWISS MONOGRAPH 1080×1350 EDITION EXPORT", zh: "1080×1350 黑曜香槟机构晨报卡片") }
     public var previewPosterButton: String { text("Full Preview", zh: "全屏预览") }
     public var sharePosterButton: String { text("Share PNG", zh: "导出分享 PNG") }
     public var renderingPosterLabel: String { text("Preparing 3× PNG...", zh: "正在渲染 3× 高清图...") }

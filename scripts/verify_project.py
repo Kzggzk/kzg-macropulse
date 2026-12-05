@@ -378,6 +378,7 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "MacroAssetID",
         "ChartTimeframe",
         "ShockParameters",
+        "PrecisionFaderMath",
     ]
     swift_builtins = {"self", "Self", "Type", "allCases", "init"}
     unresolved_count = 0
@@ -874,6 +875,84 @@ def verify_wave2bc_invariants(groups: Dict[str, List[Path]], report: Verificatio
         )
 
 
+def verify_wave3_luxury_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
+    """Verifies Wave 3 Luxury Pass 1 (R148-R197) Swiss Horology / Private Bank aesthetic & PrecisionFaderControl guards."""
+    theme_src = (ROOT / "Sources/DesignSystem/ObsidianTheme.swift").read_text(encoding="utf-8")
+    fader_path = ROOT / "Sources/DesignSystem/PrecisionFaderControl.swift"
+    radar_src = (ROOT / "Sources/Views/RadarView.swift").read_text(encoding="utf-8")
+    stress_src = (ROOT / "Sources/Views/StressLabView.swift").read_text(encoding="utf-8")
+    cal_src = (ROOT / "Sources/Views/MacroCalendarView.swift").read_text(encoding="utf-8")
+    detail_src = (ROOT / "Sources/Views/AssetDetailSheet.swift").read_text(encoding="utf-8")
+    brief_src = (ROOT / "Sources/Views/BriefPosterView.swift").read_text(encoding="utf-8")
+    settings_src = (ROOT / "Sources/Views/SettingsView.swift").read_text(encoding="utf-8")
+    widget_src = (ROOT / "Widget/MacroPulseWidget.swift").read_text(encoding="utf-8")
+    tests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["Tests"])
+
+    failed_any = False
+
+    if not fader_path.exists():
+        report.fail("Wave 3 Luxury violation: missing Sources/DesignSystem/PrecisionFaderControl.swift")
+        return
+    fader_src = fader_path.read_text(encoding="utf-8")
+    stress_code, _ = strip_swift_comments_and_strings(stress_src)
+
+    checks = [
+        # 1. Carbon Obsidian #09090B, Milled Graphite #111216, Anodized Slate #181A20, Champagne Gold #DFB66A
+        ("0x09090B" in theme_src and "0x111216" in theme_src and "0x181A20" in theme_src and "0xDFB66A" in theme_src,
+         "Wave 3 Luxury: ObsidianTheme.swift missing Carbon Obsidian (#09090B), Milled Graphite (#111216), Anodized Slate (#181A20), or Satin Champagne Gold (#DFB66A)"),
+        ("0x2EC486" in theme_src and "0xE55353" in theme_src and "struct HairlineDivider" in theme_src,
+         "Wave 3 Luxury: ObsidianTheme.swift missing calibrated Semantic Emerald (#2EC486), Crimson (#E55353), or HairlineDivider"),
+        ("0xF5A623" not in theme_src,
+         "Wave 3 Luxury: legacy loud orange 0xF5A623 must not remain in ObsidianTheme.swift"),
+        # 2. Widget synced to Carbon Obsidian + Satin Champagne Gold (zero target leaks checked separately)
+        ("0x09 / 255.0" in widget_src and "0x0B / 255.0" in widget_src and "0xDF / 255.0" in widget_src and "0xB6 / 255.0" in widget_src and "0x6A / 255.0" in widget_src,
+         "Wave 3 Luxury: MacroPulseWidget.swift must be synced to Carbon Obsidian (#09090B) and Satin Champagne Gold (#DFB66A)"),
+        # 3. PrecisionFaderControl implementation + zero default iOS Slider remaining in StressLabView
+        ("struct PrecisionFaderControl" in fader_src and "enum PrecisionFaderMath" in fader_src and "DragGesture" in fader_src and ".accessibilityAdjustableAction" in fader_src and "@MainActor" in fader_src,
+         "Wave 3 Luxury: PrecisionFaderControl.swift missing required PrecisionFaderMath, DragGesture, .accessibilityAdjustableAction, or @MainActor"),
+        ("PrecisionFaderControl(" in stress_src and not re.search(r"\bSlider\s*\(", stress_code),
+         "Wave 3 Luxury: StressLabView.swift must use PrecisionFaderControl and contain ZERO default iOS Slider() calls"),
+        # 4. Editorial HairlineDivider & unified ledgers across views
+        ("HairlineDivider(" in radar_src and "MetricLedgerColumn" in radar_src,
+         "Wave 3 Luxury: RadarView.swift missing HairlineDivider or unified 3-column MetricLedgerColumn ledger"),
+        ("HairlineDivider(" in cal_src and "HairlineDivider(" in detail_src and "unifiedMetricsLedger" in detail_src and "HairlineDivider(" in settings_src,
+         "Wave 3 Luxury: MacroCalendarView, AssetDetailSheet (unifiedMetricsLedger), and SettingsView must use HairlineDivider ledgers"),
+        ("posterBenchmarkCell" in brief_src and "0xF6F2E9" in theme_src,
+         "Wave 3 Luxury: BriefPosterView missing hairline-divided monograph benchmark ledger or Editorial Ivory #F6F2E9"),
+        # 5. Wave 3 unit tests
+        ("testPrecisionFaderMathSnappingClampingAndNegativeZero" in tests_src and "testWave3LuxuryThemeTokenInvariants" in tests_src,
+         "Wave 3 Luxury: MacroPulseTests missing PrecisionFaderMath or Wave 3 theme token unit tests"),
+    ]
+    for ok_flag, err_msg in checks:
+        if not ok_flag:
+            report.fail(err_msg)
+            failed_any = True
+
+    # 6. Zero #000000 / 0x000000 pure black literals across Sources/ and Widget/
+    for group_name in ("Sources", "Widget"):
+        for sf in groups[group_name]:
+            raw = sf.read_text(encoding="utf-8")
+            code, _ = strip_swift_comments_and_strings(raw)
+            if re.search(r"(?:0x000000|#000000)\b", code, flags=re.IGNORECASE):
+                report.fail(f"Wave 3 Luxury: forbidden pure black literal in {sf.relative_to(ROOT)}")
+                failed_any = True
+            if re.search(r"\bColor\.black\b", code):
+                report.fail(f"Wave 3 Luxury: avoid raw Color.black in {sf.relative_to(ROOT)} (use ObsidianTheme.carbonObsidian)")
+                failed_any = True
+
+    test_methods = re.findall(r"\bfunc\s+(test[A-Za-z0-9_]+)\s*\(", tests_src)
+    if len(test_methods) < 44:
+        report.fail(f"Expected >=44 unit tests for Wave 3 Luxury Pass 1, found {len(test_methods)}")
+        failed_any = True
+
+    if not failed_any:
+        report.ok(
+            f"Wave 3 Luxury Pass 1 invariants verified: Carbon Obsidian #09090B + Satin Champagne Gold #DFB66A, "
+            f"PrecisionFaderControl (0 default Sliders in StressLab), HairlineDivider ledgers, 0 pure-black literals, "
+            f"and {len(test_methods)} unit tests"
+        )
+
+
 def main() -> int:
     report = VerificationReport()
     verify_project_yml(report)
@@ -898,6 +977,7 @@ def main() -> int:
     verify_quantitative_engines(report)
     verify_wave2a_invariants(groups, report)
     verify_wave2bc_invariants(groups, report)
+    verify_wave3_luxury_invariants(groups, report)
     verify_live_yahoo_schema(report)
 
     print("=" * 72)

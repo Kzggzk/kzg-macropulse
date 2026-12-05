@@ -1,26 +1,29 @@
 import SwiftUI
 import WidgetKit
 
+// Strict Widget-isolated Wave 3 Luxury theme (Carbon Obsidian #09090B + Satin Champagne Gold #DFB66A)
 private enum WidgetTheme {
-    static let bgDeep = Color(red: 0x07 / 255.0, green: 0x09 / 255.0, blue: 0x0D / 255.0)
-    static let bgElevated = Color(red: 0x0E / 255.0, green: 0x12 / 255.0, blue: 0x19 / 255.0)
-    static let bgPanel = Color(red: 0x15 / 255.0, green: 0x1B / 255.0, blue: 0x26 / 255.0)
+    static let bgDeep = Color(red: 0x09 / 255.0, green: 0x09 / 255.0, blue: 0x0B / 255.0)
+    static let bgElevated = Color(red: 0x11 / 255.0, green: 0x12 / 255.0, blue: 0x16 / 255.0)
+    static let bgPanel = Color(red: 0x18 / 255.0, green: 0x1A / 255.0, blue: 0x20 / 255.0)
 
-    static let amber = Color(red: 0xF5 / 255.0, green: 0xA6 / 255.0, blue: 0x23 / 255.0)
-    static let gold = Color(red: 0xFF / 255.0, green: 0xD1 / 255.0, blue: 0x66 / 255.0)
-    static let emerald = Color(red: 0x10 / 255.0, green: 0xB9 / 255.0, blue: 0x81 / 255.0)
-    static let crimson = Color(red: 0xEF / 255.0, green: 0x44 / 255.0, blue: 0x44 / 255.0)
-    static let cyan = Color(red: 0x38 / 255.0, green: 0xBD / 255.0, blue: 0xF8 / 255.0)
+    static let champagne = Color(red: 0xDF / 255.0, green: 0xB6 / 255.0, blue: 0x6A / 255.0)
+    static let gold = champagne
+    static let amber = champagne
+    static let emerald = Color(red: 0x2E / 255.0, green: 0xC4 / 255.0, blue: 0x86 / 255.0)
+    static let crimson = Color(red: 0xE5 / 255.0, green: 0x53 / 255.0, blue: 0x53 / 255.0)
+    static let cyan = Color(red: 0x6B / 255.0, green: 0xA3 / 255.0, blue: 0xBE / 255.0)
 
-    static let textPrimary = Color(red: 0xF4 / 255.0, green: 0xF6 / 255.0, blue: 0xFA / 255.0)
-    static let textSecondary = Color(red: 0x9A / 255.0, green: 0xA6 / 255.0, blue: 0xB8 / 255.0)
-    static let textMuted = Color(red: 0x64 / 255.0, green: 0x74 / 255.0, blue: 0x8B / 255.0)
-    static let hairline = Color.white.opacity(0.11)
+    static let textPrimary = Color(red: 0xF4 / 255.0, green: 0xF4 / 255.0, blue: 0xF5 / 255.0)
+    static let textSecondary = Color(red: 0xA1 / 255.0, green: 0xA1 / 255.0, blue: 0xAA / 255.0)
+    static let textMuted = Color(red: 0x63 / 255.0, green: 0x63 / 255.0, blue: 0x6E / 255.0)
+    static let hairline = Color.white.opacity(0.07)
+    static let hairlineStrong = Color.white.opacity(0.12)
 
     static func regimeColor(_ regime: MacroRegime) -> Color {
         switch regime {
         case .expansion: return emerald
-        case .reflation: return amber
+        case .reflation: return champagne
         case .stagflation: return cyan
         case .panicFlush: return crimson
         }
@@ -170,20 +173,21 @@ public struct MacroPulseWidgetEntryView: View {
             HStack(spacing: 5) {
                 Circle()
                     .fill(regimeColor)
-                    .frame(width: 7, height: 7)
+                    .frame(width: 6, height: 6)
                 Text("MACROPULSE")
-                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
-                    .foregroundStyle(WidgetTheme.gold)
+                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(WidgetTheme.champagne)
                 Spacer()
                 Text(entry.snapshot.freshness.isLiveAny ? (entry.isChinese ? "实时" : "LIVE") : (entry.isChinese ? "快照" : "SYNC"))
-                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(entry.snapshot.freshness.isLiveAny ? WidgetTheme.emerald : WidgetTheme.textMuted)
             }
 
             HStack(alignment: .center, spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.isChinese ? entry.assessment.regime.shortTagZH : entry.assessment.regime.shortTagEN)
-                        .font(.system(size: 13.5, weight: .bold))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(WidgetTheme.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
@@ -193,7 +197,7 @@ public struct MacroPulseWidgetEntryView: View {
                             ? "流动 \(Int(entry.assessment.liquidityScore.rounded())) · 压力 \(Int(entry.assessment.stressScore.rounded()))"
                             : "LIQ \(Int(entry.assessment.liquidityScore.rounded())) · STR \(Int(entry.assessment.stressScore.rounded()))"
                     )
-                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 8.8, weight: .medium, design: .monospaced))
                     .foregroundStyle(regimeColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -212,18 +216,18 @@ public struct MacroPulseWidgetEntryView: View {
                 compactRow(label: "VIX", quote: vix)
             }
         }
-        .padding(12)
+        .padding(13)
         .containerBackground(for: .widget) {
             ZStack {
                 WidgetTheme.bgDeep
                 RadialGradient(
-                    colors: [regimeColor.opacity(0.18), Color.clear],
+                    colors: [regimeColor.opacity(0.11), Color.clear],
                     center: .topTrailing,
                     startRadius: 4,
                     endRadius: 120
                 )
                 LinearGradient(
-                    colors: [Color.white.opacity(0.05), Color.clear],
+                    colors: [Color.white.opacity(0.03), Color.clear],
                     startPoint: .top,
                     endPoint: .center
                 )
@@ -237,23 +241,18 @@ public struct MacroPulseWidgetEntryView: View {
         let benchmarks: [MacroAssetID] = [.us10y, .dxy, .vix, .spx]
 
         return HStack(spacing: 12) {
-            // Left Regime Compass & Triad
             VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 5) {
-                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                        .fill(WidgetTheme.amber)
-                        .frame(width: 3, height: 11)
-                    Text("MACROPULSE")
-                        .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
-                        .foregroundStyle(WidgetTheme.gold)
-                }
+                Text("MACROPULSE")
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(WidgetTheme.champagne)
 
                 miniCompass
                     .frame(height: 56)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.isChinese ? entry.assessment.regime.shortTagZH : entry.assessment.regime.shortTagEN)
-                        .font(.system(size: 12.5, weight: .bold))
+                        .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(regimeColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -262,7 +261,7 @@ public struct MacroPulseWidgetEntryView: View {
                             ? "流动 \(Int(entry.assessment.liquidityScore.rounded())) · 增长 \(String(format: "%+.0f", entry.assessment.growthScore))"
                             : "LIQ \(Int(entry.assessment.liquidityScore.rounded())) · GRW \(String(format: "%+.0f", entry.assessment.growthScore))"
                     )
-                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 8.8, weight: .medium, design: .monospaced))
                     .foregroundStyle(WidgetTheme.textSecondary)
                 }
             }
@@ -270,13 +269,13 @@ public struct MacroPulseWidgetEntryView: View {
 
             Rectangle()
                 .fill(WidgetTheme.hairline)
-                .frame(width: 0.75)
+                .frame(width: 0.5)
 
-            // Right 4 Key Benchmarks
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(entry.isChinese ? "核心脉搏" : "CORE PULSE")
-                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: 8.2, weight: .semibold, design: .monospaced))
+                        .tracking(0.6)
                         .foregroundStyle(WidgetTheme.textMuted)
                     Spacer()
                     Text(
@@ -284,7 +283,7 @@ public struct MacroPulseWidgetEntryView: View {
                             ? (entry.isChinese ? "实时" : "LIVE")
                             : (entry.isChinese ? "缓存" : "CACHE")
                     )
-                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .font(.system(size: 7.8, weight: .semibold, design: .monospaced))
                     .foregroundStyle(entry.snapshot.freshness.isLiveAny ? WidgetTheme.emerald : WidgetTheme.textMuted)
                 }
 
@@ -294,18 +293,18 @@ public struct MacroPulseWidgetEntryView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(13)
+        .padding(14)
         .containerBackground(for: .widget) {
             ZStack {
                 WidgetTheme.bgDeep
                 RadialGradient(
-                    colors: [regimeColor.opacity(0.16), Color.clear],
+                    colors: [regimeColor.opacity(0.11), Color.clear],
                     center: .topLeading,
                     startRadius: 6,
                     endRadius: 200
                 )
                 LinearGradient(
-                    colors: [Color.white.opacity(0.045), Color.clear],
+                    colors: [Color.white.opacity(0.03), Color.clear],
                     startPoint: .top,
                     endPoint: .center
                 )
@@ -323,15 +322,15 @@ public struct MacroPulseWidgetEntryView: View {
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 Text("MACROPULSE")
-                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
                     .widgetAccentable()
                 Text("·")
                 Text(entry.isChinese ? entry.assessment.regime.shortTagZH : entry.assessment.regime.shortTagEN)
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 9, weight: .semibold))
                     .lineLimit(1)
             }
             Text("10Y \(MacroFormatting.price(tnx.price, asset: .us10y))  VIX \(MacroFormatting.price(vix.price, asset: .vix))")
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text("SPX \(MacroFormatting.price(spx.price, asset: .spx, compact: true)) (\(MacroFormatting.primaryDelta(for: spx)))")
@@ -350,10 +349,10 @@ public struct MacroPulseWidgetEntryView: View {
         let score = min(max(entry.assessment.liquidityScore, 0.0), 100.0)
         return Gauge(value: score, in: 0...100) {
             Text(entry.isChinese ? "流" : "LIQ")
-                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                .font(.system(size: 8, weight: .semibold, design: .monospaced))
         } currentValueLabel: {
             Text("\(Int(score.rounded()))")
-                .font(.system(size: 14, weight: .bold, design: .monospaced))
+                .font(.system(size: 14, weight: .semibold, design: .monospaced))
         }
         .gaugeStyle(.accessoryCircular)
         .widgetAccentable()
@@ -367,7 +366,7 @@ public struct MacroPulseWidgetEntryView: View {
     private func compactRow(label: String, quote: AssetQuote) -> some View {
         HStack(spacing: 3) {
             Text(label)
-                .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
                 .foregroundStyle(WidgetTheme.textSecondary)
                 .frame(width: 34, alignment: .leading)
                 .lineLimit(1)
@@ -375,13 +374,15 @@ public struct MacroPulseWidgetEntryView: View {
             Spacer(minLength: 2)
 
             Text(MacroFormatting.price(quote.price, asset: quote.asset, compact: true))
-                .font(.system(size: 10.2, weight: .bold, design: .monospaced))
+                .font(.system(size: 10.2, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
                 .foregroundStyle(WidgetTheme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.72)
 
             Text(MacroFormatting.primaryDelta(for: quote))
-                .font(.system(size: 8.4, weight: .bold, design: .monospaced))
+                .font(.system(size: 8.4, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
                 .foregroundStyle(WidgetTheme.deltaColor(quote.change1D))
                 .lineLimit(1)
                 .minimumScaleFactor(0.70)
@@ -393,39 +394,33 @@ public struct MacroPulseWidgetEntryView: View {
             let rect = CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)
             let center = CGPoint(x: rect.midX, y: rect.midY)
             let isCompact = min(rect.width, rect.height) < 34
-            let cornerR: CGFloat = isCompact ? 6 : 8
+            let outerR = min(rect.width, rect.height) * 0.46
 
-            let borderPath = Path(roundedRect: rect, cornerRadius: cornerR)
-            context.fill(borderPath, with: .color(WidgetTheme.bgElevated))
+            // Engraved circular horological dial (borderless luxury aesthetic)
             context.stroke(
-                borderPath,
-                with: .linearGradient(
-                    Gradient(colors: [Color.white.opacity(0.20), WidgetTheme.hairline]),
-                    startPoint: CGPoint(x: rect.midX, y: rect.minY),
-                    endPoint: CGPoint(x: rect.midX, y: rect.maxY)
-                ),
-                lineWidth: 0.75
+                Path(ellipseIn: CGRect(x: center.x - outerR, y: center.y - outerR, width: outerR * 2, height: outerR * 2)),
+                with: .color(WidgetTheme.hairlineStrong),
+                lineWidth: 0.6
             )
 
-            // Subtle horological radar ring on medium dial
             if !isCompact {
-                let ringR = min(rect.width, rect.height) * 0.36
+                let innerR = outerR * 0.56
                 context.stroke(
-                    Path(ellipseIn: CGRect(x: center.x - ringR, y: center.y - ringR, width: ringR * 2, height: ringR * 2)),
-                    with: .color(Color.white.opacity(0.08)),
-                    style: StrokeStyle(lineWidth: 0.55, dash: [2, 2.5])
+                    Path(ellipseIn: CGRect(x: center.x - innerR, y: center.y - innerR, width: innerR * 2, height: innerR * 2)),
+                    with: .color(Color.white.opacity(0.07)),
+                    style: StrokeStyle(lineWidth: 0.45, dash: [2, 2.5])
                 )
             }
 
             var h = Path()
-            h.move(to: CGPoint(x: rect.minX, y: center.y))
-            h.addLine(to: CGPoint(x: rect.maxX, y: center.y))
-            context.stroke(h, with: .color(Color.white.opacity(0.16)), lineWidth: 0.55)
+            h.move(to: CGPoint(x: center.x - outerR, y: center.y))
+            h.addLine(to: CGPoint(x: center.x + outerR, y: center.y))
+            context.stroke(h, with: .color(Color.white.opacity(0.13)), lineWidth: 0.5)
 
             var v = Path()
-            v.move(to: CGPoint(x: center.x, y: rect.minY))
-            v.addLine(to: CGPoint(x: center.x, y: rect.maxY))
-            context.stroke(v, with: .color(Color.white.opacity(0.16)), lineWidth: 0.55)
+            v.move(to: CGPoint(x: center.x, y: center.y - outerR))
+            v.addLine(to: CGPoint(x: center.x, y: center.y + outerR))
+            context.stroke(v, with: .color(Color.white.opacity(0.13)), lineWidth: 0.5)
 
             let scaleFactor: CGFloat = isCompact ? 0.34 : 0.38
             let trailPoints: [CGPoint] = entry.assessment.trajectory.map { stop in
@@ -444,20 +439,20 @@ public struct MacroPulseWidgetEntryView: View {
                 context.stroke(
                     trail,
                     with: .linearGradient(
-                        Gradient(colors: [WidgetTheme.gold.opacity(0.32), regimeColor.opacity(0.95)]),
+                        Gradient(colors: [WidgetTheme.champagne.opacity(0.32), regimeColor.opacity(0.95)]),
                         startPoint: trailPoints[0],
                         endPoint: trailPoints[trailPoints.count - 1]
                     ),
-                    style: StrokeStyle(lineWidth: isCompact ? 1.0 : 1.35, lineCap: .round, lineJoin: .round)
+                    style: StrokeStyle(lineWidth: isCompact ? 1.0 : 1.3, lineCap: .round, lineJoin: .round)
                 )
 
                 let histCount = max(trailPoints.count - 1, 1)
                 for (idx, pt) in trailPoints.dropLast().enumerated() {
                     let frac = Double(idx + 1) / Double(histCount)
-                    let dotR: CGFloat = isCompact ? 1.0 : 1.35
+                    let dotR: CGFloat = isCompact ? 0.95 : 1.25
                     context.fill(
                         Path(ellipseIn: CGRect(x: pt.x - dotR, y: pt.y - dotR, width: dotR * 2, height: dotR * 2)),
-                        with: .color(WidgetTheme.gold.opacity(0.28 + frac * 0.52))
+                        with: .color(WidgetTheme.champagne.opacity(0.28 + frac * 0.52))
                     )
                 }
             }
@@ -465,13 +460,13 @@ public struct MacroPulseWidgetEntryView: View {
             let px = center.x + CGFloat(entry.assessment.coordinate.x) * (rect.width * scaleFactor)
             let py = center.y - CGFloat(entry.assessment.coordinate.y) * (rect.height * scaleFactor)
 
-            let haloR: CGFloat = isCompact ? 4.2 : 6.0
-            let dotR: CGFloat = isCompact ? 2.1 : 3.0
-            let coreR: CGFloat = isCompact ? 0.85 : 1.2
+            let haloR: CGFloat = isCompact ? 4.0 : 5.6
+            let dotR: CGFloat = isCompact ? 2.0 : 2.8
+            let coreR: CGFloat = isCompact ? 0.85 : 1.1
 
             context.fill(
                 Path(ellipseIn: CGRect(x: px - haloR, y: py - haloR, width: haloR * 2, height: haloR * 2)),
-                with: .color(regimeColor.opacity(0.30))
+                with: .color(regimeColor.opacity(0.26))
             )
             context.fill(
                 Path(ellipseIn: CGRect(x: px - dotR, y: py - dotR, width: dotR * 2, height: dotR * 2)),

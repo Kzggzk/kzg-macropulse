@@ -1,4 +1,6 @@
 import CoreGraphics
+import SwiftUI
+import UIKit
 import XCTest
 @testable import MacroPulse
 
@@ -895,6 +897,117 @@ final class MacroPulseTests: XCTestCase {
         XCTAssertEqual(tier1.count + tier2.count, all.count)
         XCTAssertTrue(tier1.allSatisfy { $0.tier == .tier1 })
         XCTAssertTrue(tier2.allSatisfy { $0.tier == .tier2 })
+    }
+
+    // MARK: - Wave 3 Luxury Overhaul (R148-R197) Fader Math & Theme Token Tests
+
+    func testPrecisionFaderMathSnappingClampingAndNegativeZero() {
+        // US10Y Rate Shock (-150...150, step 5)
+        XCTAssertEqual(PrecisionFaderMath.snap(73.2, in: -150...150, step: 5), 75.0, accuracy: 1e-9)
+        XCTAssertEqual(PrecisionFaderMath.snap(-1.4, in: -150...150, step: 5), 0.0, accuracy: 1e-9)
+        XCTAssertEqual(PrecisionFaderMath.snap(999.0, in: -150...150, step: 5), 150.0, accuracy: 1e-9)
+        XCTAssertEqual(PrecisionFaderMath.snap(-999.0, in: -150...150, step: 5), -150.0, accuracy: 1e-9)
+
+        // Ensure -0.0 is normalized strictly to +0.0
+        let snappedZero = PrecisionFaderMath.snap(-0.00001, in: -10...10, step: 0.5)
+        XCTAssertEqual(snappedZero, 0.0, accuracy: 1e-12)
+        XCTAssertEqual(snappedZero.sign, .plus)
+
+        // WTI Oil (-40...60, step 2) & DXY (-10...10, step 0.5) & Mix (0...100, step 1)
+        XCTAssertEqual(PrecisionFaderMath.snap(7.4, in: -40...60, step: 2), 8.0, accuracy: 1e-9)
+        XCTAssertEqual(PrecisionFaderMath.snap(2.76, in: -10...10, step: 0.5), 3.0, accuracy: 1e-9)
+        XCTAssertEqual(PrecisionFaderMath.snap(41.6, in: 0...100, step: 1), 42.0, accuracy: 1e-9)
+    }
+
+    func testPrecisionFaderMathAsymmetricZeroBaselineAndActiveFillBounds() {
+        // Symmetric range (-150...150) -> baseline at 0.5
+        XCTAssertEqual(PrecisionFaderMath.baselineFraction(in: -150...150), 0.5, accuracy: 1e-9)
+        let posRateFill = PrecisionFaderMath.activeFillBounds(for: 75.0, in: -150...150)
+        XCTAssertEqual(posRateFill.start, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(posRateFill.end, 0.75, accuracy: 1e-9)
+
+        let negRateFill = PrecisionFaderMath.activeFillBounds(for: -75.0, in: -150...150)
+        XCTAssertEqual(negRateFill.start, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(negRateFill.end, 0.5, accuracy: 1e-9)
+
+        // Asymmetric WTI range (-40...60) -> mathematical 0 at 40/100 = 0.40
+        XCTAssertEqual(PrecisionFaderMath.baselineFraction(in: -40...60), 0.40, accuracy: 1e-9)
+        let oilFill = PrecisionFaderMath.activeFillBounds(for: 10.0, in: -40...60)
+        XCTAssertEqual(oilFill.start, 0.40, accuracy: 1e-9)
+        XCTAssertEqual(oilFill.end, 0.50, accuracy: 1e-9)
+
+        // Asymmetric VIX range (-10...35) -> mathematical 0 at 10/45
+        XCTAssertEqual(PrecisionFaderMath.baselineFraction(in: -10...35), 10.0 / 45.0, accuracy: 1e-9)
+
+        // Non-negative range (0...100) -> baseline anchored at left edge 0.0
+        XCTAssertEqual(PrecisionFaderMath.baselineFraction(in: 0...100), 0.0, accuracy: 1e-9)
+        let mixFill = PrecisionFaderMath.activeFillBounds(for: 40.0, in: 0...100)
+        XCTAssertEqual(mixFill.start, 0.0, accuracy: 1e-9)
+        XCTAssertEqual(mixFill.end, 0.40, accuracy: 1e-9)
+    }
+
+    func testPrecisionFaderMathZeroCrossingAndVoiceOverAdjustment() {
+        let range = -150.0...150.0
+        XCTAssertTrue(PrecisionFaderMath.didCrossZero(from: -5.0, to: 0.0, in: range))
+        XCTAssertTrue(PrecisionFaderMath.didCrossZero(from: 5.0, to: 0.0, in: range))
+        XCTAssertTrue(PrecisionFaderMath.didCrossZero(from: -10.0, to: 10.0, in: range))
+        XCTAssertTrue(PrecisionFaderMath.didCrossZero(from: 10.0, to: -10.0, in: range))
+        XCTAssertFalse(PrecisionFaderMath.didCrossZero(from: 0.0, to: 5.0, in: range))
+        XCTAssertFalse(PrecisionFaderMath.didCrossZero(from: 5.0, to: 10.0, in: range))
+        XCTAssertFalse(PrecisionFaderMath.didCrossZero(from: 0.0, to: 1.0, in: 0.0...100.0))
+
+        // VoiceOver increment / decrement step clamping
+        XCTAssertEqual(PrecisionFaderMath.adjusted(145.0, direction: 1, in: range, step: 5.0), 150.0, accuracy: 1e-9)
+        XCTAssertEqual(PrecisionFaderMath.adjusted(150.0, direction: 1, in: range, step: 5.0), 150.0, accuracy: 1e-9)
+        XCTAssertEqual(PrecisionFaderMath.adjusted(-150.0, direction: -1, in: range, step: 5.0), -150.0, accuracy: 1e-9)
+        XCTAssertEqual(PrecisionFaderMath.adjusted(0.0, direction: -1, in: -10.0...10.0, step: 0.5), -0.5, accuracy: 1e-9)
+    }
+
+    func testPrecisionFaderMathDragLocationMapping() {
+        let range = -10.0...35.0
+        // Left & right over-drag clamping
+        XCTAssertEqual(PrecisionFaderMath.valueForLocation(x: -50.0, trackWidth: 200.0, range: range, step: 1.0), -10.0, accuracy: 1e-9)
+        XCTAssertEqual(PrecisionFaderMath.valueForLocation(x: 0.0, trackWidth: 200.0, range: range, step: 1.0), -10.0, accuracy: 1e-9)
+        XCTAssertEqual(PrecisionFaderMath.valueForLocation(x: 200.0, trackWidth: 200.0, range: range, step: 1.0), 35.0, accuracy: 1e-9)
+        XCTAssertEqual(PrecisionFaderMath.valueForLocation(x: 350.0, trackWidth: 200.0, range: range, step: 1.0), 35.0, accuracy: 1e-9)
+        // Exact mathematical zero coordinate on -10...35 across 450pt track is x = 100pt
+        XCTAssertEqual(PrecisionFaderMath.valueForLocation(x: 100.0, trackWidth: 450.0, range: range, step: 1.0), 0.0, accuracy: 1e-9)
+        // Degenerate zero track width safety
+        XCTAssertEqual(PrecisionFaderMath.valueForLocation(x: 20.0, trackWidth: 0.0, range: range, step: 1.0), -10.0, accuracy: 1e-9)
+    }
+
+    func testWave3LuxuryThemeTokenInvariants() {
+        // Verify Carbon Obsidian #09090B and Satin Champagne Gold #DFB66A sRGB calibration
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
+
+        XCTAssertTrue(UIColor(ObsidianTheme.bgDeep).getRed(&r, green: &g, blue: &b, alpha: &a))
+        XCTAssertEqual(r, CGFloat(0x09) / 255.0, accuracy: 0.01)
+        XCTAssertEqual(g, CGFloat(0x09) / 255.0, accuracy: 0.01)
+        XCTAssertEqual(b, CGFloat(0x0B) / 255.0, accuracy: 0.01)
+        // Strictly never pure #000000 black
+        XCTAssertGreaterThan(r + g + b, 0.05)
+
+        XCTAssertTrue(UIColor(ObsidianTheme.champagne).getRed(&r, green: &g, blue: &b, alpha: &a))
+        XCTAssertEqual(r, CGFloat(0xDF) / 255.0, accuracy: 0.01)
+        XCTAssertEqual(g, CGFloat(0xB6) / 255.0, accuracy: 0.01)
+        XCTAssertEqual(b, CGFloat(0x6A) / 255.0, accuracy: 0.01)
+
+        // Verify backward-compatible alias equality & single calibrated primary accent
+        XCTAssertEqual(ObsidianTheme.bgDeep, ObsidianTheme.carbonObsidian)
+        XCTAssertEqual(ObsidianTheme.bg0, ObsidianTheme.carbonObsidian)
+        XCTAssertEqual(ObsidianTheme.bgElevated, ObsidianTheme.milledGraphite)
+        XCTAssertEqual(ObsidianTheme.cardSurface, ObsidianTheme.milledGraphite)
+        XCTAssertEqual(ObsidianTheme.bgPanel, ObsidianTheme.anodizedSlate)
+        XCTAssertEqual(ObsidianTheme.gold, ObsidianTheme.champagne)
+        XCTAssertEqual(ObsidianTheme.amber, ObsidianTheme.champagne)
+
+        // Verify refined translucent heatmap alpha stays strictly restrained (<= 0.28, never opaque neon)
+        XCTAssertTrue(UIColor(ObsidianTheme.heatmapTileFill(changePercent: 25.0)).getRed(&r, green: &g, blue: &b, alpha: &a))
+        XCTAssertGreaterThanOrEqual(a, 0.13)
+        XCTAssertLessThanOrEqual(a, 0.28)
     }
 
     // MARK: - Synthetic Fixture Helper

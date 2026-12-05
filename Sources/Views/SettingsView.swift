@@ -17,65 +17,41 @@ public struct SettingsView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(l10n.settingsSectionTitle)
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .tracking(1.0)
                 .foregroundStyle(ObsidianTheme.textSecondary)
 
             languageCard
             liveTelemetryCard
-            widgetsTipCard
-            infoCard(
-                icon: "function",
-                accent: ObsidianTheme.cyan,
-                title: l10n.methodologyTitle,
-                bodyText: l10n.methodologyBody
-            )
-            infoCard(
-                icon: "antenna.radiowaves.left.and.right",
-                accent: ObsidianTheme.emerald,
-                title: l10n.dataSourcesTitle,
-                bodyText: l10n.dataSourcesBody
-            )
-            infoCard(
-                icon: "lock.shield.fill",
-                accent: ObsidianTheme.gold,
-                title: l10n.privacyTitle,
-                bodyText: l10n.privacyBody
-            )
-            infoCard(
-                icon: "exclamationmark.triangle.fill",
-                accent: ObsidianTheme.amber,
-                title: l10n.disclaimerTitle,
-                bodyText: l10n.disclaimerBody
-            )
+            institutionalReferenceLedger
 
             HStack {
                 Text(l10n.versionLabel)
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textMuted)
                 Spacer()
                 Text("MacroPulse \(appVersionDisplay)")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textSecondary)
             }
-            .obsidianCard(padding: 12, cornerRadius: 12)
+            .obsidianCard(padding: 14, cornerRadius: 16, background: ObsidianTheme.milledGraphite)
         }
     }
 
     private var languageCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "globe")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(ObsidianTheme.amber)
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(ObsidianTheme.champagne)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(l10n.languageSettingTitle)
-                        .font(.system(.subheadline, design: .default).weight(.bold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(ObsidianTheme.textPrimary)
                     Text(l10n.languageSettingSubtitle)
-                        .font(.system(size: 11))
+                        .font(.system(size: 11.5))
                         .foregroundStyle(ObsidianTheme.textSecondary)
                 }
             }
@@ -85,48 +61,48 @@ public struct SettingsView: View {
                     let isSelected = viewModel.language == option
                     Button {
                         HapticsManager.shared.playSelection()
-                        withAnimation(.easeInOut(duration: 0.18)) {
+                        withAnimation(ObsidianTheme.horologySpring) {
                             viewModel.language = option
                         }
                     } label: {
                         Text(option.label(in: l10n.isChinese))
-                            .font(.system(size: 12, weight: .bold, design: .monospaced))
-                            .foregroundStyle(isSelected ? ObsidianTheme.bgDeep : ObsidianTheme.textSecondary)
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
+                            .padding(.vertical, 9.5)
                             .background(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(isSelected ? ObsidianTheme.amber : ObsidianTheme.bgPanel)
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(isSelected ? ObsidianTheme.champagne : ObsidianTheme.anodizedSlate)
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .strokeBorder(isSelected ? ObsidianTheme.amber : ObsidianTheme.hairline, lineWidth: 0.75)
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(isSelected ? ObsidianTheme.champagne : ObsidianTheme.hairline, lineWidth: 0.5)
                             )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(NoDimPillButtonStyle())
                     .accessibilityIdentifier("lang_option_\(option.rawValue)")
                 }
             }
         }
-        .obsidianCard(padding: 14, cornerRadius: 14, accentBorder: ObsidianTheme.amberHairline)
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
     }
 
     private var liveTelemetryCard: some View {
         let freshness = viewModel.snapshot.freshness
-        let badgeColor: Color = freshness.isLiveAny ? ObsidianTheme.emerald : ObsidianTheme.amber
+        let badgeColor: Color = freshness.isLiveAny ? ObsidianTheme.emerald : ObsidianTheme.champagne
 
         return HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(badgeColor)
-                        .frame(width: 7, height: 7)
+                        .frame(width: 6, height: 6)
                     Text(l10n.telemetryStatusTitle)
-                        .font(.system(.subheadline, design: .default).weight(.bold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(ObsidianTheme.textPrimary)
                 }
                 Text("\(l10n.freshnessLabel(freshness)) · \(viewModel.snapshot.totalCount) \(l10n.benchmarksLabel) · \(MacroFormatting.relativeAge(from: viewModel.snapshot.updatedAt, isChinese: l10n.isChinese))")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textSecondary)
             }
             Spacer(minLength: 8)
@@ -136,44 +112,71 @@ public struct SettingsView: View {
                 }
             } label: {
                 Text(l10n.syncNowButton)
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(ObsidianTheme.bgDeep)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(ObsidianTheme.amber, in: Capsule())
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.champagneInk)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(NoDimPillButtonStyle())
             .disabled(viewModel.isRefreshing)
         }
-        .obsidianCard(padding: 13, cornerRadius: 13)
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
     }
 
-    private var widgetsTipCard: some View {
-        infoCard(
-            icon: "square.grid.2x2.fill",
-            accent: ObsidianTheme.violet,
-            title: l10n.widgetsTipTitle,
-            bodyText: l10n.widgetsTipBody
-        )
+    // Unified Hairline-Divided Reference Ledger (Replaces 5 Stacked Rainbow Icon Cards)
+    private var institutionalReferenceLedger: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            referenceEntry(
+                icon: "square.grid.2x2",
+                title: l10n.widgetsTipTitle,
+                bodyText: l10n.widgetsTipBody
+            )
+            HairlineDivider()
+            referenceEntry(
+                icon: "function",
+                title: l10n.methodologyTitle,
+                bodyText: l10n.methodologyBody
+            )
+            HairlineDivider()
+            referenceEntry(
+                icon: "antenna.radiowaves.left.and.right",
+                title: l10n.dataSourcesTitle,
+                bodyText: l10n.dataSourcesBody
+            )
+            HairlineDivider()
+            referenceEntry(
+                icon: "lock.shield",
+                title: l10n.privacyTitle,
+                bodyText: l10n.privacyBody
+            )
+            HairlineDivider()
+            referenceEntry(
+                icon: "exclamationmark.triangle",
+                title: l10n.disclaimerTitle,
+                bodyText: l10n.disclaimerBody
+            )
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
     }
 
-    private func infoCard(icon: String, accent: Color, title: String, bodyText: String) -> some View {
+    private func referenceEntry(icon: String, title: String, bodyText: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 7) {
                 Image(systemName: icon)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(accent)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(ObsidianTheme.champagne)
                 Text(title)
-                    .font(.system(.subheadline, design: .default).weight(.bold))
+                    .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(ObsidianTheme.textPrimary)
             }
 
             Text(bodyText)
-                .font(.system(.caption, design: .default))
+                .font(.system(size: 12.5, weight: .regular))
+                .lineSpacing(3)
                 .foregroundStyle(ObsidianTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .obsidianCard(padding: 13, cornerRadius: 13)
     }
 }

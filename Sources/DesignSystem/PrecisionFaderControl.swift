@@ -1,0 +1,284 @@
+import SwiftUI
+
+/// Pure deterministic mathematics for `PrecisionFaderControl`, extracted for strict unit testing.
+public enum PrecisionFaderMath: Sendable {
+    /// Clamps `value` into `range`, snaps to the nearest multiple of `step` (anchored cleanly at `0`
+    /// when `0` lies within `range`, otherwise `range.lowerBound`), and normalizes `-0.0` to `0.0`.
+    public static func snap(_ value: Double, in range: ClosedRange<Double>, step: Double) -> Double {
+        let clamped = min(max(value, range.lowerBound), range.upperBound)
+        guard step > 0, step.isFinite else {
+            return abs(clamped) < 1e-9 ? 0.0 : clamped
+        }
+        let anchor = (range.lowerBound <= 0.0 && range.upperBound >= 0.0) ? 0.0 : range.lowerBound
+        let steps = ((clamped - anchor) / step).rounded()
+        let snapped = min(max(anchor + steps * step, range.lowerBound), range.upperBound)
+        return abs(snapped) < 1e-9 ? 0.0 : snapped
+    }
+
+    /// Maps `value` inside `range` to a clamped normalized `[0.0, 1.0]` track position.
+    public static func normalizedPosition(for value: Double, in range: ClosedRange<Double>) -> Double {
+        let span = range.upperBound - range.lowerBound
+        guard span > 0 else { return 0.0 }
+        let clamped = min(max(value, range.lowerBound), range.upperBound)
+        return (clamped - range.lowerBound) / span
+    }
+
+    /// Converts horizontal drag coordinate `x` along `trackWidth` into a stepped value inside `range`.
+    public static func valueForLocation(
+        x: Double,
+        trackWidth: Double,
+        range: ClosedRange<Double>,
+        step: Double
+    ) -> Double {
+        guard trackWidth > 0 else {
+            return snap(range.lowerBound, in: range, step: step)
+        }
+        let fraction = min(max(x / trackWidth, 0.0), 1.0)
+        let raw = range.lowerBound + fraction * (range.upperBound - range.lowerBound)
+        return snap(raw, in: range, step: step)
+    }
+
+    /// Normalized `[0.0, 1.0]` anchor of the mathematical `0` baseline when `range` spans negative to positive;
+    /// otherwise `0.0` (left edge).
+    public static func baselineFraction(in range: ClosedRange<Double>) -> Double {
+        guard range.lowerBound < 0.0 && range.upperBound > 0.0 else { return 0.0 }
+        return normalizedPosition(for: 0.0, in: range)
+    }
+
+    /// Returns normalized `(start, end)` bounds for the Satin Champagne Gold active range fill.
+    public static func activeFillBounds(for value: Double, in range: ClosedRange<Double>) -> (start: Double, end: Double) {
+        let base = baselineFraction(in: range)
+        let current = normalizedPosition(for: value, in: range)
+        return (min(base, current), max(base, current))
+    }
+
+    /// Returns true whenever stepping from `previous` to `next` crosses or settles onto the `0` baseline.
+    public static func didCrossZero(from previous: Double, to next: Double, in range: ClosedRange<Double>) -> Bool {
+        guard range.lowerBound < 0.0 && range.upperBound > 0.0 else { return false }
+        let prevZero = abs(previous) < 1e-9
+        let nextZero = abs(next) < 1e-9
+        if !prevZero && nextZero { return true }
+        if (previous < 0.0 && next > 0.0) || (previous > 0.0 && next < 0.0) { return true }
+        return false
+    }
+
+    /// Steps `value` up (`+1`) or down (`-1`) by `step` for VoiceOver `.accessibilityAdjustableAction`.
+    public static func adjusted(
+        _ value: Double,
+        direction: Int,
+        in range: ClosedRange<Double>,
+        step: Double
+    ) -> Double {
+        let delta = Double(direction) * max(step, 1e-6)
+        return snap(value + delta, in: range, step: step)
+    }
+}
+
+/// Swiss-horology machined tactile fader replacing clunky default iOS white-circle `Slider`s.
+/// Uses a unified Anodized Slate trough, calibrated graduation ticks, true mathematical `0` detent notch,
+/// monochrome Satin Champagne Gold active range fill, brushed metallic capsule thumb, mechanical haptics,
+/// and full VoiceOver `.accessibilityAdjustableAction` support.
+@MainActor
+public struct PrecisionFaderControl: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let accessibilityLabelText: String
+    let accessibilityValueText: String
+    let accessibilityHintText: String
+    let showZeroNotch: Bool
+
+    @State private var isDragging: Bool = false
+
+    private let thumbWidth: CGFloat = 22
+    private let thumbHeight: CGFloat = 14
+    private let trackHeight: CGFloat = 3
+    private let graduationCount: Int = 10
+
+    public init(
+        value: Binding<Double>,
+        range: ClosedRange<Double>,
+        step: Double,
+        accessibilityLabel: String,
+        accessibilityValue: String,
+        accessibilityHint: String = "",
+        showZeroNotch: Bool = true
+    ) {
+        self._value = value
+        self.range = range
+        self.step = step
+        self.accessibilityLabelText = accessibilityLabel
+        self.accessibilityValueText = accessibilityValue
+        self.accessibilityHintText = accessibilityHint
+        self.showZeroNotch = showZeroNotch
+    }
+
+    private var hasInteriorZero: Bool {
+        showZeroNotch && range.lowerBound < 0.0 && range.upperBound > 0.0
+    }
+
+    public var body: some View {
+        GeometryReader { geo in
+            let halfThumb = thumbWidth * 0.5
+            let usableWidth = max(geo.size.width - thumbWidth, 1.0)
+            let midY = geo.size.height * 0.5
+
+            let posFrac = CGFloat(PrecisionFaderMath.normalizedPosition(for: value, in: range))
+            let zeroFrac = CGFloat(PrecisionFaderMath.baselineFraction(in: range))
+            let fillBounds = PrecisionFaderMath.activeFillBounds(for: value, in: range)
+
+            let thumbCenterX = halfThumb + usableWidth * posFrac
+            let zeroX = halfThumb + usableWidth * zeroFrac
+            let fillStartX = halfThumb + usableWidth * CGFloat(fillBounds.start)
+            let fillWidth = max(usableWidth * CGFloat(fillBounds.end - fillBounds.start), 0.0)
+            let isAtZero = hasInteriorZero && abs(value) < 1e-6
+
+            ZStack(alignment: .leading) {
+                // Fine calibrated horology graduation ticks
+                Canvas { context, _ in
+                    for idx in 0...graduationCount {
+                        let frac = CGFloat(idx) / CGFloat(graduationCount)
+                        let tx = halfThumb + usableWidth * frac
+                        if hasInteriorZero && abs(tx - zeroX) < 5.0 {
+                            continue
+                        }
+                        let isEnd = (idx == 0 || idx == graduationCount)
+                        let tickHalfH: CGFloat = isEnd ? 4.5 : 2.8
+                        var tick = Path()
+                        tick.move(to: CGPoint(x: tx, y: midY - tickHalfH))
+                        tick.addLine(to: CGPoint(x: tx, y: midY + tickHalfH))
+                        context.stroke(
+                            tick,
+                            with: .color(Color.white.opacity(isEnd ? 0.16 : 0.09)),
+                            lineWidth: 0.75
+                        )
+                    }
+                }
+                .allowsHitTesting(false)
+
+                // Recessed 3pt Anodized Slate trough
+                Capsule(style: .continuous)
+                    .fill(ObsidianTheme.anodizedSlate)
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5)
+                    )
+                    .frame(width: usableWidth, height: trackHeight)
+                    .position(x: halfThumb + usableWidth * 0.5, y: midY)
+
+                // Unified Satin Champagne Gold active range fill (strictly from 0 baseline to current value)
+                if fillWidth > 0.5 {
+                    Capsule(style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [ObsidianTheme.champagneSoft, ObsidianTheme.champagne],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: fillWidth, height: trackHeight)
+                        .position(x: fillStartX + fillWidth * 0.5, y: midY)
+                }
+
+                // Distinct calibrated center/mathematical 0 baseline detent notch
+                if hasInteriorZero {
+                    Capsule(style: .continuous)
+                        .fill(isAtZero ? ObsidianTheme.champagne : Color.white.opacity(0.32))
+                        .frame(width: 1.5, height: 11)
+                        .position(x: zeroX, y: midY)
+                }
+
+                // Machined brushed-platinum & champagne capsule thumb (22×14pt)
+                ZStack {
+                    Capsule(style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: isDragging
+                                    ? [Color(hex: 0xFAF6EE), ObsidianTheme.champagne]
+                                    : [Color(hex: 0xF4F4F5), Color(hex: 0xCECFD6)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    isDragging ? ObsidianTheme.champagne : ObsidianTheme.champagne.opacity(0.65),
+                                    lineWidth: isDragging ? 1.1 : 0.75
+                                )
+                        )
+                        .shadow(color: ObsidianTheme.carbonObsidian.opacity(0.55), radius: 4, x: 0, y: 2)
+
+                    // Engraved tactile grip index hairline
+                    RoundedRectangle(cornerRadius: 0.5, style: .continuous)
+                        .fill(ObsidianTheme.carbonObsidian.opacity(0.45))
+                        .frame(width: 1.2, height: 6)
+                }
+                .frame(width: thumbWidth, height: thumbHeight)
+                .scaleEffect(isDragging ? 1.07 : 1.0)
+                .position(x: thumbCenterX, y: midY)
+                .animation(ObsidianTheme.horologySpring, value: isDragging)
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { gesture in
+                        if !isDragging {
+                            isDragging = true
+                        }
+                        let localX = Double(gesture.location.x - halfThumb)
+                        let nextVal = PrecisionFaderMath.valueForLocation(
+                            x: localX,
+                            trackWidth: Double(usableWidth),
+                            range: range,
+                            step: step
+                        )
+                        if abs(nextVal - value) >= 1e-9 {
+                            let crossedZero = PrecisionFaderMath.didCrossZero(
+                                from: value,
+                                to: nextVal,
+                                in: range
+                            )
+                            if crossedZero {
+                                HapticsManager.shared.playZeroDetent()
+                            }
+                            value = nextVal
+                            if !crossedZero {
+                                HapticsManager.shared.playSliderDetent(intensity: 0.48, sharpness: 0.80)
+                            }
+                        }
+                    }
+                    .onEnded { _ in
+                        isDragging = false
+                    }
+            )
+        }
+        .frame(height: 28)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabelText)
+        .accessibilityValue(accessibilityValueText)
+        .accessibilityHint(accessibilityHintText)
+        .accessibilityAdjustableAction { direction in
+            let stepDir: Int
+            switch direction {
+            case .increment:
+                stepDir = 1
+            case .decrement:
+                stepDir = -1
+            @unknown default:
+                return
+            }
+            let nextVal = PrecisionFaderMath.adjusted(value, direction: stepDir, in: range, step: step)
+            if abs(nextVal - value) >= 1e-9 {
+                let crossedZero = PrecisionFaderMath.didCrossZero(from: value, to: nextVal, in: range)
+                if crossedZero {
+                    HapticsManager.shared.playZeroDetent()
+                }
+                value = nextVal
+                if !crossedZero {
+                    HapticsManager.shared.playSliderDetent(intensity: 0.48, sharpness: 0.80)
+                }
+            }
+        }
+    }
+}
