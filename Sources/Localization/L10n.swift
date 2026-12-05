@@ -51,6 +51,10 @@ public struct L10n: Hashable, Sendable {
         isChinese ? asset.chineseName : asset.englishName
     }
 
+    public func assetCompactName(_ asset: MacroAssetID) -> String {
+        isChinese ? asset.compactNameZH : asset.compactNameEN
+    }
+
     public func categoryTitle(_ category: AssetCategory) -> String {
         isChinese ? category.titleZH : category.titleEN
     }

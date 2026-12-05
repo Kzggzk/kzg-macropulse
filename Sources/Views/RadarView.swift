@@ -5,8 +5,6 @@ import SwiftUI
 public struct RadarView: View {
     @ObservedObject var viewModel: MacroPulseViewModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulseActive = false
 
     public init(viewModel: MacroPulseViewModel) {
         self.viewModel = viewModel
@@ -47,34 +45,31 @@ public struct RadarView: View {
                 await viewModel.refreshLiveMarketData(userInitiated: true)
             }
             .toolbar(.hidden, for: .navigationBar)
-            .onAppear {
-                if !reduceMotion && !pulseActive {
-                    withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
-                        pulseActive = true
-                    }
-                }
-            }
         }
     }
 
     // MARK: - Minimal Institutional Masthead
 
     private var terminalHeader: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(l10n.appBrandName)
                     .font(.system(size: 23, weight: .semibold, design: .default))
                     .tracking(-0.45)
                     .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
                 Text(l10n.appBrandSubtitle)
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .tracking(0.8)
+                    .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                    .tracking(0.45)
                     .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
             }
+            .layoutPriority(0)
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 freshnessPill
                 Button {
                     Task {
@@ -103,6 +98,8 @@ public struct RadarView: View {
                 .accessibilityLabel(l10n.refreshAccessibility)
                 .accessibilityIdentifier("radar_refresh_button")
             }
+            .fixedSize(horizontal: true, vertical: false)
+            .layoutPriority(1)
         }
     }
 
@@ -125,9 +122,13 @@ public struct RadarView: View {
                     .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .tracking(0.4)
                     .foregroundStyle(freshness.isLiveAny ? dotColor : ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 Text(MacroFormatting.relativeAge(from: viewModel.snapshot.updatedAt, isChinese: l10n.isChinese))
                     .font(.system(size: 9, weight: .regular, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
         }
         .padding(.horizontal, 10)
@@ -137,6 +138,8 @@ public struct RadarView: View {
                 .fill(ObsidianTheme.milledGraphite)
                 .overlay(Capsule(style: .continuous).strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5))
         )
+        .fixedSize(horizontal: true, vertical: false)
+        .transaction { $0.animation = nil }
         .accessibilityIdentifier("radar_freshness_pill")
     }
 
@@ -270,8 +273,7 @@ public struct RadarView: View {
                 coordinate: assessment.coordinate,
                 regime: assessment.regime,
                 trajectory: assessment.trajectory,
-                l10n: l10n,
-                pulseActive: pulseActive
+                l10n: l10n
             )
             .frame(height: horizontalSizeClass == .regular ? 264 : 232)
             .accessibilityElement(children: .ignore)
@@ -587,7 +589,6 @@ private struct RegimeCompassCanvas: View {
     let regime: MacroRegime
     let trajectory: [RegimeTrajectoryPoint]
     let l10n: L10n
-    let pulseActive: Bool
 
     var body: some View {
         GeometryReader { proxy in
@@ -802,23 +803,9 @@ private struct RegimeCompassCanvas: View {
                         .position(x: labelPos.x, y: labelPos.y)
                 }
 
-                // Pulsing coordinate beacon with specular jewel core
-                ZStack {
-                    Circle()
-                        .fill(accent.opacity(pulseActive ? 0.10 : 0.28))
-                        .frame(width: pulseActive ? 32 : 16, height: pulseActive ? 32 : 16)
-                    Circle()
-                        .strokeBorder(accent.opacity(0.75), lineWidth: 1.0)
-                        .frame(width: 15, height: 15)
-                    Circle()
-                        .fill(accent)
-                        .frame(width: 8, height: 8)
-                        .shadow(color: accent.opacity(0.75), radius: 5)
-                    Circle()
-                        .fill(ObsidianTheme.textPrimary)
-                        .frame(width: 3, height: 3)
-                }
-                .position(x: beaconPoint.x, y: beaconPoint.y)
+                // Isolated pulsing coordinate beacon (never triggers parent RadarView body animation)
+                CompassBeaconPulseView(accent: accent)
+                    .position(x: beaconPoint.x, y: beaconPoint.y)
             }
         }
     }
@@ -912,6 +899,37 @@ private struct RegimeCompassCanvas: View {
             .font(.system(size: 8.5, weight: active ? .semibold : .medium, design: .monospaced))
             .tracking(0.4)
             .foregroundStyle(active ? color : ObsidianTheme.textMuted.opacity(0.70))
+    }
+}
+
+private struct CompassBeaconPulseView: View {
+    let accent: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulseActive = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(accent.opacity(pulseActive ? 0.10 : 0.28))
+                .frame(width: pulseActive ? 32 : 16, height: pulseActive ? 32 : 16)
+            Circle()
+                .strokeBorder(accent.opacity(0.75), lineWidth: 1.0)
+                .frame(width: 15, height: 15)
+            Circle()
+                .fill(accent)
+                .frame(width: 8, height: 8)
+                .shadow(color: accent.opacity(0.75), radius: 5)
+            Circle()
+                .fill(ObsidianTheme.textPrimary)
+                .frame(width: 3, height: 3)
+        }
+        .onAppear {
+            if !reduceMotion && !pulseActive {
+                withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
+                    pulseActive = true
+                }
+            }
+        }
     }
 }
 
@@ -1192,10 +1210,11 @@ private struct AssetHeatmapTile: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                         Spacer(minLength: 4)
-                        Text(l10n.assetName(quote.asset))
+                        Text(l10n.assetCompactName(quote.asset))
                             .font(.system(size: 9.5, weight: .regular))
                             .foregroundStyle(ObsidianTheme.textSecondary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.76)
                     }
 
                     GeometryReader { geo in

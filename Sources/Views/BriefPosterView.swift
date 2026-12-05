@@ -132,15 +132,8 @@ public struct BriefPosterView: View {
                         Button {
                             viewModel.selectPosterTheme(option)
                         } label: {
-                            HStack(spacing: 5) {
-                                ZStack {
-                                    Circle()
-                                        .fill(option.swatchPrimary)
-                                        .frame(width: 11, height: 11)
-                                    Circle()
-                                        .strokeBorder(option.swatchAccent, lineWidth: 1.8)
-                                        .frame(width: 11, height: 11)
-                                }
+                            HStack(spacing: 5.5) {
+                                PosterThemeSwatch(theme: option, isSelected: selected)
                                 Text(option.title(isChinese: l10n.isChinese))
                                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(selected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
@@ -469,11 +462,8 @@ private struct FullPosterPreviewSheet: View {
                             Button {
                                 viewModel.selectPosterTheme(option)
                             } label: {
-                                HStack(spacing: 5) {
-                                    Circle()
-                                        .fill(option.swatchPrimary)
-                                        .frame(width: 10.5, height: 10.5)
-                                        .overlay(Circle().strokeBorder(option.swatchAccent, lineWidth: 1.6))
+                                HStack(spacing: 5.5) {
+                                    PosterThemeSwatch(theme: option, isSelected: selected)
                                     Text(option.title(isChinese: l10n.isChinese))
                                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                         .foregroundStyle(selected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
@@ -579,6 +569,31 @@ private struct FullPosterPreviewSheet: View {
     }
 }
 
+/// Crisp 12×12pt miniature material swatch card (zero radio-dot ambiguity).
+private struct PosterThemeSwatch: View {
+    let theme: PosterTheme
+    let isSelected: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+            .fill(theme.swatchPrimary)
+            .frame(width: 12, height: 12)
+            .overlay(
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? ObsidianTheme.champagneInk.opacity(0.65) : theme.swatchAccent,
+                        lineWidth: 1.4
+                    )
+            )
+            .overlay(alignment: .top) {
+                Capsule(style: .continuous)
+                    .fill(theme.swatchAccent)
+                    .frame(width: 6, height: 1.5)
+                    .padding(.top, 2.2)
+            }
+    }
+}
+
 // MARK: - 360×450 pt (1080×1350 px @3x) Financial Times / Swiss Monograph Poster Canvas
 
 public struct MorningBriefPosterCanvas: View {
@@ -645,7 +660,7 @@ public struct MorningBriefPosterCanvas: View {
 
                 // Editorial Masthead Typography
                 HStack(alignment: .top, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 2.5) {
                         Text("MACROPULSE")
                             .font(.system(size: 13.5, weight: .bold, design: .monospaced))
                             .tracking(2.6)
@@ -657,7 +672,7 @@ public struct MorningBriefPosterCanvas: View {
                             .lineLimit(1)
                     }
                     Spacer(minLength: 6)
-                    VStack(alignment: .trailing, spacing: 2) {
+                    VStack(alignment: .trailing, spacing: 2.5) {
                         Text(MacroFormatting.localizedFullDate(snapshot.updatedAt, isChinese: l10n.isChinese))
                             .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(theme.primaryInk)
@@ -670,8 +685,8 @@ public struct MorningBriefPosterCanvas: View {
                             .lineLimit(1)
                     }
                 }
-                .padding(.top, 8)
-                .padding(.bottom, 9)
+                .padding(.top, 9)
+                .padding(.bottom, 10)
 
                 Rectangle()
                     .fill(theme.hairline)
@@ -680,9 +695,9 @@ public struct MorningBriefPosterCanvas: View {
                 // Borderless Regime Monograph Strip + Engraved Mini Compass
                 HStack(spacing: 12) {
                     miniQuadrantBadge
-                        .frame(width: 54, height: 54)
+                        .frame(width: 56, height: 56)
 
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 4.5) {
                         HStack(spacing: 5) {
                             Circle()
                                 .fill(regimeColor)
@@ -733,7 +748,7 @@ public struct MorningBriefPosterCanvas: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.vertical, 9)
+                .padding(.vertical, 10.5)
 
                 Rectangle()
                     .fill(theme.hairline)
@@ -744,8 +759,8 @@ public struct MorningBriefPosterCanvas: View {
                     .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
                     .tracking(1.3)
                     .foregroundStyle(theme.mutedInk)
-                    .padding(.top, 8)
-                    .padding(.bottom, 4)
+                    .padding(.top, 9)
+                    .padding(.bottom, 5)
 
                 VStack(spacing: 0) {
                     ForEach(Array(benchmarkPairs.enumerated()), id: \.offset) { rowIdx, pair in
@@ -759,28 +774,28 @@ public struct MorningBriefPosterCanvas: View {
                                 .padding(.trailing, 10)
                             Rectangle()
                                 .fill(theme.hairline)
-                                .frame(width: 0.5, height: 24)
+                                .frame(width: 0.5, height: 25)
                             posterBenchmarkCell(asset: pair.1)
                                 .padding(.leading, 10)
                         }
-                        .padding(.vertical, 4.5)
+                        .padding(.vertical, 5.2)
                     }
                 }
 
                 Rectangle()
                     .fill(theme.hairline)
                     .frame(height: 0.5)
-                    .padding(.top, 4)
+                    .padding(.top, 4.5)
 
                 // Borderless Active Divergence Signals
                 Text(l10n.posterKeySignals)
                     .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
                     .tracking(1.3)
                     .foregroundStyle(theme.mutedInk)
-                    .padding(.top, 8)
-                    .padding(.bottom, 5)
+                    .padding(.top, 9)
+                    .padding(.bottom, 5.5)
 
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 5.5) {
                     ForEach(assessment.divergences.prefix(2)) { signal in
                         HStack(spacing: 6) {
                             Circle()
@@ -806,7 +821,7 @@ public struct MorningBriefPosterCanvas: View {
                         }
                     }
                 }
-                .padding(.bottom, 7)
+                .padding(.bottom, 8)
 
                 // Hairline-Separated Next Tier-1 Catalyst Row
                 if let nextEvent {
@@ -823,7 +838,7 @@ public struct MorningBriefPosterCanvas: View {
                             .fixedSize()
                         Text("·")
                             .foregroundStyle(theme.mutedInk)
-                        Text("\(nextEvent.code) \(MacroFormatting.localizedShortDate(nextEvent.date, isChinese: l10n.isChinese))")
+                        Text("\(nextEvent.eyebrowTag) \(MacroFormatting.localizedShortDate(nextEvent.date, isChinese: l10n.isChinese))")
                             .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(theme.primaryInk)
                             .lineLimit(1)
@@ -835,7 +850,7 @@ public struct MorningBriefPosterCanvas: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
-                    .padding(.vertical, 7)
+                    .padding(.vertical, 8)
                 }
 
                 Spacer(minLength: 4)
@@ -844,7 +859,7 @@ public struct MorningBriefPosterCanvas: View {
                 Rectangle()
                     .fill(theme.brandAccent.opacity(0.42))
                     .frame(height: 0.5)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 6.5)
 
                 HStack {
                     Text(l10n.posterDisclaimer)
@@ -861,8 +876,8 @@ public struct MorningBriefPosterCanvas: View {
                         .fixedSize()
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 15)
+            .padding(.horizontal, 19)
+            .padding(.vertical, 16)
         }
         .frame(width: 360, height: 450)
     }

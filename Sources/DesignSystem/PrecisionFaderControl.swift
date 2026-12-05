@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Pure deterministic mathematics for `PrecisionFaderControl`, extracted for strict unit testing.
 public enum PrecisionFaderMath: Sendable {
@@ -62,6 +63,17 @@ public enum PrecisionFaderMath: Sendable {
         return false
     }
 
+    /// Classifies whether a touch vector `(dx, dy)` represents intentional horizontal fader scrubbing
+    /// versus vertical `ScrollView` scrolling (uses a 1.15× horizontal bias so diagonal thumb scrolls
+    /// never accidentally hijack the parent `ScrollView` or nudge shock values).
+    public static func isHorizontalDragIntent(dx: Double, dy: Double) -> Bool {
+        guard dx.isFinite, dy.isFinite else { return false }
+        let absX = abs(dx)
+        let absY = abs(dy)
+        guard absX > 0.0 || absY > 0.0 else { return false }
+        return absX >= absY * 1.15
+    }
+
     /// Steps `value` up (`+1`) or down (`-1`) by `step` for VoiceOver `.accessibilityAdjustableAction`.
     public static func adjusted(
         _ value: Double,
@@ -74,10 +86,108 @@ public enum PrecisionFaderMath: Sendable {
     }
 }
 
+/// ScrollView-friendly UIKit horizontal pan + tap gesture overlay.
+/// Fails immediately in `gestureRecognizerShouldBegin(_:)` on vertical swipes so parent `ScrollView`
+/// scrolling is 100% smooth and never hijacked, while horizontal drags and direct track taps engage instantaneously.
+@MainActor
+private struct HorizontalFaderTouchOverlay: UIViewRepresentable {
+    let onLocationX: (Double) -> Void
+    let onDragStateChanged: (Bool) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: .zero)
+        view.backgroundColor = .clear
+        view.isMultipleTouchEnabled = false
+        view.isAccessibilityElement = false
+
+        context.coordinator.onLocationX = onLocationX
+        context.coordinator.onDragStateChanged = onDragStateChanged
+
+        let pan = UIPanGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handlePan(_:))
+        )
+        pan.maximumNumberOfTouches = 1
+        pan.cancelsTouchesInView = false
+        pan.delegate = context.coordinator
+
+        let tap = UITapGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleTap(_:))
+        )
+        tap.cancelsTouchesInView = false
+        tap.require(toFail: pan)
+
+        view.addGestureRecognizer(pan)
+        view.addGestureRecognizer(tap)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.onLocationX = onLocationX
+        context.coordinator.onDragStateChanged = onDragStateChanged
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var onLocationX: ((Double) -> Void)?
+        var onDragStateChanged: ((Bool) -> Void)?
+
+        override init() {
+            super.init()
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
+                  let view = pan.view else {
+                return true
+            }
+            let velocity = pan.velocity(in: view)
+            let translation = pan.translation(in: view)
+            let dx: Double
+            let dy: Double
+            if hypot(velocity.x, velocity.y) >= 1.0 {
+                dx = Double(velocity.x)
+                dy = Double(velocity.y)
+            } else {
+                dx = Double(translation.x)
+                dy = Double(translation.y)
+            }
+            return PrecisionFaderMath.isHorizontalDragIntent(dx: dx, dy: dy)
+        }
+
+        @objc func handlePan(_ pan: UIPanGestureRecognizer) {
+            guard let view = pan.view else { return }
+            let loc = pan.location(in: view)
+            switch pan.state {
+            case .began:
+                onDragStateChanged?(true)
+                onLocationX?(Double(loc.x))
+            case .changed:
+                onLocationX?(Double(loc.x))
+            case .ended, .cancelled, .failed:
+                onDragStateChanged?(false)
+            default:
+                break
+            }
+        }
+
+        @objc func handleTap(_ tap: UITapGestureRecognizer) {
+            guard tap.state == .ended, let view = tap.view else { return }
+            let loc = tap.location(in: view)
+            onLocationX?(Double(loc.x))
+        }
+    }
+}
+
 /// Swiss-horology machined tactile fader replacing clunky default iOS white-circle `Slider`s.
 /// Uses a unified Anodized Slate trough, calibrated graduation ticks, true mathematical `0` detent notch,
-/// monochrome Satin Champagne Gold active range fill, brushed metallic capsule thumb, mechanical haptics,
-/// and full VoiceOver `.accessibilityAdjustableAction` support.
+/// monochrome Satin Champagne Gold active range fill, brushed metallic capsule thumb, ScrollView-safe
+/// horizontal pan/tap gesture recognition, mechanical haptics, and VoiceOver `.accessibilityAdjustableAction`.
 @MainActor
 public struct PrecisionFaderControl: View {
     @Binding var value: Double
@@ -165,6 +275,7 @@ public struct PrecisionFaderControl: View {
                     )
                     .frame(width: usableWidth, height: trackHeight)
                     .position(x: halfThumb + usableWidth * 0.5, y: midY)
+                    .allowsHitTesting(false)
 
                 // Unified Satin Champagne Gold active range fill (strictly from 0 baseline to current value)
                 if fillWidth > 0.5 {
@@ -178,6 +289,7 @@ public struct PrecisionFaderControl: View {
                         )
                         .frame(width: fillWidth, height: trackHeight)
                         .position(x: fillStartX + fillWidth * 0.5, y: midY)
+                        .allowsHitTesting(false)
                 }
 
                 // Distinct calibrated center/mathematical 0 baseline detent notch
@@ -186,6 +298,7 @@ public struct PrecisionFaderControl: View {
                         .fill(isAtZero ? ObsidianTheme.champagne : Color.white.opacity(0.32))
                         .frame(width: 1.5, height: 11)
                         .position(x: zeroX, y: midY)
+                        .allowsHitTesting(false)
                 }
 
                 // Machined brushed-platinum & champagne capsule thumb (22×14pt)
@@ -218,40 +331,27 @@ public struct PrecisionFaderControl: View {
                 .scaleEffect(isDragging ? 1.07 : 1.0)
                 .position(x: thumbCenterX, y: midY)
                 .animation(ObsidianTheme.horologySpring, value: isDragging)
-            }
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { gesture in
-                        if !isDragging {
-                            isDragging = true
-                        }
-                        let localX = Double(gesture.location.x - halfThumb)
+                .allowsHitTesting(false)
+
+                // ScrollView-safe UIKit horizontal pan + tap gesture overlay
+                HorizontalFaderTouchOverlay(
+                    onLocationX: { locX in
+                        let localX = locX - Double(halfThumb)
                         let nextVal = PrecisionFaderMath.valueForLocation(
                             x: localX,
                             trackWidth: Double(usableWidth),
                             range: range,
                             step: step
                         )
-                        if abs(nextVal - value) >= 1e-9 {
-                            let crossedZero = PrecisionFaderMath.didCrossZero(
-                                from: value,
-                                to: nextVal,
-                                in: range
-                            )
-                            if crossedZero {
-                                HapticsManager.shared.playZeroDetent()
-                            }
-                            value = nextVal
-                            if !crossedZero {
-                                HapticsManager.shared.playSliderDetent(intensity: 0.48, sharpness: 0.80)
-                            }
+                        applySteppedValue(nextVal)
+                    },
+                    onDragStateChanged: { active in
+                        if isDragging != active {
+                            isDragging = active
                         }
                     }
-                    .onEnded { _ in
-                        isDragging = false
-                    }
-            )
+                )
+            }
         }
         .frame(height: 28)
         .accessibilityElement(children: .ignore)
@@ -269,16 +369,19 @@ public struct PrecisionFaderControl: View {
                 return
             }
             let nextVal = PrecisionFaderMath.adjusted(value, direction: stepDir, in: range, step: step)
-            if abs(nextVal - value) >= 1e-9 {
-                let crossedZero = PrecisionFaderMath.didCrossZero(from: value, to: nextVal, in: range)
-                if crossedZero {
-                    HapticsManager.shared.playZeroDetent()
-                }
-                value = nextVal
-                if !crossedZero {
-                    HapticsManager.shared.playSliderDetent(intensity: 0.48, sharpness: 0.80)
-                }
-            }
+            applySteppedValue(nextVal)
+        }
+    }
+
+    private func applySteppedValue(_ nextVal: Double) {
+        guard abs(nextVal - value) >= 1e-9 else { return }
+        let crossedZero = PrecisionFaderMath.didCrossZero(from: value, to: nextVal, in: range)
+        if crossedZero {
+            HapticsManager.shared.playZeroDetent()
+        }
+        value = nextVal
+        if !crossedZero {
+            HapticsManager.shared.playSliderDetent(intensity: 0.48, sharpness: 0.80)
         }
     }
 }

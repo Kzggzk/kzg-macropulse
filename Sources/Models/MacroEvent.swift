@@ -69,6 +69,22 @@ public struct MacroEvent: Identifiable, Codable, Hashable, Sendable {
     public func title(isChinese: Bool) -> String { isChinese ? titleZH : titleEN }
     public func watchNote(isChinese: Bool) -> String { isChinese ? watchNoteZH : watchNoteEN }
     public func prepBullets(isChinese: Bool) -> [String] { isChinese ? prepBulletsZH : prepBulletsEN }
+
+    /// Deduplicated region + code tag (e.g., `US CPI` rather than `US US CPI`, `US FOMC`, `JP BOJ`).
+    public var eyebrowTag: String {
+        let region = countryCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shortCode = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !region.isEmpty else { return shortCode }
+        let upperRegion = region.uppercased()
+        let upperCode = shortCode.uppercased()
+        if upperCode == upperRegion
+            || upperCode.hasPrefix("\(upperRegion) ")
+            || upperCode.hasPrefix("\(upperRegion)·")
+            || upperCode.hasPrefix("\(upperRegion)-") {
+            return shortCode
+        }
+        return "\(region) \(shortCode)"
+    }
 }
 
 public enum MacroEventSchedule: Sendable {

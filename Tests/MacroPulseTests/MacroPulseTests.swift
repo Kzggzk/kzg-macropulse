@@ -1010,6 +1010,71 @@ final class MacroPulseTests: XCTestCase {
         XCTAssertLessThanOrEqual(a, 0.28)
     }
 
+    // MARK: - Wave 3 Luxury Pass 2 (R198-R247) Real-Pixel Remediation Tests
+
+    func testPrecisionFaderMathHorizontalVsVerticalDragIntent() {
+        // Pure vertical scroll swipes & slightly diagonal thumb scrolls MUST yield to ScrollView
+        XCTAssertFalse(PrecisionFaderMath.isHorizontalDragIntent(dx: 0.0, dy: -120.0))
+        XCTAssertFalse(PrecisionFaderMath.isHorizontalDragIntent(dx: 0.0, dy: 90.0))
+        XCTAssertFalse(PrecisionFaderMath.isHorizontalDragIntent(dx: 20.0, dy: -95.0))
+        XCTAssertFalse(PrecisionFaderMath.isHorizontalDragIntent(dx: 30.0, dy: 30.0))
+        XCTAssertFalse(PrecisionFaderMath.isHorizontalDragIntent(dx: 0.0, dy: 0.0))
+        XCTAssertFalse(PrecisionFaderMath.isHorizontalDragIntent(dx: .nan, dy: 10.0))
+
+        // Intentional horizontal fader drags MUST engage immediately
+        XCTAssertTrue(PrecisionFaderMath.isHorizontalDragIntent(dx: 40.0, dy: 0.0))
+        XCTAssertTrue(PrecisionFaderMath.isHorizontalDragIntent(dx: -55.0, dy: 12.0))
+        XCTAssertTrue(PrecisionFaderMath.isHorizontalDragIntent(dx: 25.0, dy: -18.0))
+    }
+
+    func testMacroEventEyebrowTagDeduplicatesCountryPrefix() throws {
+        let cpi = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "us_cpi_2026_12" })
+        let fomc = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "fomc_2026_12" })
+        let boj = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "boj_2026_12" })
+
+        XCTAssertEqual(cpi.eyebrowTag, "US CPI")
+        XCTAssertFalse(cpi.eyebrowTag.contains("US US"))
+        XCTAssertEqual(fomc.eyebrowTag, "US FOMC")
+        XCTAssertEqual(boj.eyebrowTag, "JP BOJ")
+
+        // Verify zero duplicate country prefixes across the entire 26-event calendar
+        for event in MacroEventSchedule.allEvents {
+            let tag = event.eyebrowTag
+            let prefix = event.countryCode.uppercased()
+            XCTAssertFalse(tag.isEmpty)
+            XCTAssertFalse(tag.uppercased().contains("\(prefix) \(prefix)"), "Duplicate country prefix in \(tag)")
+        }
+    }
+
+    func testMacroAssetCompactDisplayNamesFitHeatmapBounds() {
+        let en = L10n(isChinese: false)
+        let zh = L10n(isChinese: true)
+        for asset in MacroAssetID.allCases {
+            let enCompact = en.assetCompactName(asset)
+            let zhCompact = zh.assetCompactName(asset)
+            XCTAssertFalse(enCompact.isEmpty)
+            XCTAssertFalse(zhCompact.isEmpty)
+            XCTAssertLessThanOrEqual(enCompact.count, 14, "\(asset.shortTicker) EN compact name too long: \(enCompact)")
+            XCTAssertLessThanOrEqual(zhCompact.count, 6, "\(asset.shortTicker) ZH compact name too long: \(zhCompact)")
+        }
+    }
+
+    func testPosterThemeSwatchContrastAcrossAllThreeEditions() {
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
+
+        for theme in PosterTheme.allCases {
+            XCTAssertTrue(UIColor(theme.swatchPrimary).getRed(&r, green: &g, blue: &b, alpha: &a))
+            XCTAssertGreaterThan(r + g + b, 0.05, "\(theme.rawValue) swatchPrimary must never be pure #000000")
+            XCTAssertEqual(a, 1.0, accuracy: 0.01)
+
+            XCTAssertTrue(UIColor(theme.swatchAccent).getRed(&r, green: &g, blue: &b, alpha: &a))
+            XCTAssertGreaterThan(r + g + b, 0.5, "\(theme.rawValue) swatchAccent must be crisp and visible")
+        }
+    }
+
     // MARK: - Synthetic Fixture Helper
 
     private func makeSyntheticSnapshot(

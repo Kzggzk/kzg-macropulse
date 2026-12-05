@@ -101,6 +101,37 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         }
     }
 
+    /// Concise display label engineered for 2-column Heatmap tiles with zero ellipsis truncation.
+    public var compactNameEN: String {
+        switch self {
+        case .us10y: return "10Y Treasury"
+        case .dxy: return "US Dollar"
+        case .vix: return "Volatility"
+        case .gold: return "Gold Futures"
+        case .wti: return "WTI Crude"
+        case .ndx: return "Nasdaq 100"
+        case .sox: return "PHLX Semis"
+        case .btc: return "Bitcoin Spot"
+        case .spx: return "S&P 500"
+        case .hstech: return "Hang Seng Tech"
+        }
+    }
+
+    public var compactNameZH: String {
+        switch self {
+        case .us10y: return "美债10年"
+        case .dxy: return "美元指数"
+        case .vix: return "恐慌指数"
+        case .gold: return "黄金期货"
+        case .wti: return "WTI 原油"
+        case .ndx: return "纳斯达克100"
+        case .sox: return "费城半导体"
+        case .btc: return "比特币现货"
+        case .spx: return "标普 500"
+        case .hstech: return "恒生科技"
+        }
+    }
+
     public var category: AssetCategory {
         switch self {
         case .us10y: return .rates

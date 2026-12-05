@@ -118,14 +118,16 @@ final class MacroPulseUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.25)
         attachScreenshot(app: app, named: "\(screenshotPrefix)03_stress_lab")
 
-        // 09 (Wave 2B/2C): Stress Lab Mix Sensitivity + 8x8 Crosshair Correlation Matrix
+        // 09 (Wave 2B/3): Stress Lab Impulse Chart + Mix Sensitivity + 8x8 Crosshair Correlation Matrix
         if captureExtendedWaveScreens {
             let matrixCard = app.descendants(matching: .any)["stress_correlation_matrix"].firstMatch
-            scrollUntilVisible(element: matrixCard, in: app, maxSwipes: 6)
-            if matrixCard.waitForExistence(timeout: 4.0) {
-                Thread.sleep(forTimeInterval: 0.30)
-                attachScreenshot(app: app, named: "\(screenshotPrefix)09_stress_matrix")
-            }
+            scrollUntilVisible(element: matrixCard, in: app, maxSwipes: 8)
+            XCTAssertTrue(
+                matrixCard.waitForExistence(timeout: 4.0) && matrixCard.isHittable,
+                "Stress Lab ScrollView should scroll smoothly past PrecisionFaderControls to reveal 8x8 Correlation Matrix."
+            )
+            Thread.sleep(forTimeInterval: 0.30)
+            attachScreenshot(app: app, named: "\(screenshotPrefix)09_stress_matrix")
         } else {
             resetButton.tap()
         }
@@ -171,13 +173,19 @@ final class MacroPulseUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.25)
         attachScreenshot(app: app, named: "\(screenshotPrefix)05_brief_poster")
 
-        // 07 (Wave 2A/2B): Editorial Ivory Swiss Paper Poster Edition inside Full Preview Sheet
+        // 07 & 10 (Wave 3): Editorial Ivory & Midnight Emerald Museum Poster Editions
         if captureExtendedWaveScreens {
             let ivoryButton = app.buttons["sheet_poster_theme_editorialIvory"]
             if ivoryButton.waitForExistence(timeout: 4.0) {
                 ivoryButton.tap()
                 Thread.sleep(forTimeInterval: 0.30)
                 attachScreenshot(app: app, named: "\(screenshotPrefix)07_poster_ivory")
+            }
+            let emeraldButton = app.buttons["sheet_poster_theme_midnightEmerald"]
+            if emeraldButton.waitForExistence(timeout: 4.0) {
+                emeraldButton.tap()
+                Thread.sleep(forTimeInterval: 0.30)
+                attachScreenshot(app: app, named: "\(screenshotPrefix)10_poster_emerald")
             }
             let goldButton = app.buttons["sheet_poster_theme_obsidianGold"]
             if goldButton.exists {

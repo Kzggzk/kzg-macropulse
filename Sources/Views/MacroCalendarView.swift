@@ -151,7 +151,7 @@ public struct MacroCalendarView: View {
 
                 Spacer(minLength: 8)
 
-                Text("\(event.countryCode) · \(event.code)")
+                Text(event.eyebrowTag)
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .tracking(0.6)
                     .foregroundStyle(ObsidianTheme.textSecondary)
@@ -334,11 +334,14 @@ private struct MacroEventRowCard: View {
                 Text("·")
                     .foregroundStyle(ObsidianTheme.textMuted)
 
-                Text("\(event.countryCode) \(event.code)")
+                Text(event.eyebrowTag)
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
+
+                Text("·")
+                    .foregroundStyle(ObsidianTheme.textMuted)
 
                 Text(event.category.label(isChinese: l10n.isChinese))
                     .font(.system(size: 9, weight: .regular, design: .monospaced))
