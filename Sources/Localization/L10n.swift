@@ -347,7 +347,7 @@ public struct L10n: Hashable, Sendable {
     }
 
     public var simulateCatalystButton: String { text("Simulate", zh: "推演冲击") }
-    public var simulateHeroCatalystButton: String { text("Stress-Test Catalyst", zh: "一键压力推演") }
+    public var simulateHeroCatalystButton: String { text("Stress-Test", zh: "一键压力推演") }
     public var categoryAllFilter: String { text("All Sectors", zh: "全类别") }
 
     public var activeCatalystSourceLabel: String { text("CATALYST SIMULATION", zh: "催化事件推演") }

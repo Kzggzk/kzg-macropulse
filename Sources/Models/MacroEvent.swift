@@ -826,7 +826,7 @@ public enum MacroEventSchedule: Sendable {
                         dxyShockPercent: 2.0
                     ),
                     scenarioTitleEN: "Hawkish Dot-Plot Surprise",
-                    scenarioTitleZH: "FOMC 鹰派点阵图冲击",
+                    scenarioTitleZH: "鹰派点阵图冲击",
                     rationaleEN: "Models a +50 bps median-dot repricing with firmer USD (+2.0%) and equity vol expansion (+6 VIX).",
                     rationaleZH: "模拟点阵图中位数上移推升美债 +50 bps、美元 +2.0% 及波动率走扩（VIX +6）。"
                 )
@@ -839,7 +839,7 @@ public enum MacroEventSchedule: Sendable {
                     dxyShockPercent: 1.5
                 ),
                 scenarioTitleEN: "Hawkish Statement Repricing",
-                scenarioTitleZH: "FOMC 鹰派声明重定价",
+                scenarioTitleZH: "鹰派声明重定价",
                 rationaleEN: "Captures a +35 bps curve shift and tighter dollar funding (+1.5% DXY) on firmer Fed guidance.",
                 rationaleZH: "刻画美联储指引偏鹰触发美债 +35 bps、美元走强 +1.5% 的跨资产紧缩传导。"
             )

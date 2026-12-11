@@ -271,9 +271,9 @@ public struct MacroPulseChangelogSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text(l10n.changelogSheetTitle)
+                    Text(l10n.changelogCardTitle)
                         .font(.system(size: 14, weight: .semibold, design: .default))
-                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .foregroundStyle(ObsidianTheme.textSecondary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(l10n.closeButton) {
