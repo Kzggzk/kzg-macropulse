@@ -69,6 +69,24 @@ final class MacroPulseUITests: XCTestCase {
         XCTAssertTrue(compass.waitForExistence(timeout: 8.0), "Radar regime compass should render immediately on launch.")
         attachScreenshot(app: app, named: "\(screenshotPrefix)01_radar")
 
+        // 11 (v1.01): Radar Factor Attribution Drawer & Regime-Flip Triggers (EN + ZH)
+        let attributionToggle = app.buttons["radar_attribution_toggle"]
+        scrollUntilVisible(element: attributionToggle, in: app, maxSwipes: 3)
+        XCTAssertTrue(attributionToggle.waitForExistence(timeout: 5.0), "Radar attribution toggle should appear inside the KPI ledger card.")
+        attributionToggle.tap()
+
+        let simulateFlipButton = app.buttons["radar_simulate_flip_button"]
+        scrollUntilVisible(element: simulateFlipButton, in: app, maxSwipes: 3)
+        XCTAssertTrue(simulateFlipButton.waitForExistence(timeout: 5.0), "Regime-flip trigger simulate button should appear when attribution drawer is expanded.")
+        Thread.sleep(forTimeInterval: 0.30)
+        attachScreenshot(app: app, named: "\(screenshotPrefix)11_radar_attribution")
+
+        scrollDownUntilVisible(element: attributionToggle, in: app, maxSwipes: 3)
+        if attributionToggle.exists && attributionToggle.isHittable {
+            attributionToggle.tap()
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+
         // 02: Asset Detail Sheet (scroll to US10Y tile and open)
         let us10yTile = app.buttons["asset_tile_US10Y"]
         scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 6)
@@ -158,6 +176,18 @@ final class MacroPulseUITests: XCTestCase {
             }
         }
 
+        // 12 (v1.01): 1-Tap Catalyst Hero -> Stress Lab Simulation Banner (EN + ZH)
+        let heroSimulate = app.buttons["calendar_hero_simulate_button"]
+        scrollDownUntilVisible(element: heroSimulate, in: app, maxSwipes: 4)
+        XCTAssertTrue(heroSimulate.waitForExistence(timeout: 5.0), "Next catalyst hero card should expose 1-tap Stress-Test Catalyst button.")
+        heroSimulate.tap()
+
+        let catalystBanner = app.descendants(matching: .any)["stress_catalyst_banner"].firstMatch
+        scrollDownUntilVisible(element: catalystBanner, in: app, maxSwipes: 4)
+        XCTAssertTrue(catalystBanner.waitForExistence(timeout: 6.0), "Tapping Stress-Test Catalyst should activate Stress Lab with active catalyst banner.")
+        Thread.sleep(forTimeInterval: 0.30)
+        attachScreenshot(app: app, named: "\(screenshotPrefix)12_catalyst_to_stress")
+
         // 05: Brief & Settings Tab + Full Poster Preview (Obsidian Gold)
         let briefTab = app.tabBars.buttons[briefTabLabel]
         XCTAssertTrue(briefTab.waitForExistence(timeout: 5.0))
@@ -194,6 +224,18 @@ final class MacroPulseUITests: XCTestCase {
         }
 
         closePoster.tap()
+
+        // 13 (v1.01): Evolution Log / Changelog Sheet in Settings (EN + ZH)
+        let changelogButton = app.buttons["settings_changelog_button"]
+        scrollUntilVisible(element: changelogButton, in: app, maxSwipes: 12)
+        XCTAssertTrue(changelogButton.waitForExistence(timeout: 5.0), "Settings Evolution Log button should render at bottom of Brief tab.")
+        changelogButton.tap()
+
+        let closeChangelog = app.buttons["changelog_sheet_close"]
+        XCTAssertTrue(closeChangelog.waitForExistence(timeout: 5.0), "MacroPulseChangelogSheet should present cleanly.")
+        Thread.sleep(forTimeInterval: 0.30)
+        attachScreenshot(app: app, named: "\(screenshotPrefix)13_changelog_sheet")
+        closeChangelog.tap()
     }
 
     @MainActor
@@ -210,6 +252,15 @@ final class MacroPulseUITests: XCTestCase {
         var attempts = 0
         while (!element.exists || !element.isHittable) && attempts < maxSwipes {
             app.swipeUp()
+            attempts += 1
+        }
+    }
+
+    @MainActor
+    private func scrollDownUntilVisible(element: XCUIElement, in app: XCUIApplication, maxSwipes: Int) {
+        var attempts = 0
+        while (!element.exists || !element.isHittable) && attempts < maxSwipes {
+            app.swipeDown()
             attempts += 1
         }
     }

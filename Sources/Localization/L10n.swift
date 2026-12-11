@@ -323,5 +323,45 @@ public struct L10n: Hashable, Sendable {
     public var a11yCorrelationCellHint: String { text("Double tap to highlight row and column crosshair and inspect macro linkage.", zh: "轻点两下高亮行列十字定位并查看跨资产宏观传导解析。") }
     public var a11yPosterThemeHint: String { text("Double tap to switch Morning Brief export edition theme.", zh: "轻点两下切换晨报导出卡片的视觉装帧主题。") }
     public var a11yToggleChecklistHint: String { text("Double tap to expand or collapse 3-bullet institutional prep brief.", zh: "轻点两下展开或收起三条机构交易前瞻焦点清单。") }
+
+    // MARK: - v1.01 RPI Cycle 1 (Attribution, Catalyst-to-Stress, Mix Risk & Evolution Log)
+
+    public var factorBreakdownExpand: String { text("Factor Attribution & Flip Triggers", zh: "体制驱动拆解与切换阈值") }
+    public var factorBreakdownCollapse: String { text("Hide Factor Attribution", zh: "收起驱动拆解") }
+    public var attributionHeaderTitle: String { text("QUANTITATIVE FACTOR ATTRIBUTION", zh: "量化因子归因拆解") }
+    public var attributionTapHint: String { text("Tap any KPI or factor row to inspect asset details", zh: "点击指标列或因子行可查看对应资产详情") }
+    public var flipTriggersTitle: String { text("REGIME-FLIP TRIGGERS", zh: "象限切换临界阈值") }
+    public var simulateFlipButton: String { text("Simulate", zh: "推演") }
+    public var pointsUnit: String { text("pts", zh: "分") }
+    public var baselineScoreTag: String { text("BASE", zh: "基准") }
+
+    public func dimensionLabel(_ dim: RegimeScoreDimension) -> String {
+        switch dim {
+        case .liquidity:
+            return text("Liquidity", zh: "流动性")
+        case .growth:
+            return text("Growth", zh: "增长动能")
+        case .stress:
+            return text("Stress", zh: "压力指数")
+        }
+    }
+
+    public var simulateCatalystButton: String { text("Simulate", zh: "推演冲击") }
+    public var simulateHeroCatalystButton: String { text("Stress-Test Catalyst", zh: "一键压力推演") }
+    public var categoryAllFilter: String { text("All Sectors", zh: "全类别") }
+
+    public var activeCatalystSourceLabel: String { text("CATALYST SIMULATION", zh: "催化事件推演") }
+    public var mixRiskDriverTag: String { text("RISK PROFILE", zh: "风险归因") }
+    public var mixSavedLocallyTag: String { text("SAVED", zh: "已持久化") }
+
+    public var changelogCardTitle: String { text("Evolution Log", zh: "版本更新日志") }
+    public var changelogCardSubtitle: String { text("Continuous improvements & model upgrades", zh: "持续进化记录与引擎升级明细") }
+    public var changelogSheetTitle: String { text("MacroPulse Evolution", zh: "宏观脉搏进化日志") }
+    public var changelogSectionSubtitle: String { text("CONTINUOUS RELEASE LEDGER", zh: "持续进化版本记录") }
+    public var changelogLatestBadge: String { text("LATEST", zh: "最新") }
+
+    public var a11yAttributionToggleHint: String { text("Double tap to expand factor attribution breakdown and regime-flip triggers.", zh: "轻点两下展开量化因子归因拆解与象限切换阈值。") }
+    public var a11ySimulateCatalystHint: String { text("Double tap to load this catalyst shock profile into Stress Lab.", zh: "轻点两下将该催化事件的冲击参数载入压力实验室。") }
 }
+
 

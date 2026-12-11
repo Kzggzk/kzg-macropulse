@@ -99,6 +99,7 @@ public enum SnapshotStore: Sendable {
 
     private static let languageStorageKey = "com.kzg.macropulse.language.v1"
     private static let pinnedAssetsStorageKey = "com.kzg.macropulse.pinnedAssets.v1"
+    private static let educationalMixStorageKey = "com.kzg.macropulse.educationalMix.v1"
 
     public static func saveLanguageRaw(_ rawValue: String) {
         UserDefaults.standard.set(rawValue, forKey: languageStorageKey)
@@ -142,6 +143,42 @@ public enum SnapshotStore: Sendable {
         guard let rawList else { return [] }
         var seen = Set<MacroAssetID>()
         return rawList.compactMap { MacroAssetID(rawValue: $0) }.filter { seen.insert($0).inserted }
+    }
+
+    public static func saveEducationalMixWeights(
+        _ weights: [Double],
+        defaults: UserDefaults = .standard
+    ) {
+        guard weights.count == 4,
+              weights.allSatisfy({ $0.isFinite && $0 >= 0.0 }),
+              weights.reduce(0.0, +) > 1e-6 else {
+            return
+        }
+        defaults.set(weights, forKey: educationalMixStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(weights, forKey: educationalMixStorageKey)
+        }
+    }
+
+    public static func loadEducationalMixWeights(
+        defaults: UserDefaults = .standard
+    ) -> [Double]? {
+        let rawArray: [Any]?
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let shared = sharedDefaults.array(forKey: educationalMixStorageKey) {
+            rawArray = shared
+        } else {
+            rawArray = defaults.array(forKey: educationalMixStorageKey)
+        }
+
+        guard let weights = rawArray as? [Double],
+              weights.count == 4,
+              weights.allSatisfy({ $0.isFinite && $0 >= 0.0 }),
+              weights.reduce(0.0, +) > 1e-6 else {
+            return nil
+        }
+        return weights
     }
 
     /// Only accesses the App Group suite when the provisioning container actually exists on this build.

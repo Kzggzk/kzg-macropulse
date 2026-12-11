@@ -152,6 +152,31 @@ public enum EducationalMixBucket: String, CaseIterable, Identifiable, Hashable, 
     case digitalAssets
 
     public var id: String { rawValue }
+
+    public func shortLabel(isChinese: Bool) -> String {
+        switch self {
+        case .equitiesTech: return isChinese ? "权益科技" : "Equities/Tech"
+        case .goldCommodities: return isChinese ? "黄金商品" : "Gold/Cmdty"
+        case .treasuriesCash: return isChinese ? "美债现金" : "Treasuries"
+        case .digitalAssets: return isChinese ? "数字资产" : "Digital"
+        }
+    }
+}
+
+public enum EducationalDrawdownSeverity: String, Codable, Hashable, Sendable {
+    case benign
+    case moderate
+    case elevated
+    case severe
+
+    public func label(isChinese: Bool) -> String {
+        switch self {
+        case .benign: return isChinese ? "温和可控" : "BENIGN"
+        case .moderate: return isChinese ? "轻度回撤" : "MODERATE"
+        case .elevated: return isChinese ? "显著承压" : "ELEVATED"
+        case .severe: return isChinese ? "深度回撤" : "SEVERE"
+        }
+    }
 }
 
 public struct EducationalAssetMix: Codable, Equatable, Hashable, Sendable {
@@ -177,6 +202,26 @@ public struct EducationalAssetMix: Codable, Equatable, Hashable, Sendable {
         self.goldCommodities = max(0.0, goldCommodities)
         self.treasuriesCash = max(0.0, treasuriesCash)
         self.digitalAssets = max(0.0, digitalAssets)
+    }
+
+    public static func loadPersisted(defaults: UserDefaults = .standard) -> EducationalAssetMix {
+        guard let weights = SnapshotStore.loadEducationalMixWeights(defaults: defaults),
+              weights.count == 4 else {
+            return .balancedDefault
+        }
+        return EducationalAssetMix(
+            equitiesTech: weights[0],
+            goldCommodities: weights[1],
+            treasuriesCash: weights[2],
+            digitalAssets: weights[3]
+        ).normalized()
+    }
+
+    public func persist(defaults: UserDefaults = .standard) {
+        SnapshotStore.saveEducationalMixWeights(
+            [equitiesTech, goldCommodities, treasuriesCash, digitalAssets],
+            defaults: defaults
+        )
     }
 
     public var totalWeight: Double {
@@ -256,6 +301,22 @@ public struct EducationalMixSensitivityResult: Hashable, Sendable {
     public let treasuriesContribution: Double
     public let digitalContribution: Double
 
+    public init(
+        normalizedMix: EducationalAssetMix,
+        totalImpactPercent: Double,
+        equitiesContribution: Double,
+        commoditiesContribution: Double,
+        treasuriesContribution: Double,
+        digitalContribution: Double
+    ) {
+        self.normalizedMix = normalizedMix
+        self.totalImpactPercent = totalImpactPercent
+        self.equitiesContribution = equitiesContribution
+        self.commoditiesContribution = commoditiesContribution
+        self.treasuriesContribution = treasuriesContribution
+        self.digitalContribution = digitalContribution
+    }
+
     public func contribution(for bucket: EducationalMixBucket) -> Double {
         switch bucket {
         case .equitiesTech: return equitiesContribution
@@ -263,6 +324,59 @@ public struct EducationalMixSensitivityResult: Hashable, Sendable {
         case .treasuriesCash: return treasuriesContribution
         case .digitalAssets: return digitalContribution
         }
+    }
+
+    public var primaryRiskBucket: EducationalMixBucket? {
+        let ranked = EducationalMixBucket.allCases.map { ($0, contribution(for: $0)) }
+        guard let worst = ranked.min(by: { $0.1 < $1.1 }), worst.1 < -0.05 else {
+            return nil
+        }
+        return worst.0
+    }
+
+    public var bestHedgeBucket: EducationalMixBucket? {
+        let ranked = EducationalMixBucket.allCases.map { ($0, contribution(for: $0)) }
+        guard let best = ranked.max(by: { $0.1 < $1.1 }), best.1 > 0.05 else {
+            return nil
+        }
+        return best.0
+    }
+
+    public var drawdownSeverity: EducationalDrawdownSeverity {
+        if totalImpactPercent <= -4.0 {
+            return .severe
+        } else if totalImpactPercent <= -2.0 {
+            return .elevated
+        } else if totalImpactPercent <= -0.5 {
+            return .moderate
+        } else {
+            return .benign
+        }
+    }
+
+    public func riskSummaryLine(isChinese: Bool) -> String? {
+        let risk = primaryRiskBucket
+        let hedge = bestHedgeBucket
+        guard risk != nil || hedge != nil else { return nil }
+
+        var parts: [String] = []
+        if let risk {
+            let formatted = MacroFormatting.signedPercent(contribution(for: risk), decimals: 1)
+            if isChinese {
+                parts.append("主拖累 \(risk.shortLabel(isChinese: true)) (\(formatted))")
+            } else {
+                parts.append("Primary Drag \(risk.shortLabel(isChinese: false)) (\(formatted))")
+            }
+        }
+        if let hedge {
+            let formatted = MacroFormatting.signedPercent(contribution(for: hedge), decimals: 1)
+            if isChinese {
+                parts.append("最佳缓冲 \(hedge.shortLabel(isChinese: true)) (\(formatted))")
+            } else {
+                parts.append("Best Cushion \(hedge.shortLabel(isChinese: false)) (\(formatted))")
+            }
+        }
+        return parts.joined(separator: " · ")
     }
 }
 

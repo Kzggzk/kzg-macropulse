@@ -1075,7 +1075,773 @@ final class MacroPulseTests: XCTestCase {
         }
     }
 
+    // MARK: - v1.01 RPI Cycle 1 Tests: Attribution, Changelog, Mix Persistence, Risk/Hedge, Catalyst Shocks
+
+    func testRegimeAttributionBaselineExactFactorSumIdentity() {
+        let now = Date(timeIntervalSince1970: 1_796_909_400)
+        let baseline = SnapshotStore.baselineSnapshot(now: now)
+        let assessment = RegimeEngine.evaluate(snapshot: baseline, now: now)
+        let report = RegimeAttributionEngine.analyze(snapshot: baseline, assessment: assessment)
+
+        XCTAssertEqual(report.regime, assessment.regime)
+        XCTAssertEqual(report.liquidityBaseline, 52.0, accuracy: 1e-9)
+
+        let rawLiquidity = report.liquidityBaseline + report.liquidityFactors.reduce(0.0) { $0 + $1.pointsDelta }
+        let rawGrowth = report.growthFactors.reduce(0.0) { $0 + $1.pointsDelta }
+        let rawStress = report.stressFactors.reduce(0.0) { $0 + $1.pointsDelta }
+
+        // Dec-2026 baseline sits strictly interior to clamping bounds on all 3 scores
+        XCTAssertEqual(rawLiquidity, assessment.liquidityScore, accuracy: 1e-9)
+        XCTAssertEqual(rawGrowth, assessment.growthScore, accuracy: 1e-9)
+        XCTAssertEqual(rawStress, assessment.stressScore, accuracy: 1e-9)
+    }
+
+    func testRegimeAttributionAllFourQuadrantsExactSumIdentity() {
+        for (expectedRegime, snapshot) in makeQuadrantSnapshots() {
+            let assessment = RegimeEngine.evaluate(snapshot: snapshot)
+            XCTAssertEqual(assessment.regime, expectedRegime)
+
+            let report = RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
+            XCTAssertEqual(report.regime, expectedRegime)
+            XCTAssertEqual(report.liquidityBaseline, 52.0, accuracy: 1e-9)
+
+            let rawLiquidity = report.liquidityBaseline + report.liquidityFactors.reduce(0.0) { $0 + $1.pointsDelta }
+            let clampedLiquidity = min(max(rawLiquidity, 0.0), 100.0)
+            XCTAssertEqual(clampedLiquidity, assessment.liquidityScore, accuracy: 1e-9)
+
+            let rawGrowth = report.growthFactors.reduce(0.0) { $0 + $1.pointsDelta }
+            let clampedGrowth = min(max(rawGrowth, -100.0), 100.0)
+            XCTAssertEqual(clampedGrowth, assessment.growthScore, accuracy: 1e-9)
+
+            let rawStress = report.stressFactors.reduce(0.0) { $0 + $1.pointsDelta }
+            let clampedStress = min(max(rawStress, 0.0), 100.0)
+            XCTAssertEqual(clampedStress, assessment.stressScore, accuracy: 1e-9)
+        }
+    }
+
+    func testRegimeAttributionFactorsSortedDescendingByMagnitude() {
+        let snapshots = [SnapshotStore.baselineSnapshot()] + makeQuadrantSnapshots().map(\.1)
+        for snapshot in snapshots {
+            let assessment = RegimeEngine.evaluate(snapshot: snapshot)
+            let report = RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
+
+            for dimension in RegimeScoreDimension.allCases {
+                let factors = report.factors(for: dimension)
+                for idx in 1..<factors.count {
+                    XCTAssertGreaterThanOrEqual(
+                        abs(factors[idx - 1].pointsDelta) + 1e-12,
+                        abs(factors[idx].pointsDelta),
+                        "Factors for \(dimension.rawValue) must be sorted descending by |pointsDelta|"
+                    )
+                }
+            }
+        }
+    }
+
+    func testRegimeAttributionFactorCountsMetadataAndObservedTags() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        let assessment = RegimeEngine.evaluate(snapshot: baseline)
+        let report = RegimeAttributionEngine.analyze(snapshot: baseline, assessment: assessment)
+
+        XCTAssertEqual(report.liquidityFactors.count, 5)
+        XCTAssertEqual(report.growthFactors.count, 6)
+        XCTAssertEqual(report.stressFactors.count, 4)
+
+        let allFactors = report.liquidityFactors + report.growthFactors + report.stressFactors
+        XCTAssertEqual(Set(allFactors.map(\.id)).count, allFactors.count)
+
+        for factor in allFactors {
+            XCTAssertFalse(factor.labelEN.isEmpty)
+            XCTAssertFalse(factor.labelZH.isEmpty)
+            XCTAssertNotEqual(factor.label(isChinese: false), factor.label(isChinese: true))
+            XCTAssertFalse(factor.observedTag.isEmpty)
+            XCTAssertTrue(factor.pointsDelta.isFinite)
+        }
+
+        let us10yLiq = report.liquidityFactors.first { $0.asset == .us10y }
+        XCTAssertEqual(us10yLiq?.observedTag, "5.08%")
+        let dxyLiq = report.liquidityFactors.first { $0.asset == .dxy }
+        XCTAssertEqual(dxyLiq?.observedTag, "105.2")
+        let vixLiq = report.liquidityFactors.first { $0.asset == .vix }
+        XCTAssertEqual(vixLiq?.observedTag, "20.1")
+    }
+
+    func testRegimeAttributionEmptySnapshotUsesFallbackMetricsIdentically() {
+        let now = Date(timeIntervalSince1970: 1_796_909_400)
+        let emptySnapshot = MarketSnapshot(
+            quotes: [],
+            updatedAt: now,
+            freshness: .baseline,
+            liveCount: 0,
+            totalCount: 0
+        )
+        let baselineSnapshot = SnapshotStore.baselineSnapshot(now: now)
+
+        let emptyAssessment = RegimeEngine.evaluate(snapshot: emptySnapshot, now: now)
+        let baselineAssessment = RegimeEngine.evaluate(snapshot: baselineSnapshot, now: now)
+        let emptyReport = RegimeAttributionEngine.analyze(snapshot: emptySnapshot, assessment: emptyAssessment)
+        let baselineReport = RegimeAttributionEngine.analyze(snapshot: baselineSnapshot, assessment: baselineAssessment)
+
+        XCTAssertEqual(emptyReport.regime, baselineReport.regime)
+        XCTAssertEqual(emptyReport.liquidityFactors.count, baselineReport.liquidityFactors.count)
+        XCTAssertEqual(
+            emptyReport.liquidityFactors.reduce(0.0) { $0 + $1.pointsDelta },
+            baselineReport.liquidityFactors.reduce(0.0) { $0 + $1.pointsDelta },
+            accuracy: 1e-9
+        )
+        XCTAssertEqual(
+            emptyReport.growthFactors.reduce(0.0) { $0 + $1.pointsDelta },
+            baselineReport.growthFactors.reduce(0.0) { $0 + $1.pointsDelta },
+            accuracy: 1e-9
+        )
+        XCTAssertEqual(
+            emptyReport.stressFactors.reduce(0.0) { $0 + $1.pointsDelta },
+            baselineReport.stressFactors.reduce(0.0) { $0 + $1.pointsDelta },
+            accuracy: 1e-9
+        )
+    }
+
+    func testRegimeAttributionFlipTriggersExcludeCurrentAndSortClosestFirst() {
+        let snapshots = [SnapshotStore.baselineSnapshot()] + makeQuadrantSnapshots().map(\.1)
+        for snapshot in snapshots {
+            let assessment = RegimeEngine.evaluate(snapshot: snapshot)
+            let report = RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
+
+            XCTAssertEqual(report.flipTriggers.count, 3)
+            XCTAssertEqual(report.primaryFlipTrigger, report.flipTriggers.first)
+            XCTAssertFalse(report.flipTriggers.contains { $0.targetRegime == assessment.regime })
+            XCTAssertEqual(Set(report.flipTriggers.map(\.targetRegime)).count, 3)
+            XCTAssertEqual(Set(report.flipTriggers.map(\.id)).count, 3)
+
+            let distances = report.flipTriggers.map { hypot($0.liquidityGap / 50.0, $0.growthGap / 100.0) }
+            for idx in 1..<distances.count {
+                XCTAssertLessThanOrEqual(distances[idx - 1], distances[idx] + 1e-12)
+            }
+        }
+    }
+
+    func testRegimeAttributionFlipTriggerGapSignsAcrossAllQuadrants() {
+        let snapshots = [SnapshotStore.baselineSnapshot()] + makeQuadrantSnapshots().map(\.1)
+        for snapshot in snapshots {
+            let assessment = RegimeEngine.evaluate(snapshot: snapshot)
+            let report = RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
+
+            for trigger in report.flipTriggers {
+                let targetNeedsEasy = (trigger.targetRegime == .expansion || trigger.targetRegime == .stagflation)
+                let targetNeedsGrowth = (trigger.targetRegime == .expansion || trigger.targetRegime == .reflation)
+
+                if targetNeedsEasy {
+                    XCTAssertGreaterThanOrEqual(trigger.liquidityGap, 0.0)
+                } else {
+                    XCTAssertLessThanOrEqual(trigger.liquidityGap, 0.0)
+                }
+
+                if targetNeedsGrowth {
+                    XCTAssertGreaterThanOrEqual(trigger.growthGap, 0.0)
+                } else {
+                    XCTAssertLessThanOrEqual(trigger.growthGap, 0.0)
+                }
+
+                XCTAssertTrue(abs(trigger.liquidityGap) > 0.0 || abs(trigger.growthGap) > 0.0)
+            }
+        }
+    }
+
+    func testRegimeAttributionFlipTriggersBilingualLiveBenchmarkCopy() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        let assessment = RegimeEngine.evaluate(snapshot: baseline)
+        let report = RegimeAttributionEngine.analyze(snapshot: baseline, assessment: assessment)
+
+        for trigger in report.flipTriggers {
+            XCTAssertFalse(trigger.headlineEN.isEmpty)
+            XCTAssertFalse(trigger.headlineZH.isEmpty)
+            XCTAssertFalse(trigger.conditionEN.isEmpty)
+            XCTAssertFalse(trigger.conditionZH.isEmpty)
+            XCTAssertNotEqual(trigger.headline(isChinese: false), trigger.headline(isChinese: true))
+            XCTAssertNotEqual(trigger.condition(isChinese: false), trigger.condition(isChinese: true))
+            XCTAssertTrue((-150.0...150.0).contains(trigger.suggestedRateBps))
+            XCTAssertTrue((-40.0...60.0).contains(trigger.suggestedOilPct))
+            XCTAssertTrue((-10.0...35.0).contains(trigger.suggestedVixPts))
+            XCTAssertTrue((-10.0...10.0).contains(trigger.suggestedDxyPct))
+        }
+    }
+
+    func testRegimeAttributionPrimaryFlipTriggerMovesStressEngineTowardTarget() throws {
+        let snapshots = [SnapshotStore.baselineSnapshot()] + makeQuadrantSnapshots().map(\.1)
+        for snapshot in snapshots {
+            let assessment = RegimeEngine.evaluate(snapshot: snapshot)
+            let report = RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
+            let primary = try XCTUnwrap(report.primaryFlipTrigger)
+
+            let shocks = ShockParameters(
+                rateShockBps: primary.suggestedRateBps,
+                oilShockPercent: primary.suggestedOilPct,
+                vixShockPoints: primary.suggestedVixPts,
+                dxyShockPercent: primary.suggestedDxyPct
+            )
+            XCTAssertFalse(shocks.isNeutral)
+
+            let sim = StressEngine.simulate(snapshot: snapshot, shocks: shocks)
+            if primary.liquidityGap > 0.0 {
+                XCTAssertGreaterThan(sim.projectedRegime.liquidityScore, assessment.liquidityScore)
+            } else if primary.liquidityGap < 0.0 {
+                XCTAssertLessThan(sim.projectedRegime.liquidityScore, assessment.liquidityScore)
+            }
+            if primary.growthGap > 0.0 {
+                XCTAssertGreaterThan(sim.projectedRegime.growthScore, assessment.growthScore)
+            } else if primary.growthGap < 0.0 {
+                XCTAssertLessThan(sim.projectedRegime.growthScore, assessment.growthScore)
+            }
+            XCTAssertEqual(sim.projectedRegime.regime, primary.targetRegime)
+        }
+    }
+
+    func testRegimeAttributionAllFlipTriggersReachTargetQuadrantsInStressEngine() {
+        let snapshots = [SnapshotStore.baselineSnapshot()] + makeQuadrantSnapshots().map(\.1)
+        for snapshot in snapshots {
+            let assessment = RegimeEngine.evaluate(snapshot: snapshot)
+            let report = RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
+
+            for trigger in report.flipTriggers {
+                let shocks = ShockParameters(
+                    rateShockBps: trigger.suggestedRateBps,
+                    oilShockPercent: trigger.suggestedOilPct,
+                    vixShockPoints: trigger.suggestedVixPts,
+                    dxyShockPercent: trigger.suggestedDxyPct
+                )
+                let sim = StressEngine.simulate(snapshot: snapshot, shocks: shocks)
+                XCTAssertEqual(
+                    sim.projectedRegime.regime,
+                    trigger.targetRegime,
+                    "Expected \(assessment.regime.rawValue) -> \(trigger.targetRegime.rawValue) flip trigger to reach target quadrant"
+                )
+            }
+        }
+    }
+
+    func testRegimeAttributionReportCodableRoundTrip() throws {
+        let baseline = SnapshotStore.baselineSnapshot()
+        let assessment = RegimeEngine.evaluate(snapshot: baseline)
+        let original = RegimeAttributionEngine.analyze(snapshot: baseline, assessment: assessment)
+
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(RegimeAttributionReport.self, from: data)
+        XCTAssertEqual(decoded, original)
+    }
+
+    func testRegimeScoreDimensionCaseIterableAndFactorsAccessor() {
+        XCTAssertEqual(RegimeScoreDimension.allCases, [.liquidity, .growth, .stress])
+        XCTAssertEqual(RegimeScoreDimension.liquidity.id, "liquidity")
+        XCTAssertEqual(RegimeScoreDimension.growth.id, "growth")
+        XCTAssertEqual(RegimeScoreDimension.stress.id, "stress")
+
+        let baseline = SnapshotStore.baselineSnapshot()
+        let assessment = RegimeEngine.evaluate(snapshot: baseline)
+        let report = RegimeAttributionEngine.analyze(snapshot: baseline, assessment: assessment)
+
+        XCTAssertEqual(report.factors(for: .liquidity), report.liquidityFactors)
+        XCTAssertEqual(report.factors(for: .growth), report.growthFactors)
+        XCTAssertEqual(report.factors(for: .stress), report.stressFactors)
+    }
+
+    func testMacroPulseChangelogCurrentVersionAndReleaseOrder() throws {
+        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.01")
+        XCTAssertGreaterThanOrEqual(MacroPulseChangelog.releases.count, 2)
+
+        let latest = try XCTUnwrap(MacroPulseChangelog.releases.first)
+        XCTAssertEqual(latest.version, "1.01")
+        XCTAssertEqual(latest.releaseDate, "2026-12-11")
+        XCTAssertEqual(latest.highlights.count, 4)
+
+        let launch = try XCTUnwrap(MacroPulseChangelog.releases.first { $0.version == "1.00" })
+        XCTAssertEqual(launch.releaseDate, "2026-12-09")
+        XCTAssertFalse(launch.highlights.isEmpty)
+    }
+
+    func testMacroPulseChangelogBilingualNonEmptyAndUniqueIDs() {
+        let releaseIDs = MacroPulseChangelog.releases.map(\.id)
+        XCTAssertEqual(Set(releaseIDs).count, releaseIDs.count)
+
+        var allBulletIDs: [String] = []
+        for release in MacroPulseChangelog.releases {
+            XCTAssertFalse(release.version.isEmpty)
+            XCTAssertFalse(release.releaseDate.isEmpty)
+            XCTAssertFalse(release.summaryEN.isEmpty)
+            XCTAssertFalse(release.summaryZH.isEmpty)
+            XCTAssertNotEqual(release.summary(isChinese: false), release.summary(isChinese: true))
+            XCTAssertFalse(release.highlights.isEmpty)
+
+            for bullet in release.highlights {
+                allBulletIDs.append(bullet.id)
+                XCTAssertFalse(bullet.tagEN.isEmpty)
+                XCTAssertFalse(bullet.tagZH.isEmpty)
+                XCTAssertFalse(bullet.titleEN.isEmpty)
+                XCTAssertFalse(bullet.titleZH.isEmpty)
+                XCTAssertFalse(bullet.detailEN.isEmpty)
+                XCTAssertFalse(bullet.detailZH.isEmpty)
+                XCTAssertNotEqual(bullet.tag(isChinese: false), bullet.tag(isChinese: true))
+                XCTAssertNotEqual(bullet.title(isChinese: false), bullet.title(isChinese: true))
+                XCTAssertNotEqual(bullet.detail(isChinese: false), bullet.detail(isChinese: true))
+            }
+        }
+        XCTAssertEqual(Set(allBulletIDs).count, allBulletIDs.count)
+    }
+
+    func testMacroPulseChangelogCodableRoundTrip() throws {
+        let data = try JSONEncoder().encode(MacroPulseChangelog.releases)
+        let decoded = try JSONDecoder().decode([ChangelogRelease].self, from: data)
+        XCTAssertEqual(decoded, MacroPulseChangelog.releases)
+    }
+
+    func testSnapshotStoreEducationalMixPersistenceRoundTrip() throws {
+        let suiteName = "com.kzg.macropulse.tests.mixstore.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+
+        let weights = [55.0, 15.0, 20.0, 10.0]
+        SnapshotStore.saveEducationalMixWeights(weights, defaults: defaults)
+
+        let loaded = try XCTUnwrap(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+        XCTAssertEqual(loaded.count, 4)
+        for idx in 0..<4 {
+            XCTAssertEqual(loaded[idx], weights[idx], accuracy: 1e-9)
+        }
+    }
+
+    func testSnapshotStoreEducationalMixRejectsInvalidAndCorruptedPayloads() throws {
+        let suiteName = "com.kzg.macropulse.tests.mixcorrupt.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let storageKey = "com.kzg.macropulse.educationalMix.v1"
+
+        // Save guard rejects wrong length, negative, zero-sum, NaN, infinity
+        SnapshotStore.saveEducationalMixWeights([50.0, 50.0], defaults: defaults)
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+
+        SnapshotStore.saveEducationalMixWeights([-10.0, 50.0, 30.0, 30.0], defaults: defaults)
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+
+        SnapshotStore.saveEducationalMixWeights([0.0, 0.0, 0.0, 0.0], defaults: defaults)
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+
+        SnapshotStore.saveEducationalMixWeights([Double.nan, 25.0, 25.0, 25.0], defaults: defaults)
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+
+        SnapshotStore.saveEducationalMixWeights([Double.infinity, 25.0, 25.0, 25.0], defaults: defaults)
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+
+        // Direct UserDefaults corruption rejects malformed types, wrong lengths, negatives, zero sum
+        defaults.set("corrupted_string", forKey: storageKey)
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+
+        defaults.set([50.0, 50.0, 0.0], forKey: storageKey)
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+
+        defaults.set([20.0, 20.0, 20.0, 20.0, 20.0], forKey: storageKey)
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+
+        defaults.set([-5.0, 45.0, 30.0, 30.0], forKey: storageKey)
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+
+        defaults.set([0.0, 0.0, 0.0, 0.0], forKey: storageKey)
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+    }
+
+    func testEducationalAssetMixPersistAndLoadPersistedRoundTrip() throws {
+        let suiteName = "com.kzg.macropulse.tests.mixmodel.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let customMix = EducationalAssetMix(
+            equitiesTech: 25.0,
+            goldCommodities: 35.0,
+            treasuriesCash: 30.0,
+            digitalAssets: 10.0
+        )
+        customMix.persist(defaults: defaults)
+
+        let restored = EducationalAssetMix.loadPersisted(defaults: defaults)
+        XCTAssertEqual(restored.equitiesTech, 25.0, accuracy: 1e-9)
+        XCTAssertEqual(restored.goldCommodities, 35.0, accuracy: 1e-9)
+        XCTAssertEqual(restored.treasuriesCash, 30.0, accuracy: 1e-9)
+        XCTAssertEqual(restored.digitalAssets, 10.0, accuracy: 1e-9)
+        XCTAssertEqual(restored.totalWeight, 100.0, accuracy: 1e-9)
+    }
+
+    func testEducationalAssetMixLoadPersistedFallsBackToBalancedDefault() throws {
+        let suiteName = "com.kzg.macropulse.tests.mixfallback.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        XCTAssertEqual(EducationalAssetMix.loadPersisted(defaults: defaults), .balancedDefault)
+
+        defaults.set([-25.0, 50.0, 50.0, 25.0], forKey: "com.kzg.macropulse.educationalMix.v1")
+        XCTAssertEqual(EducationalAssetMix.loadPersisted(defaults: defaults), .balancedDefault)
+    }
+
+    func testEducationalAssetMixLoadPersistedNormalizesUnnormalizedWeights() throws {
+        let suiteName = "com.kzg.macropulse.tests.mixnorm.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        SnapshotStore.saveEducationalMixWeights([2.0, 1.0, 1.0, 0.0], defaults: defaults)
+        let restored = EducationalAssetMix.loadPersisted(defaults: defaults)
+        XCTAssertEqual(restored.totalWeight, 100.0, accuracy: 1e-9)
+        XCTAssertEqual(restored.equitiesTech, 50.0, accuracy: 1e-9)
+        XCTAssertEqual(restored.goldCommodities, 25.0, accuracy: 1e-9)
+        XCTAssertEqual(restored.treasuriesCash, 25.0, accuracy: 1e-9)
+        XCTAssertEqual(restored.digitalAssets, 0.0, accuracy: 1e-9)
+    }
+
+    func testEducationalMixSensitivityPrimaryRiskAndBestHedgeBuckets() {
+        let result = EducationalMixSensitivityResult(
+            normalizedMix: .balancedDefault,
+            totalImpactPercent: -3.2,
+            equitiesContribution: -4.1,
+            commoditiesContribution: 0.4,
+            treasuriesContribution: 1.8,
+            digitalContribution: -1.3
+        )
+        XCTAssertEqual(result.primaryRiskBucket, .equitiesTech)
+        XCTAssertEqual(result.bestHedgeBucket, .treasuriesCash)
+        XCTAssertEqual(result.drawdownSeverity, .elevated)
+    }
+
+    func testEducationalMixSensitivityNeutralAndBoundaryThresholds() {
+        let neutral = EducationalMixSensitivityResult(
+            normalizedMix: .balancedDefault,
+            totalImpactPercent: 0.0,
+            equitiesContribution: 0.0,
+            commoditiesContribution: 0.0,
+            treasuriesContribution: 0.0,
+            digitalContribution: 0.0
+        )
+        XCTAssertNil(neutral.primaryRiskBucket)
+        XCTAssertNil(neutral.bestHedgeBucket)
+        XCTAssertEqual(neutral.drawdownSeverity, .benign)
+        XCTAssertNil(neutral.riskSummaryLine(isChinese: false))
+        XCTAssertNil(neutral.riskSummaryLine(isChinese: true))
+
+        // Exact ±0.05 boundary must remain nil (strict inequality < -0.05 / > 0.05)
+        let boundary = EducationalMixSensitivityResult(
+            normalizedMix: .balancedDefault,
+            totalImpactPercent: 0.0,
+            equitiesContribution: -0.05,
+            commoditiesContribution: 0.05,
+            treasuriesContribution: 0.0,
+            digitalContribution: 0.0
+        )
+        XCTAssertNil(boundary.primaryRiskBucket)
+        XCTAssertNil(boundary.bestHedgeBucket)
+
+        // Just beyond ±0.05 triggers both buckets
+        let beyond = EducationalMixSensitivityResult(
+            normalizedMix: .balancedDefault,
+            totalImpactPercent: 0.0,
+            equitiesContribution: -0.06,
+            commoditiesContribution: 0.06,
+            treasuriesContribution: 0.0,
+            digitalContribution: 0.0
+        )
+        XCTAssertEqual(beyond.primaryRiskBucket, .equitiesTech)
+        XCTAssertEqual(beyond.bestHedgeBucket, .goldCommodities)
+    }
+
+    func testEducationalDrawdownSeverityExactThresholdClassification() {
+        let samples: [(Double, EducationalDrawdownSeverity)] = [
+            (-8.5, .severe),
+            (-4.0, .severe),
+            (-3.99, .elevated),
+            (-2.0, .elevated),
+            (-1.99, .moderate),
+            (-0.5, .moderate),
+            (-0.49, .benign),
+            (0.0, .benign),
+            (3.2, .benign)
+        ]
+
+        for (impact, expected) in samples {
+            let res = EducationalMixSensitivityResult(
+                normalizedMix: .balancedDefault,
+                totalImpactPercent: impact,
+                equitiesContribution: impact,
+                commoditiesContribution: 0.0,
+                treasuriesContribution: 0.0,
+                digitalContribution: 0.0
+            )
+            XCTAssertEqual(res.drawdownSeverity, expected, "Impact \(impact) expected \(expected.rawValue)")
+            XCTAssertFalse(expected.label(isChinese: false).isEmpty)
+            XCTAssertFalse(expected.label(isChinese: true).isEmpty)
+            XCTAssertNotEqual(expected.label(isChinese: false), expected.label(isChinese: true))
+        }
+    }
+
+    func testEducationalMixRiskSummaryLineBilingualVariants() throws {
+        // Both drag and cushion
+        let mixed = EducationalMixSensitivityResult(
+            normalizedMix: .balancedDefault,
+            totalImpactPercent: -2.4,
+            equitiesContribution: -3.5,
+            commoditiesContribution: -0.2,
+            treasuriesContribution: 1.3,
+            digitalContribution: 0.0
+        )
+        let mixedEN = try XCTUnwrap(mixed.riskSummaryLine(isChinese: false))
+        let mixedZH = try XCTUnwrap(mixed.riskSummaryLine(isChinese: true))
+        XCTAssertTrue(mixedEN.contains("Primary Drag"))
+        XCTAssertTrue(mixedEN.contains("Best Cushion"))
+        XCTAssertTrue(mixedZH.contains("主拖累"))
+        XCTAssertTrue(mixedZH.contains("最佳缓冲"))
+
+        // Drag only (no positive hedge)
+        let dragOnly = EducationalMixSensitivityResult(
+            normalizedMix: .balancedDefault,
+            totalImpactPercent: -5.0,
+            equitiesContribution: -3.0,
+            commoditiesContribution: -1.0,
+            treasuriesContribution: -0.5,
+            digitalContribution: -0.5
+        )
+        let dragEN = try XCTUnwrap(dragOnly.riskSummaryLine(isChinese: false))
+        let dragZH = try XCTUnwrap(dragOnly.riskSummaryLine(isChinese: true))
+        XCTAssertTrue(dragEN.contains("Primary Drag"))
+        XCTAssertFalse(dragEN.contains("Best Cushion"))
+        XCTAssertTrue(dragZH.contains("主拖累"))
+        XCTAssertFalse(dragZH.contains("最佳缓冲"))
+
+        // Cushion only (all positive)
+        let cushionOnly = EducationalMixSensitivityResult(
+            normalizedMix: .balancedDefault,
+            totalImpactPercent: 4.5,
+            equitiesContribution: 2.5,
+            commoditiesContribution: 0.8,
+            treasuriesContribution: 0.6,
+            digitalContribution: 0.6
+        )
+        let cushionEN = try XCTUnwrap(cushionOnly.riskSummaryLine(isChinese: false))
+        let cushionZH = try XCTUnwrap(cushionOnly.riskSummaryLine(isChinese: true))
+        XCTAssertFalse(cushionEN.contains("Primary Drag"))
+        XCTAssertTrue(cushionEN.contains("Best Cushion"))
+        XCTAssertFalse(cushionZH.contains("主拖累"))
+        XCTAssertTrue(cushionZH.contains("最佳缓冲"))
+    }
+
+    func testEducationalMixIntegrationWithInstitutionalStressPresets() {
+        let snapshot = SnapshotStore.baselineSnapshot()
+
+        // Liquidity Flush (preset[2]): Equities drag hardest, Treasuries cushion
+        let flushSim = StressEngine.simulate(snapshot: snapshot, shocks: StressEngine.presets[2].shocks)
+        let flushMix = StressEngine.simulateEducationalMix(mix: .balancedDefault, simulation: flushSim)
+        XCTAssertEqual(flushMix.drawdownSeverity, .severe)
+        XCTAssertEqual(flushMix.primaryRiskBucket, .equitiesTech)
+        XCTAssertEqual(flushMix.bestHedgeBucket, .treasuriesCash)
+        XCTAssertNotNil(flushMix.riskSummaryLine(isChinese: false))
+        XCTAssertNotNil(flushMix.riskSummaryLine(isChinese: true))
+
+        // Oil Supply Shock (preset[1]): Equities drag, Gold/Commodities cushion
+        let oilSim = StressEngine.simulate(snapshot: snapshot, shocks: StressEngine.presets[1].shocks)
+        let oilMix = StressEngine.simulateEducationalMix(mix: .balancedDefault, simulation: oilSim)
+        XCTAssertEqual(oilMix.drawdownSeverity, .severe)
+        XCTAssertEqual(oilMix.primaryRiskBucket, .equitiesTech)
+        XCTAssertEqual(oilMix.bestHedgeBucket, .goldCommodities)
+
+        // Soft-Landing Pivot (preset[3]): Benign rally, no primary drag
+        let pivotSim = StressEngine.simulate(snapshot: snapshot, shocks: StressEngine.presets[3].shocks)
+        let pivotMix = StressEngine.simulateEducationalMix(mix: .balancedDefault, simulation: pivotSim)
+        XCTAssertEqual(pivotMix.drawdownSeverity, .benign)
+        XCTAssertNil(pivotMix.primaryRiskBucket)
+        XCTAssertEqual(pivotMix.bestHedgeBucket, .equitiesTech)
+    }
+
+    func testMacroEventShockProfilesNonNeutralBilingualAndBounds() {
+        for event in MacroEventSchedule.allEvents {
+            let profile = event.shockProfile
+            XCTAssertFalse(profile.shocks.isNeutral, "\(event.id) shockProfile must not be neutral")
+            XCTAssertFalse(profile.scenarioTitleEN.isEmpty)
+            XCTAssertFalse(profile.scenarioTitleZH.isEmpty)
+            XCTAssertFalse(profile.rationaleEN.isEmpty)
+            XCTAssertFalse(profile.rationaleZH.isEmpty)
+            XCTAssertNotEqual(profile.scenarioTitle(isChinese: false), profile.scenarioTitle(isChinese: true))
+            XCTAssertNotEqual(profile.rationale(isChinese: false), profile.rationale(isChinese: true))
+            XCTAssertTrue((-150.0...150.0).contains(profile.shocks.rateShockBps))
+            XCTAssertTrue((-40.0...60.0).contains(profile.shocks.oilShockPercent))
+            XCTAssertTrue((-10.0...35.0).contains(profile.shocks.vixShockPoints))
+            XCTAssertTrue((-10.0...10.0).contains(profile.shocks.dxyShockPercent))
+        }
+    }
+
+    func testMacroEventShockProfilesEmpiricallyDifferentiatedByEventCode() throws {
+        let fomcDotPlot = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "fomc_2026_12" })
+        let fomcPlain = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "fomc_2027_01" })
+        let cpi = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "us_cpi_2026_12" })
+        let nfp = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "us_nfp_2027_01" })
+        let boj = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "boj_2026_12" })
+        let ecb = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "ecb_2026_12" })
+        let nvda = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "nvda_q4_fy27" })
+        let tsm = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "tsmc_q4_2026" })
+
+        // FOMC SEP/Dot Plot carries larger rate & vol impulse than interim statement meetings
+        XCTAssertGreaterThan(fomcDotPlot.shockProfile.shocks.rateShockBps, fomcPlain.shockProfile.shocks.rateShockBps)
+        XCTAssertGreaterThan(fomcDotPlot.shockProfile.shocks.vixShockPoints, fomcPlain.shockProfile.shocks.vixShockPoints)
+
+        // CPI & NFP hot surprises lift yields and DXY
+        XCTAssertGreaterThan(cpi.shockProfile.shocks.rateShockBps, 0.0)
+        XCTAssertGreaterThan(cpi.shockProfile.shocks.dxyShockPercent, 0.0)
+        XCTAssertGreaterThan(nfp.shockProfile.shocks.rateShockBps, 0.0)
+
+        // BOJ hawkish carry unwind drives negative DXY (yen surge) & elevated VIX
+        XCTAssertLessThan(boj.shockProfile.shocks.dxyShockPercent, 0.0)
+        XCTAssertGreaterThan(boj.shockProfile.shocks.vixShockPoints, 0.0)
+
+        // ECB dovish divergence widens transatlantic rate spread (+DXY, -global yields)
+        XCTAssertLessThan(ecb.shockProfile.shocks.rateShockBps, 0.0)
+        XCTAssertGreaterThan(ecb.shockProfile.shocks.dxyShockPercent, 0.0)
+
+        // NVDA & TSMC are volatility-driven earnings shocks with flight-to-safety rate easing
+        XCTAssertGreaterThan(nvda.shockProfile.shocks.vixShockPoints, tsm.shockProfile.shocks.vixShockPoints)
+        XCTAssertLessThan(nvda.shockProfile.shocks.rateShockBps, 0.0)
+        XCTAssertLessThan(tsm.shockProfile.shocks.rateShockBps, 0.0)
+    }
+
+    func testMacroEventShockProfilesSimulateCleanlyAndCodableRoundTrip() throws {
+        let snapshot = SnapshotStore.baselineSnapshot()
+        for event in MacroEventSchedule.allEvents {
+            let sim = StressEngine.simulate(snapshot: snapshot, shocks: event.shockProfile.shocks)
+            XCTAssertNotNil(sim.hardestHit)
+            XCTAssertNotNil(sim.topBeneficiary)
+            for impulse in sim.impulses {
+                XCTAssertTrue(impulse.projectedPrice.isFinite)
+                XCTAssertGreaterThan(impulse.projectedPrice, 0.0)
+            }
+        }
+
+        let sample = try XCTUnwrap(MacroEventSchedule.allEvents.first)
+        let data = try JSONEncoder().encode(sample.shockProfile)
+        let decoded = try JSONDecoder().decode(CatalystShockProfile.self, from: data)
+        XCTAssertEqual(decoded, sample.shockProfile)
+    }
+
+    func testMacroEventScheduleCategoryAndCombinedTierFiltering() {
+        let reference = Date(timeIntervalSince1970: 1_796_000_000) // Early Dec 2026
+        let all = MacroEventSchedule.upcomingEvents(from: reference, tierFilter: nil, categoryFilter: nil)
+
+        var categorySum = 0
+        for category in EventCategory.allCases {
+            let filtered = MacroEventSchedule.upcomingEvents(from: reference, tierFilter: nil, categoryFilter: category)
+            XCTAssertFalse(filtered.isEmpty, "Category \(category.rawValue) should have upcoming events")
+            XCTAssertTrue(filtered.allSatisfy { $0.category == category })
+            categorySum += filtered.count
+        }
+        XCTAssertEqual(categorySum, all.count)
+
+        let tier1CentralBank = MacroEventSchedule.upcomingEvents(
+            from: reference,
+            tierFilter: .tier1,
+            categoryFilter: .centralBank
+        )
+        XCTAssertFalse(tier1CentralBank.isEmpty)
+        XCTAssertTrue(tier1CentralBank.allSatisfy { $0.tier == .tier1 && $0.category == .centralBank })
+
+        let tier2Earnings = MacroEventSchedule.upcomingEvents(
+            from: reference,
+            tierFilter: .tier2,
+            categoryFilter: .earnings
+        )
+        XCTAssertFalse(tier2Earnings.isEmpty)
+        XCTAssertTrue(tier2Earnings.allSatisfy { $0.tier == .tier2 && $0.category == .earnings })
+    }
+
+    func testMacroEventSchedulePost2027FallbackPreservesCategoryAndTierFilters() {
+        let future2029 = Date(timeIntervalSince1970: 1_861_920_000) // Jan 1, 2029 (past 2027)
+
+        let fallbackAll = MacroEventSchedule.upcomingEvents(from: future2029, tierFilter: nil, categoryFilter: nil)
+        XCTAssertEqual(fallbackAll.count, MacroEventSchedule.allEvents.count)
+
+        let fallbackInflation = MacroEventSchedule.upcomingEvents(
+            from: future2029,
+            tierFilter: nil,
+            categoryFilter: .inflation
+        )
+        XCTAssertFalse(fallbackInflation.isEmpty)
+        XCTAssertTrue(fallbackInflation.allSatisfy { $0.category == .inflation })
+
+        let fallbackTier1Earnings = MacroEventSchedule.upcomingEvents(
+            from: future2029,
+            tierFilter: .tier1,
+            categoryFilter: .earnings
+        )
+        XCTAssertFalse(fallbackTier1Earnings.isEmpty)
+        XCTAssertTrue(fallbackTier1Earnings.allSatisfy { $0.tier == .tier1 && $0.category == .earnings })
+
+        // Tier 2 + Labor has 0 events in schedule; must stay empty cleanly without leaking other events
+        let emptyCombo = MacroEventSchedule.upcomingEvents(
+            from: future2029,
+            tierFilter: .tier2,
+            categoryFilter: .labor
+        )
+        XCTAssertTrue(emptyCombo.isEmpty)
+    }
+
     // MARK: - Synthetic Fixture Helper
+
+    private func makeQuadrantSnapshots() -> [(MacroRegime, MarketSnapshot)] {
+        let expansion = makeSyntheticSnapshot(
+            us10y: (3.60, -0.05, -6.0),
+            dxy: (98.5, -0.4, -3.5),
+            vix: (13.2, -0.8, -12.0),
+            gold: (3850.0, 22.0, 6.0),
+            wti: (74.0, 0.3, 1.0),
+            ndx: (29200.0, 320.0, 8.5),
+            sox: (11200.0, 180.0, 12.0),
+            btc: (82000.0, 2100.0, 18.0),
+            spx: (7850.0, 58.0, 6.5),
+            hstech: (4.35, 0.08, 9.0)
+        )
+        let reflation = makeSyntheticSnapshot(
+            us10y: (5.25, 0.09, 7.0),
+            dxy: (106.8, 0.5, 4.0),
+            vix: (17.0, 0.2, 2.0),
+            gold: (3550.0, -18.0, -3.5),
+            wti: (86.0, 1.2, 7.0),
+            ndx: (28600.0, 140.0, 4.8),
+            sox: (10950.0, 110.0, 7.2),
+            btc: (61000.0, -400.0, -4.0),
+            spx: (7690.0, 35.0, 4.2),
+            hstech: (3.55, 0.02, 2.0)
+        )
+        let stagflation = makeSyntheticSnapshot(
+            us10y: (3.45, -0.04, -5.0),
+            dxy: (98.2, -0.3, -2.5),
+            vix: (22.5, 0.9, 15.0),
+            gold: (4150.0, 45.0, 9.5),
+            wti: (106.0, 4.5, 22.0),
+            ndx: (25100.0, -290.0, -7.5),
+            sox: (8600.0, -170.0, -10.5),
+            btc: (69000.0, 300.0, 4.0),
+            spx: (6920.0, -68.0, -6.2),
+            hstech: (3.15, -0.09, -8.0)
+        )
+        let panicFlush = makeSyntheticSnapshot(
+            us10y: (5.35, 0.14, 9.0),
+            dxy: (107.4, 0.8, 5.2),
+            vix: (31.5, 4.2, 48.0),
+            gold: (3480.0, -45.0, -6.0),
+            wti: (79.0, -2.1, -7.0),
+            ndx: (24200.0, -520.0, -11.5),
+            sox: (8100.0, -290.0, -15.0),
+            btc: (44000.0, -3200.0, -28.0),
+            spx: (6750.0, -130.0, -8.8),
+            hstech: (2.95, -0.14, -14.0)
+        )
+        return [
+            (.expansion, expansion),
+            (.reflation, reflation),
+            (.stagflation, stagflation),
+            (.panicFlush, panicFlush)
+        ]
+    }
 
     private func makeSyntheticSnapshot(
         us10y: (Double, Double, Double),

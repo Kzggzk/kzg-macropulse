@@ -48,6 +48,36 @@ public struct EventVolatilityBar: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+public struct CatalystShockProfile: Codable, Hashable, Sendable {
+    public let shocks: ShockParameters
+    public let scenarioTitleEN: String
+    public let scenarioTitleZH: String
+    public let rationaleEN: String
+    public let rationaleZH: String
+
+    public init(
+        shocks: ShockParameters,
+        scenarioTitleEN: String,
+        scenarioTitleZH: String,
+        rationaleEN: String,
+        rationaleZH: String
+    ) {
+        self.shocks = shocks
+        self.scenarioTitleEN = scenarioTitleEN
+        self.scenarioTitleZH = scenarioTitleZH
+        self.rationaleEN = rationaleEN
+        self.rationaleZH = rationaleZH
+    }
+
+    public func scenarioTitle(isChinese: Bool) -> String {
+        isChinese ? scenarioTitleZH : scenarioTitleEN
+    }
+
+    public func rationale(isChinese: Bool) -> String {
+        isChinese ? rationaleZH : rationaleEN
+    }
+}
+
 public struct MacroEvent: Identifiable, Codable, Hashable, Sendable {
     public let id: String
     public let code: String
@@ -65,6 +95,7 @@ public struct MacroEvent: Identifiable, Codable, Hashable, Sendable {
     public let assetVolBenchmarks: [EventVolatilityBar]
     public let prepBulletsEN: [String]
     public let prepBulletsZH: [String]
+    public let shockProfile: CatalystShockProfile
 
     public func title(isChinese: Bool) -> String { isChinese ? titleZH : titleEN }
     public func watchNote(isChinese: Bool) -> String { isChinese ? watchNoteZH : watchNoteEN }
@@ -479,20 +510,26 @@ public enum MacroEventSchedule: Sendable {
 
     public static func upcomingEvents(
         from now: Date = Date(),
-        tierFilter: EventTier? = nil
+        tierFilter: EventTier? = nil,
+        categoryFilter: EventCategory? = nil
     ) -> [MacroEvent] {
         // Keep events up to 2 hours after start so active releases remain visible briefly
         let cutoff = now.addingTimeInterval(-7_200)
         let upcoming = allEvents.filter { event in
             let matchesTime = event.date >= cutoff
             let matchesTier = tierFilter == nil || event.tier == tierFilter
-            return matchesTime && matchesTier
+            let matchesCategory = categoryFilter == nil || event.category == categoryFilter
+            return matchesTime && matchesTier && matchesCategory
         }
         if !upcoming.isEmpty {
             return upcoming
         }
         // Fallback if device clock is set past 2027: still show filtered schedule cleanly
-        return allEvents.filter { tierFilter == nil || $0.tier == tierFilter }
+        return allEvents.filter { event in
+            let matchesTier = tierFilter == nil || event.tier == tierFilter
+            let matchesCategory = categoryFilter == nil || event.category == categoryFilter
+            return matchesTier && matchesCategory
+        }
     }
 
     private static func event(
@@ -526,6 +563,7 @@ public enum MacroEventSchedule: Sendable {
         let resolvedDate = components.date ?? Date(timeIntervalSince1970: 1_796_909_400)
         let profile = volatilityProfile(code: code, tier: tier, titleEN: titleEN, assets: assets)
         let prep = institutionalPrepBullets(code: code, titleEN: titleEN)
+        let shock = catalystShockProfile(code: code, tier: tier, titleEN: titleEN)
 
         return MacroEvent(
             id: id,
@@ -543,7 +581,8 @@ public enum MacroEventSchedule: Sendable {
             volatilityIntensity: profile.overall,
             assetVolBenchmarks: profile.bars,
             prepBulletsEN: prep.en,
-            prepBulletsZH: prep.zh
+            prepBulletsZH: prep.zh,
+            shockProfile: shock
         )
     }
 
@@ -766,6 +805,150 @@ public enum MacroEventSchedule: Sendable {
                     "利率与美元第一反应：紧盯数据公布后 15 分钟内美债收益率与美元指数方向。",
                     "跨资产共振验证：确认权益与波动率是否与债市定价发出同向宏观信号。"
                 ]
+            )
+        }
+    }
+
+    private static func catalystShockProfile(
+        code: String,
+        tier: EventTier,
+        titleEN: String
+    ) -> CatalystShockProfile {
+        switch code {
+        case "FOMC":
+            let hasDotPlot = titleEN.contains("Dot Plot") || titleEN.contains("SEP")
+            if hasDotPlot {
+                return CatalystShockProfile(
+                    shocks: ShockParameters(
+                        rateShockBps: 50,
+                        oilShockPercent: 4,
+                        vixShockPoints: 6,
+                        dxyShockPercent: 2.0
+                    ),
+                    scenarioTitleEN: "Hawkish Dot-Plot Surprise",
+                    scenarioTitleZH: "FOMC 鹰派点阵图冲击",
+                    rationaleEN: "Models a +50 bps median-dot repricing with firmer USD (+2.0%) and equity vol expansion (+6 VIX).",
+                    rationaleZH: "模拟点阵图中位数上移推升美债 +50 bps、美元 +2.0% 及波动率走扩（VIX +6）。"
+                )
+            }
+            return CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: 35,
+                    oilShockPercent: 2,
+                    vixShockPoints: 4,
+                    dxyShockPercent: 1.5
+                ),
+                scenarioTitleEN: "Hawkish Statement Repricing",
+                scenarioTitleZH: "FOMC 鹰派声明重定价",
+                rationaleEN: "Captures a +35 bps curve shift and tighter dollar funding (+1.5% DXY) on firmer Fed guidance.",
+                rationaleZH: "刻画美联储指引偏鹰触发美债 +35 bps、美元走强 +1.5% 的跨资产紧缩传导。"
+            )
+        case "US CPI":
+            return CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: 45,
+                    oilShockPercent: 6,
+                    vixShockPoints: 5,
+                    dxyShockPercent: 2.0
+                ),
+                scenarioTitleEN: "Hot Core CPI Print",
+                scenarioTitleZH: "美国 CPI 超预期升温",
+                rationaleEN: "Simulates sticky supercore inflation lifting US 10Y +45 bps, DXY +2.0%, and compressing long-duration tech & gold.",
+                rationaleZH: "模拟核心服务通胀超预期，推升美债 +45 bps 与美元 +2.0%，压制科技估值与黄金。"
+            )
+        case "US NFP":
+            return CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: 35,
+                    oilShockPercent: 4,
+                    vixShockPoints: 3,
+                    dxyShockPercent: 1.5
+                ),
+                scenarioTitleEN: "Hot Payrolls & Wage Surprise",
+                scenarioTitleZH: "非农就业与时薪超预期",
+                rationaleEN: "Models resilient hiring & wage acceleration lifting yields (+35 bps) and USD (+1.5%) while testing equity multiples.",
+                rationaleZH: "模拟强劲就业与时薪增速推升利率 +35 bps、美元 +1.5%，检验权益估值承压幅度。"
+            )
+        case "BOJ":
+            let vixBump: Double = tier == .tier1 ? 7.0 : 5.0
+            let rateBump: Double = tier == .tier1 ? 25.0 : 20.0
+            return CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: rateBump,
+                    oilShockPercent: -4,
+                    vixShockPoints: vixBump,
+                    dxyShockPercent: -2.5
+                ),
+                scenarioTitleEN: "Hawkish BOJ & Yen Carry Unwind",
+                scenarioTitleZH: "日央行鹰派与日元套息平仓",
+                rationaleEN: "Models a yen surge (-2.5% DXY), global term-premium lift (+\(Int(rateBump)) bps), and cross-asset vol spillover (+\(Int(vixBump)) VIX).",
+                rationaleZH: "模拟日元急升（美元 -2.5%）、全球长端期限溢价上行（+\(Int(rateBump)) bps）与跨资产波动外溢（VIX +\(Int(vixBump))）。"
+            )
+        case "CORE PCE":
+            let rateBump: Double = tier == .tier1 ? 30.0 : 25.0
+            return CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: rateBump,
+                    oilShockPercent: 4,
+                    vixShockPoints: 4,
+                    dxyShockPercent: 1.5
+                ),
+                scenarioTitleEN: "Sticky Core PCE Surprise",
+                scenarioTitleZH: "核心 PCE 通胀粘性冲击",
+                rationaleEN: "Captures a +0.1% Core PCE upside beat pushing 10Y yields +\(Int(rateBump)) bps higher into thinner month-end liquidity.",
+                rationaleZH: "刻画核心 PCE 超预期 0.1 个百分点引发的美债 +\(Int(rateBump)) bps 与温和波动率抬升。"
+            )
+        case "ECB":
+            return CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: -20,
+                    oilShockPercent: -2,
+                    vixShockPoints: 2,
+                    dxyShockPercent: 2.0
+                ),
+                scenarioTitleEN: "Dovish ECB Policy Divergence",
+                scenarioTitleZH: "欧央行鸽派与欧美利差走阔",
+                rationaleEN: "Simulates wider transatlantic rate spreads lifting DXY +2.0% while easing global sovereign yields (-20 bps).",
+                rationaleZH: "模拟欧美利差走阔推升美元指数 +2.0%，同时缓和全球主权债利率压力（-20 bps）。"
+            )
+        case "NVDA":
+            return CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: -15,
+                    oilShockPercent: -4,
+                    vixShockPoints: 9,
+                    dxyShockPercent: 1.0
+                ),
+                scenarioTitleEN: "AI CapEx Volatility Shock",
+                scenarioTitleZH: "AI 算力指引波动率冲击",
+                rationaleEN: "Stress-tests a guidance miss driving a +9 pt VIX expansion, high-beta SOX/NDX de-risking, and safe-haven bond bid.",
+                rationaleZH: "测试算力指引不及预期触发 VIX +9 点走扩、半导体/纳指去杠杆及美债避险回流。"
+            )
+        case "TSM":
+            return CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: -10,
+                    oilShockPercent: -2,
+                    vixShockPoints: 6,
+                    dxyShockPercent: 1.0
+                ),
+                scenarioTitleEN: "Foundry CapEx Caution Pulse",
+                scenarioTitleZH: "晶圆资本开支谨慎冲击",
+                rationaleEN: "Simulates cautious CoWoS/CapEx commentary lifting VIX +6 pts and weighing on global semiconductor & Asia tech beta.",
+                rationaleZH: "模拟先进封装与资本开支措辞趋谨慎，引发 VIX +6 点并压制全球半导体与亚洲科技弹性。"
+            )
+        default:
+            return CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: 25,
+                    oilShockPercent: 4,
+                    vixShockPoints: 4,
+                    dxyShockPercent: 1.0
+                ),
+                scenarioTitleEN: "Macro Catalyst Repricing",
+                scenarioTitleZH: "宏观催化预期差重定价",
+                rationaleEN: "Baseline macro surprise stress test combining +25 bps rate repricing, +1.0% DXY strength, and +4 VIX expansion.",
+                rationaleZH: "基准宏观预期差压力测试：模拟利率 +25 bps、美元 +1.0% 与波动率走扩（VIX +4）。"
             )
         }
     }

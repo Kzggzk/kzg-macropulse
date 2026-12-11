@@ -39,15 +39,19 @@ public final class MacroPulseViewModel: ObservableObject {
         }
     }
 
-    // Radar v2 display & Watchlist Pinning
+    // Radar v2 display, Watchlist Pinning & v1.01 Factor Attribution
     @Published public var radarDisplayMode: RadarDisplayMode = .grid
     @Published public var radarMetricPeriod: RadarMetricPeriod = .oneDay
     @Published public var pinnedAssets: [MacroAssetID] = []
+    @Published public var selectedAttributionDimension: RegimeScoreDimension = .liquidity
+    @Published public var isAttributionExpanded: Bool = false
 
-    // Stress Lab v2 state (4-factor + Custom Scenarios + Educational Mix)
+    // Stress Lab v2 state (4-factor + Custom Scenarios + Educational Mix + Catalyst Simulation)
     @Published public var shocks: ShockParameters = .neutral
     @Published public var activePresetID: String? = nil
     @Published public var activeCustomScenarioID: String? = nil
+    @Published public var activeCatalystTitle: String? = nil
+    @Published public var activeCatalystRationale: String? = nil
     @Published public var savedScenarios: [SavedStressScenario] = []
     @Published public var educationalMix: EducationalAssetMix = .balancedDefault
     @Published public var selectedCorrRow: MacroAssetID = .us10y
@@ -55,11 +59,13 @@ public final class MacroPulseViewModel: ObservableObject {
 
     // Calendar state
     @Published public var eventTierFilter: EventTier? = nil
+    @Published public var eventCategoryFilter: EventCategory? = nil
     @Published public var scheduledEventIDs: Set<String> = []
     @Published public var notificationBanner: String? = nil
 
-    // Brief Poster Studio v2
+    // Brief Poster Studio v2 & Evolution Log
     @Published public var showBriefPosterPreview: Bool = false
+    @Published public var showChangelogSheet: Bool = false
     @Published public var posterTheme: PosterTheme = .obsidianGold
 
     private let dataService: MacroDataService
@@ -83,6 +89,7 @@ public final class MacroPulseViewModel: ObservableObject {
         self.assessment = RegimeEngine.evaluate(snapshot: startSnapshot)
         self.pinnedAssets = SnapshotStore.loadPinnedAssets()
         self.savedScenarios = CustomScenarioStore.load()
+        self.educationalMix = EducationalAssetMix.loadPersisted()
     }
 
     public static func resolveInitialLanguage(arguments: [String], storedRaw: String?) -> AppLanguage {
@@ -143,6 +150,10 @@ public final class MacroPulseViewModel: ObservableObject {
         SnapshotStore.savePinnedAssets(pinnedAssets)
     }
 
+    public var regimeAttribution: RegimeAttributionReport {
+        RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
+    }
+
     public var simulation: StressSimulationResult {
         StressEngine.simulate(snapshot: snapshot, shocks: shocks)
     }
@@ -156,7 +167,10 @@ public final class MacroPulseViewModel: ObservableObject {
     }
 
     public var filteredEvents: [MacroEvent] {
-        MacroEventSchedule.upcomingEvents(tierFilter: eventTierFilter)
+        MacroEventSchedule.upcomingEvents(
+            tierFilter: eventTierFilter,
+            categoryFilter: eventCategoryFilter
+        )
     }
 
     public var nextMajorEvent: MacroEvent? {
@@ -227,12 +241,63 @@ public final class MacroPulseViewModel: ObservableObject {
         selectedAsset = asset
     }
 
+    public func selectAttributionDimension(_ dimension: RegimeScoreDimension) {
+        HapticsManager.shared.playSelection()
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+            if isAttributionExpanded && selectedAttributionDimension == dimension {
+                isAttributionExpanded = false
+            } else {
+                selectedAttributionDimension = dimension
+                isAttributionExpanded = true
+            }
+        }
+    }
+
+    public func toggleAttributionDrawer() {
+        HapticsManager.shared.playSelection()
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+            isAttributionExpanded.toggle()
+        }
+    }
+
+    public func applyCatalystShock(_ event: MacroEvent) {
+        HapticsManager.shared.playPresetSnap()
+        let profile = event.shockProfile
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+            shocks = profile.shocks
+            activePresetID = nil
+            activeCustomScenarioID = nil
+            activeCatalystTitle = "\(event.eyebrowTag) · \(profile.scenarioTitle(isChinese: l10n.isChinese))"
+            activeCatalystRationale = profile.rationale(isChinese: l10n.isChinese)
+            selectedTab = .stress
+        }
+    }
+
+    public func applyFlipTriggerShock(_ trigger: RegimeFlipTrigger) {
+        HapticsManager.shared.playPresetSnap()
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+            shocks = ShockParameters(
+                rateShockBps: trigger.suggestedRateBps,
+                oilShockPercent: trigger.suggestedOilPct,
+                vixShockPoints: trigger.suggestedVixPts,
+                dxyShockPercent: trigger.suggestedDxyPct
+            )
+            activePresetID = nil
+            activeCustomScenarioID = nil
+            activeCatalystTitle = trigger.headline(isChinese: l10n.isChinese)
+            activeCatalystRationale = trigger.condition(isChinese: l10n.isChinese)
+            selectedTab = .stress
+        }
+    }
+
     public func applyPreset(_ preset: StressScenarioPreset) {
         HapticsManager.shared.playPresetSnap()
         withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
             shocks = preset.shocks
             activePresetID = preset.id
             activeCustomScenarioID = nil
+            activeCatalystTitle = nil
+            activeCatalystRationale = nil
         }
     }
 
@@ -242,6 +307,8 @@ public final class MacroPulseViewModel: ObservableObject {
             shocks = scenario.shocks
             activePresetID = nil
             activeCustomScenarioID = scenario.id
+            activeCatalystTitle = nil
+            activeCatalystRationale = nil
         }
     }
 
@@ -278,6 +345,8 @@ public final class MacroPulseViewModel: ObservableObject {
             shocks = .neutral
             activePresetID = nil
             activeCustomScenarioID = nil
+            activeCatalystTitle = nil
+            activeCatalystRationale = nil
         }
     }
 
@@ -287,6 +356,8 @@ public final class MacroPulseViewModel: ObservableObject {
         shocks.rateShockBps = clamped
         activePresetID = nil
         activeCustomScenarioID = nil
+        activeCatalystTitle = nil
+        activeCatalystRationale = nil
         HapticsManager.shared.playSliderDetent(intensity: 0.55, sharpness: 0.78)
     }
 
@@ -296,6 +367,8 @@ public final class MacroPulseViewModel: ObservableObject {
         shocks.oilShockPercent = clamped
         activePresetID = nil
         activeCustomScenarioID = nil
+        activeCatalystTitle = nil
+        activeCatalystRationale = nil
         HapticsManager.shared.playSliderDetent(intensity: 0.52, sharpness: 0.75)
     }
 
@@ -305,6 +378,8 @@ public final class MacroPulseViewModel: ObservableObject {
         shocks.vixShockPoints = clamped
         activePresetID = nil
         activeCustomScenarioID = nil
+        activeCatalystTitle = nil
+        activeCatalystRationale = nil
         HapticsManager.shared.playSliderDetent(intensity: 0.60, sharpness: 0.84)
     }
 
@@ -314,6 +389,8 @@ public final class MacroPulseViewModel: ObservableObject {
         shocks.dxyShockPercent = clamped
         activePresetID = nil
         activeCustomScenarioID = nil
+        activeCatalystTitle = nil
+        activeCatalystRationale = nil
         HapticsManager.shared.playSliderDetent(intensity: 0.56, sharpness: 0.80)
     }
 
@@ -321,6 +398,7 @@ public final class MacroPulseViewModel: ObservableObject {
         let current = educationalMix.weight(for: bucket)
         guard abs(newWeight - current) >= 0.5 else { return }
         educationalMix = educationalMix.updating(bucket, to: newWeight)
+        educationalMix.persist()
         HapticsManager.shared.playSliderDetent(intensity: 0.42, sharpness: 0.82)
     }
 
@@ -329,6 +407,7 @@ public final class MacroPulseViewModel: ObservableObject {
         withAnimation(.spring(response: 0.30, dampingFraction: 0.85)) {
             educationalMix = .balancedDefault
         }
+        educationalMix.persist()
     }
 
     public func selectPosterTheme(_ theme: PosterTheme) {

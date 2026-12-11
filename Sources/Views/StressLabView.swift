@@ -20,47 +20,123 @@ public struct StressLabView: View {
 
     public var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    headerRow
-                    scenarioPresetsStrip
-                    if !viewModel.savedScenarios.isEmpty {
-                        savedScenariosStrip
-                    }
-                    if horizontalSizeClass == .regular {
-                        HStack(alignment: .top, spacing: 16) {
-                            shockSlidersCard
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(spacing: 20) {
+                        Color.clear
+                            .frame(height: 0)
+                            .id("stress_lab_top")
+                        headerRow
+                        scenarioPresetsStrip
+                        if !viewModel.savedScenarios.isEmpty {
+                            savedScenariosStrip
+                        }
+                        if let catalystTitle = viewModel.activeCatalystTitle {
+                            activeCatalystBanner(
+                                title: catalystTitle,
+                                rationale: viewModel.activeCatalystRationale
+                            )
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
+                        if horizontalSizeClass == .regular {
+                            HStack(alignment: .top, spacing: 16) {
+                                shockSlidersCard
+                                    .frame(maxWidth: .infinity)
+                                VStack(spacing: 16) {
+                                    regimeTransitionCard
+                                    educationalMixSimulatorCard
+                                }
                                 .frame(maxWidth: .infinity)
-                            VStack(spacing: 16) {
-                                regimeTransitionCard
-                                educationalMixSimulatorCard
                             }
-                            .frame(maxWidth: .infinity)
-                        }
-                        HStack(alignment: .top, spacing: 16) {
+                            HStack(alignment: .top, spacing: 16) {
+                                impulseBarChartCard
+                                    .frame(maxWidth: .infinity)
+                                correlationMatrixCard
+                                    .frame(maxWidth: .infinity)
+                            }
+                        } else {
+                            shockSlidersCard
+                            regimeTransitionCard
                             impulseBarChartCard
-                                .frame(maxWidth: .infinity)
+                            educationalMixSimulatorCard
                             correlationMatrixCard
-                                .frame(maxWidth: .infinity)
                         }
-                    } else {
-                        shockSlidersCard
-                        regimeTransitionCard
-                        impulseBarChartCard
-                        educationalMixSimulatorCard
-                        correlationMatrixCard
+                        educationalDisclaimerCard
                     }
-                    educationalDisclaimerCard
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
+                    .padding(.bottom, 44)
+                    .frame(maxWidth: horizontalSizeClass == .regular ? 1080 : .infinity)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 44)
-                .frame(maxWidth: horizontalSizeClass == .regular ? 1080 : .infinity)
-                .frame(maxWidth: .infinity)
+                .background(ObsidianTheme.bgDeep.ignoresSafeArea())
+                .onChange(of: viewModel.activeCatalystTitle) { _, newValue in
+                    guard newValue != nil else { return }
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        scrollProxy.scrollTo("stress_lab_top", anchor: .top)
+                    }
+                }
             }
-            .background(ObsidianTheme.bgDeep.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
+    }
+
+    // MARK: - Active Catalyst / Regime-Flip Simulation Banner
+
+    private func activeCatalystBanner(title: String, rationale: String?) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .center, spacing: 8) {
+                HStack(spacing: 5.5) {
+                    Circle()
+                        .fill(ObsidianTheme.champagne)
+                        .frame(width: 5.5, height: 5.5)
+                    Text(l10n.activeCatalystSourceLabel)
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .tracking(0.95)
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 6)
+
+                Button {
+                    viewModel.resetShocks()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                        .frame(width: 26, height: 26)
+                        .background(ObsidianTheme.milledGraphite, in: Circle())
+                        .overlay(Circle().strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityLabel(l10n.resetButton)
+            }
+
+            Text(title)
+                .font(.system(size: 14.5, weight: .semibold, design: .default))
+                .tracking(-0.2)
+                .foregroundStyle(ObsidianTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let rationale, !rationale.isEmpty {
+                Text(rationale)
+                    .font(.system(size: 12, weight: .regular))
+                    .lineSpacing(2.5)
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .obsidianCard(
+            padding: 15,
+            cornerRadius: 18,
+            accentBorder: ObsidianTheme.champagne.opacity(0.50),
+            background: ObsidianTheme.anodizedSlate
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stress_catalyst_banner")
     }
 
     // MARK: - Minimal Institutional Header
@@ -716,10 +792,28 @@ public struct StressLabView: View {
             } label: {
                 HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(l10n.mixSimulatorTitle)
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .tracking(0.9)
-                            .foregroundStyle(ObsidianTheme.champagne)
+                        HStack(spacing: 6) {
+                            Text(l10n.mixSimulatorTitle)
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .tracking(0.85)
+                                .foregroundStyle(ObsidianTheme.champagne)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.80)
+
+                            Text(l10n.mixSavedLocallyTag)
+                                .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                                .tracking(0.4)
+                                .foregroundStyle(ObsidianTheme.textMuted)
+                                .padding(.horizontal, 5.5)
+                                .padding(.vertical, 1.5)
+                                .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+                                )
+                                .fixedSize()
+                        }
+
                         Text(l10n.mixSimulatorSubtitle)
                             .font(.system(size: 10, weight: .regular))
                             .foregroundStyle(ObsidianTheme.textMuted)
@@ -771,6 +865,39 @@ public struct StressLabView: View {
                 }
             }
             .frame(height: 3.5)
+
+            if let riskSummary = mixResult.riskSummaryLine(isChinese: l10n.isChinese) {
+                let severityTint = drawdownSeverityColor(mixResult.drawdownSeverity)
+
+                HStack(spacing: 7) {
+                    Text(mixResult.drawdownSeverity.label(isChinese: l10n.isChinese))
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .tracking(0.4)
+                        .foregroundStyle(severityTint)
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 2.5)
+                        .background(severityTint.opacity(0.12), in: Capsule(style: .continuous))
+                        .fixedSize()
+
+                    Text(riskSummary)
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.76)
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6.5)
+                .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+                )
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(l10n.mixRiskDriverTag): \(mixResult.drawdownSeverity.label(isChinese: l10n.isChinese)), \(riskSummary)")
+                .accessibilityIdentifier("stress_mix_risk_strip")
+            }
 
             if isMixExpanded {
                 VStack(alignment: .leading, spacing: 12) {
@@ -835,6 +962,15 @@ public struct StressLabView: View {
             }
         }
         .obsidianCard(padding: 18, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    private func drawdownSeverityColor(_ severity: EducationalDrawdownSeverity) -> Color {
+        switch severity {
+        case .severe: return ObsidianTheme.crimson
+        case .elevated: return ObsidianTheme.crimson.opacity(0.90)
+        case .moderate: return ObsidianTheme.champagne
+        case .benign: return ObsidianTheme.emerald
+        }
     }
 
     private func mixFaderRow(

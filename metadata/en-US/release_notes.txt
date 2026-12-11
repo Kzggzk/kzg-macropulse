@@ -1,1 +1,7 @@
-Initial release of MacroPulse: 4-Quadrant Macro Regime Compass, 10-Asset Live Pulse, Interactive Stress Lab with 8×8 Correlation Matrix, 2026–2027 Catalyst Calendar, 1080×1350 Morning Brief PNG Exporter, Home & Lock Screen Widgets, and instant English / Simplified Chinese switching.
+MacroPulse 1.01 adds deeper regime attribution and faster catalyst workflows:
+
+• Regime Attribution & Flip Triggers: Tap Liquidity, Growth, or Stress on Radar to view ranked factor drivers and simulate quadrant-flip thresholds in one tap.
+• Catalyst Stress-Testing & Filters: Filter events by Central Bank, Inflation, Labor, or Semi Earnings and load any catalyst's shock profile into Stress Lab.
+• Persistent Mix & Risk Profile: Educational mix weights now save locally with live drawdown severity and hedge callouts.
+• Evolution Log: Inspect version history directly in Settings.
+

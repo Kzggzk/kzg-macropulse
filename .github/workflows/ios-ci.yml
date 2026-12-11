@@ -1,14 +1,22 @@
-name: MacroPulse iOS CI & TestFlight Release
+name: MacroPulse iOS CI, TestFlight & Zero-Click App Store Release
 
 on:
   push:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
+  schedule:
+    # Every 3 days at 10:00 UTC: build-and-test + App Store cadence health audit (never auto-submits)
+    - cron: "0 10 */3 * *"
   workflow_dispatch:
     inputs:
       release_testflight:
         description: "Archive, sign, and upload signed .ipa to TestFlight (App ID 6842953726)"
+        required: false
+        default: false
+        type: boolean
+      submit_appstore:
+        description: "After TestFlight upload, automatically create App Store version, sync bilingual What's New, validate, and submit for Apple Review (72h anti-abuse gated)"
         required: false
         default: false
         type: boolean
@@ -153,16 +161,112 @@ jobs:
             build/xcodebuild_test.log
           if-no-files-found: warn
 
-  archive-and-testflight:
-    name: Archive, Sign & Publish to TestFlight
+  cadence-health-check:
+    name: App Store Cadence Health Audit (Scheduled Read-Only)
     needs: build-and-test
-    if: github.event_name == 'workflow_dispatch' && inputs.release_testflight == true
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Verify App Store Status & 72h Release Cadence (Read-Only)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_B64: ${{ secrets.ASC_PRIVATE_KEY_B64 }}
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_PRIVATE_KEY_B64" ]; then
+            echo "ASC secrets not configured in this context; skipping App Store cadence audit."
+            exit 0
+          fi
+
+          if ! command -v asc >/dev/null 2>&1; then
+            curl -fsSL https://asccli.sh/install | bash
+            export PATH="$HOME/.local/bin:$PATH"
+          fi
+          asc --version
+
+          echo "$ASC_PRIVATE_KEY_B64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          chmod 600 "$RUNNER_TEMP/AuthKey.p8"
+          export ASC_BYPASS_KEYCHAIN=1
+          export ASC_PRIVATE_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+
+          MARKETING_VERSION=$(python3 - <<'PYV'
+          import re, sys
+          text = open("project.yml", encoding="utf-8").read()
+          m = re.search(r'^\s*MARKETING_VERSION:\s*["\']?([0-9]+(?:\.[0-9]+)*)["\']?\s*(?:#.*)?$', text, re.MULTILINE)
+          if not m:
+              sys.stderr.write("ERROR: Could not extract MARKETING_VERSION from project.yml\n")
+              sys.exit(1)
+          print(m.group(1))
+          PYV
+          )
+
+          echo "=== App Store Connect Live Status ==="
+          asc status --app "${ASC_APP_ID}" --output json > "$RUNNER_TEMP/asc_status.json"
+          cat "$RUNNER_TEMP/asc_status.json"
+
+          echo "=== 72h Cadence Dry-Run Check (MARKETING_VERSION=${MARKETING_VERSION}) ==="
+          set +e
+          python3 scripts/auto_release_asc.py \
+            --app-id "${ASC_APP_ID}" \
+            --version "${MARKETING_VERSION}" \
+            --build-number "${{ github.run_number }}" \
+            --metadata-dir metadata \
+            --min-hours 72 \
+            --dry-run > "$RUNNER_TEMP/cadence_check.json"
+          RC=$?
+          set -e
+          cat "$RUNNER_TEMP/cadence_check.json"
+
+          {
+            echo "## MacroPulse 3-Day App Store Cadence Health (Read-Only)"
+            echo "- **App ID**: \`${ASC_APP_ID}\`"
+            echo "- **Repo MARKETING_VERSION**: \`${MARKETING_VERSION}\`"
+            echo "- **Dry-Run Guard Exit Code**: \`${RC}\` (0=eligible for new version, 2=active review, 3=within 72h window, 5=version already live)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Scheduled runs are strictly read-only health audits (never auto-submit).
+          # Exit codes 0 (eligible), 2 (active review), 3 (within 72h cooldown), and
+          # 5 (current repo version already live) are healthy operational states.
+          case "$RC" in
+            0|2|3|5) exit 0 ;;
+            *) exit "$RC" ;;
+          esac
+
+      - name: Clean Up Ephemeral ASC Key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+
+  archive-and-testflight:
+    name: Archive, Sign, TestFlight & Optional App Store Release
+    needs: build-and-test
+    if: github.event_name == 'workflow_dispatch' && (inputs.release_testflight == true || inputs.submit_appstore == true)
     runs-on: macos-15
     timeout-minutes: 45
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Extract Marketing Version from project.yml
+        id: version
+        run: |
+          MARKETING_VERSION=$(python3 - <<'PYV'
+          import re, sys
+          text = open("project.yml", encoding="utf-8").read()
+          m = re.search(r'^\s*MARKETING_VERSION:\s*["\']?([0-9]+(?:\.[0-9]+)*)["\']?\s*(?:#.*)?$', text, re.MULTILINE)
+          if not m:
+              sys.stderr.write("ERROR: Could not extract MARKETING_VERSION from project.yml\n")
+              sys.exit(1)
+          print(m.group(1))
+          PYV
+          )
+          echo "marketing_version=${MARKETING_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Detected MARKETING_VERSION=${MARKETING_VERSION}, BUILD_NUMBER=${{ github.run_number }}"
 
       - name: Select Latest Compatible Xcode
         run: |
@@ -291,6 +395,7 @@ jobs:
           if ! command -v asc >/dev/null 2>&1; then
             curl -fsSL https://asccli.sh/install | bash
             export PATH="$HOME/.local/bin:$PATH"
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           fi
           asc --version
           echo "$ASC_PRIVATE_KEY_B64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
@@ -304,6 +409,31 @@ jobs:
             --upload-only \
             --wait \
             --output json
+
+      - name: Submit to App Store Review (Zero-Click 72h-Gated)
+        if: inputs.submit_appstore == true
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_B64: ${{ secrets.ASC_PRIVATE_KEY_B64 }}
+          MARKETING_VERSION: ${{ steps.version.outputs.marketing_version }}
+        run: |
+          set -o pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          if [ ! -f "$RUNNER_TEMP/AuthKey.p8" ]; then
+            echo "$ASC_PRIVATE_KEY_B64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+            chmod 600 "$RUNNER_TEMP/AuthKey.p8"
+          fi
+          export ASC_BYPASS_KEYCHAIN=1
+          export ASC_PRIVATE_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+
+          python3 scripts/auto_release_asc.py \
+            --app-id "${ASC_APP_ID}" \
+            --version "${MARKETING_VERSION}" \
+            --build-number "${{ github.run_number }}" \
+            --metadata-dir metadata \
+            --min-hours 72 \
+            --confirm | tee "$RUNNER_TEMP/asc_release_receipt.json"
 
       - name: Clean Up Ephemeral Signing Artifacts
         if: always()

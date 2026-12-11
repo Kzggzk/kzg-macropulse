@@ -11,8 +11,8 @@ public struct SettingsView: View {
     private var l10n: L10n { viewModel.l10n }
 
     private var appVersionDisplay: String {
-        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? MacroPulseChangelog.currentVersion
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "16"
         return "v\(short) (\(build))"
     }
 
@@ -26,18 +26,77 @@ public struct SettingsView: View {
             languageCard
             liveTelemetryCard
             institutionalReferenceLedger
-
-            HStack {
-                Text(l10n.versionLabel)
-                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                    .foregroundStyle(ObsidianTheme.textMuted)
-                Spacer()
-                Text("MacroPulse \(appVersionDisplay)")
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(ObsidianTheme.textSecondary)
-            }
-            .obsidianCard(padding: 14, cornerRadius: 16, background: ObsidianTheme.milledGraphite)
+            evolutionLogButton
         }
+        .sheet(isPresented: $viewModel.showChangelogSheet) {
+            MacroPulseChangelogSheet(viewModel: viewModel)
+                .environment(\.locale, viewModel.locale)
+                .presentationBackground(ObsidianTheme.bgDeep)
+        }
+    }
+
+    private var evolutionLogButton: some View {
+        Button {
+            HapticsManager.shared.playSelection()
+            viewModel.showChangelogSheet = true
+        } label: {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(ObsidianTheme.champagne)
+                        Text(l10n.changelogCardTitle)
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(ObsidianTheme.textPrimary)
+                            .lineLimit(1)
+                    }
+
+                    Text(l10n.changelogCardSubtitle)
+                        .font(.system(size: 11.5, weight: .regular))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
+
+                    Text("MacroPulse \(appVersionDisplay)")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                }
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 6) {
+                    Text("v\(MacroPulseChangelog.currentVersion) · \(l10n.changelogLatestBadge)")
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .tracking(0.35)
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 8.5)
+                        .padding(.vertical, 4)
+                        .background(ObsidianTheme.champagne.opacity(0.10), in: Capsule(style: .continuous))
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
+                        )
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                }
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            .contentShape(Rectangle())
+            .obsidianCard(
+                padding: 16,
+                cornerRadius: 20,
+                accentBorder: ObsidianTheme.champagneHairline,
+                background: ObsidianTheme.milledGraphite
+            )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityIdentifier("settings_changelog_button")
     }
 
     private var languageCard: some View {
@@ -180,3 +239,161 @@ public struct SettingsView: View {
         }
     }
 }
+
+// MARK: - Carbon Obsidian Evolution Log Sheet
+
+@MainActor
+public struct MacroPulseChangelogSheet: View {
+    @ObservedObject var viewModel: MacroPulseViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    public init(viewModel: MacroPulseViewModel) {
+        self.viewModel = viewModel
+    }
+
+    private var l10n: L10n { viewModel.l10n }
+
+    public var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    sheetMasthead
+
+                    ForEach(Array(MacroPulseChangelog.releases.enumerated()), id: \.element.id) { idx, release in
+                        releaseCard(release: release, isLatest: idx == 0)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 42)
+            }
+            .background(ObsidianTheme.bgDeep.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(l10n.changelogSheetTitle)
+                        .font(.system(size: 14, weight: .semibold, design: .default))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(l10n.closeButton) {
+                        dismiss()
+                    }
+                    .font(.system(.subheadline, design: .default).weight(.semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .accessibilityIdentifier("changelog_sheet_close")
+                }
+            }
+            .toolbarBackground(ObsidianTheme.bgDeep, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+        }
+        .preferredColorScheme(.dark)
+        .presentationBackground(ObsidianTheme.bgDeep)
+    }
+
+    private var sheetMasthead: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(l10n.changelogSectionSubtitle)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(ObsidianTheme.champagne)
+                Text(l10n.changelogSheetTitle)
+                    .font(.system(size: 23, weight: .semibold, design: .default))
+                    .tracking(-0.4)
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+            }
+            Spacer(minLength: 6)
+            Text("v\(MacroPulseChangelog.currentVersion)")
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundStyle(ObsidianTheme.champagneInk)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+        }
+    }
+
+    private func releaseCard(release: ChangelogRelease, isLatest: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 8) {
+                Text("v\(release.version)")
+                    .font(.system(size: 18, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+
+                if isLatest {
+                    Text(l10n.changelogLatestBadge)
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .tracking(0.5)
+                        .foregroundStyle(ObsidianTheme.champagneInk)
+                        .padding(.horizontal, 7.5)
+                        .padding(.vertical, 3)
+                        .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+                }
+
+                Spacer(minLength: 6)
+
+                Text(release.releaseDate)
+                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.textMuted)
+            }
+
+            Text(release.summary(isChinese: l10n.isChinese))
+                .font(.system(size: 13, weight: .regular))
+                .lineSpacing(3)
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !release.highlights.isEmpty {
+                HairlineDivider()
+
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(release.highlights.enumerated()), id: \.element.id) { bIdx, bullet in
+                        if bIdx > 0 {
+                            HairlineDivider()
+                        }
+
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(alignment: .center, spacing: 7) {
+                                Text(bullet.tag(isChinese: l10n.isChinese))
+                                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                    .tracking(0.45)
+                                    .foregroundStyle(ObsidianTheme.champagne)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2.5)
+                                    .background(ObsidianTheme.champagne.opacity(0.10), in: Capsule(style: .continuous))
+                                    .overlay(
+                                        Capsule(style: .continuous)
+                                            .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
+                                    )
+
+                                Text(bullet.title(isChinese: l10n.isChinese))
+                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .foregroundStyle(ObsidianTheme.textPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+
+                            Text(bullet.detail(isChinese: l10n.isChinese))
+                                .font(.system(size: 12, weight: .regular))
+                                .lineSpacing(2.5)
+                                .foregroundStyle(ObsidianTheme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .obsidianCard(
+            padding: 18,
+            cornerRadius: 20,
+            accentBorder: isLatest ? ObsidianTheme.champagne.opacity(0.42) : nil,
+            background: ObsidianTheme.milledGraphite
+        )
+    }
+}
+

@@ -367,6 +367,7 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "MacroFormatting",
         "SnapshotStore",
         "RegimeEngine",
+        "RegimeAttributionEngine",
         "RegimeCompassGeometry",
         "TechnicalIndicators",
         "StressEngine",
@@ -379,6 +380,7 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "ChartTimeframe",
         "ShockParameters",
         "PrecisionFaderMath",
+        "MacroPulseChangelog",
     ]
     swift_builtins = {"self", "Self", "Type", "allCases", "init"}
     unresolved_count = 0
@@ -443,6 +445,9 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "lang_option_",
         "event_reminder_",
         "event_brief_toggle_",
+        "event_simulate_",
+        "calendar_cat_",
+        "attribution_dim_",
         "poster_theme_",
         "sheet_poster_theme_",
         "chart_tf_",
@@ -968,6 +973,68 @@ def verify_wave3_luxury_invariants(groups: Dict[str, List[Path]], report: Verifi
         )
 
 
+def verify_v101_rpi_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
+    """Verifies v1.01 RPI Cycle 1: RegimeAttributionEngine, MacroPulseChangelog, Catalyst-to-Stress, Mix Risk, docs, and >=70 unit tests."""
+    proj_src = (ROOT / "project.yml").read_text(encoding="utf-8")
+    vm_src = (ROOT / "Sources/ViewModels/MacroPulseViewModel.swift").read_text(encoding="utf-8")
+    radar_src = (ROOT / "Sources/Views/RadarView.swift").read_text(encoding="utf-8")
+    cal_src = (ROOT / "Sources/Views/MacroCalendarView.swift").read_text(encoding="utf-8")
+    stress_src = (ROOT / "Sources/Views/StressLabView.swift").read_text(encoding="utf-8")
+    settings_src = (ROOT / "Sources/Views/SettingsView.swift").read_text(encoding="utf-8")
+    tests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["Tests"])
+    uitests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["UITests"])
+    app_src = "\n".join(f.read_text(encoding="utf-8") for f in (groups["Shared"] + groups["Sources"]))
+
+    attr_path = ROOT / "Shared/Engine/RegimeAttributionEngine.swift"
+    roadmap_path = ROOT / "ROADMAP.md"
+    evolution_path = ROOT / "EVOLUTION_LOG.md"
+
+    checks = [
+        ('MARKETING_VERSION: "1.01"' in proj_src,
+         'v1.01 RPI: project.yml must set MARKETING_VERSION: "1.01"'),
+        (attr_path.exists() and "RegimeAttributionEngine" in attr_path.read_text(encoding="utf-8") and "Sendable" in attr_path.read_text(encoding="utf-8"),
+         "v1.01 RPI: Shared/Engine/RegimeAttributionEngine.swift missing or lacks Sendable RegimeAttributionEngine"),
+        ("enum MacroPulseChangelog" in app_src or "struct MacroPulseChangelog" in app_src,
+         "v1.01 RPI: MacroPulseChangelog declaration missing across Shared/Sources"),
+        ("func applyCatalystShock" in vm_src and "viewModel.applyCatalystShock" in cal_src,
+         "v1.01 RPI: applyCatalystShock missing from MacroPulseViewModel or MacroCalendarView"),
+        ('"settings_changelog_button"' in settings_src and '"changelog_sheet_close"' in settings_src
+         and ".toolbarBackground(ObsidianTheme.bgDeep, for: .navigationBar)" in settings_src
+         and ".presentationBackground(ObsidianTheme.bgDeep)" in settings_src,
+         "v1.01 RPI: SettingsView missing settings_changelog_button, changelog_sheet_close, or seamless Obsidian sheet chrome"),
+        ('"radar_attribution_toggle"' in radar_src and '"radar_simulate_flip_button"' in radar_src,
+         "v1.01 RPI: RadarView missing attribution drawer toggle or regime-flip simulate button"),
+        ('"calendar_hero_simulate_button"' in cal_src and '"calendar_cat_all"' in cal_src and '"event_simulate_' in cal_src,
+         "v1.01 RPI: MacroCalendarView missing hero simulate button, category filter strip, or row simulate pill"),
+        ('"stress_catalyst_banner"' in stress_src and '"stress_mix_risk_strip"' in stress_src,
+         "v1.01 RPI: StressLabView missing stress_catalyst_banner or stress_mix_risk_strip"),
+        ('11_radar_attribution"' in uitests_src and '12_catalyst_to_stress"' in uitests_src and '13_changelog_sheet"' in uitests_src,
+         "v1.01 RPI: MacroPulseUITests missing 11_radar_attribution, 12_catalyst_to_stress, or 13_changelog_sheet captures"),
+        (roadmap_path.exists() and len(roadmap_path.read_text(encoding="utf-8").strip()) >= 100,
+         "v1.01 RPI: missing or incomplete ROADMAP.md"),
+        (evolution_path.exists() and len(evolution_path.read_text(encoding="utf-8").strip()) >= 100,
+         "v1.01 RPI: missing or incomplete EVOLUTION_LOG.md"),
+    ]
+
+    failed_any = False
+    for ok_flag, err_msg in checks:
+        if not ok_flag:
+            report.fail(err_msg)
+            failed_any = True
+
+    test_methods = re.findall(r"\bfunc\s+(test[A-Za-z0-9_]+)\s*\(", tests_src)
+    if len(test_methods) < 70:
+        report.fail(f"Expected >=70 unit tests for v1.01 RPI Cycle 1, found {len(test_methods)}")
+        failed_any = True
+
+    if not failed_any:
+        report.ok(
+            f"v1.01 RPI Cycle 1 invariants verified: MARKETING_VERSION 1.01, RegimeAttributionEngine, "
+            f"MacroPulseChangelog, Catalyst-to-Stress, Mix Risk, ROADMAP/EVOLUTION_LOG, "
+            f"UITests 11-13 (EN+ZH), and {len(test_methods)} unit tests"
+        )
+
+
 def main() -> int:
     report = VerificationReport()
     verify_project_yml(report)
@@ -993,6 +1060,7 @@ def main() -> int:
     verify_wave2a_invariants(groups, report)
     verify_wave2bc_invariants(groups, report)
     verify_wave3_luxury_invariants(groups, report)
+    verify_v101_rpi_invariants(groups, report)
     verify_live_yahoo_schema(report)
 
     print("=" * 72)

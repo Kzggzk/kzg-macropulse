@@ -27,7 +27,10 @@ public struct MacroCalendarView: View {
                             nextCatalystHeroCard(event: heroEvent, now: now)
                         }
 
-                        tierFilterRow
+                        VStack(alignment: .leading, spacing: 10) {
+                            tierFilterRow
+                            categoryFilterStrip
+                        }
 
                         let events = viewModel.filteredEvents
                         if events.isEmpty {
@@ -53,6 +56,9 @@ public struct MacroCalendarView: View {
                                                 await viewModel.toggleEventReminder(event)
                                             }
                                         },
+                                        onSimulateShock: {
+                                            viewModel.applyCatalystShock(event)
+                                        },
                                         onTapAsset: { asset in
                                             viewModel.selectAsset(asset)
                                         }
@@ -71,6 +77,9 @@ public struct MacroCalendarView: View {
                                             Task {
                                                 await viewModel.toggleEventReminder(event)
                                             }
+                                        },
+                                        onSimulateShock: {
+                                            viewModel.applyCatalystShock(event)
                                         },
                                         onTapAsset: { asset in
                                             viewModel.selectAsset(asset)
@@ -196,6 +205,45 @@ public struct MacroCalendarView: View {
                 Spacer(minLength: 6)
                 VolatilityMeterBars(intensity: event.volatilityIntensity)
             }
+
+            HairlineDivider()
+
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(event.shockProfile.scenarioTitle(isChinese: l10n.isChinese))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
+                    Text(event.shockProfile.shocks.compactSummary)
+                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 6)
+
+                Button {
+                    viewModel.applyCatalystShock(event)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "waveform.path.ecg")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text(l10n.simulateHeroCatalystButton)
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    }
+                    .foregroundStyle(ObsidianTheme.champagneInk)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7.5)
+                    .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityHint(l10n.a11ySimulateCatalystHint)
+                .accessibilityIdentifier("calendar_hero_simulate_button")
+            }
         }
         .obsidianCard(
             padding: 18,
@@ -219,7 +267,7 @@ public struct MacroCalendarView: View {
         .accessibilityIdentifier("calendar_next_catalyst")
     }
 
-    // MARK: - Filter Pills (WCAG-AAA Solid Champagne Gold Active Pill)
+    // MARK: - Filter Pills (WCAG-AAA Solid Champagne Gold Active Pill + Sector Strip)
 
     private var tierFilterRow: some View {
         HStack(spacing: 8) {
@@ -243,6 +291,61 @@ public struct MacroCalendarView: View {
             }
             Spacer()
         }
+    }
+
+    private var categoryFilterStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                categoryChip(
+                    title: l10n.categoryAllFilter,
+                    selected: viewModel.eventCategoryFilter == nil,
+                    id: "calendar_cat_all"
+                ) {
+                    HapticsManager.shared.playSelection()
+                    withAnimation(ObsidianTheme.horologySpring) {
+                        viewModel.eventCategoryFilter = nil
+                    }
+                }
+
+                ForEach(EventCategory.allCases) { category in
+                    categoryChip(
+                        title: category.label(isChinese: l10n.isChinese),
+                        selected: viewModel.eventCategoryFilter == category,
+                        id: "calendar_cat_\(category.rawValue)"
+                    ) {
+                        HapticsManager.shared.playSelection()
+                        withAnimation(ObsidianTheme.horologySpring) {
+                            viewModel.eventCategoryFilter = (viewModel.eventCategoryFilter == category) ? nil : category
+                        }
+                    }
+                }
+            }
+            .padding(.vertical, 1)
+        }
+    }
+
+    private func categoryChip(title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10, weight: selected ? .bold : .medium, design: .monospaced))
+                .tracking(0.35)
+                .foregroundStyle(selected ? ObsidianTheme.champagne : ObsidianTheme.textSecondary)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(selected ? ObsidianTheme.champagne.opacity(0.14) : ObsidianTheme.milledGraphite)
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(selected ? ObsidianTheme.champagne.opacity(0.75) : ObsidianTheme.hairline, lineWidth: selected ? 0.75 : 0.5)
+                        )
+                )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 
     private func filterChip(title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
@@ -308,6 +411,7 @@ private struct MacroEventRowCard: View {
     let isScheduled: Bool
     let l10n: L10n
     let onToggleReminder: () -> Void
+    let onSimulateShock: () -> Void
     let onTapAsset: (MacroAssetID) -> Void
 
     @State private var isPrepExpanded: Bool = false
@@ -504,22 +608,22 @@ private struct MacroEventRowCard: View {
 
             HairlineDivider()
 
-            // Dot-Separated Interactive Tickers + Single Quiet Champagne Remind Action
-            HStack(alignment: .center, spacing: 8) {
+            // Dot-Separated Interactive Tickers + Compact Simulate & Remind Actions
+            HStack(alignment: .center, spacing: 6) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5) {
                         ForEach(Array(event.impactAssets.enumerated()), id: \.element.id) { idx, asset in
                             if idx > 0 {
                                 Text("·")
-                                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
                                     .foregroundStyle(ObsidianTheme.textMuted)
                             }
                             Button {
                                 onTapAsset(asset)
                             } label: {
                                 Text(asset.shortTicker)
-                                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                                    .tracking(0.4)
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .tracking(0.35)
                                     .foregroundStyle(ObsidianTheme.textSecondary)
                                     .padding(.vertical, 3)
                                     .contentShape(Rectangle())
@@ -529,29 +633,50 @@ private struct MacroEventRowCard: View {
                     }
                 }
 
-                Button(action: onToggleReminder) {
-                    HStack(spacing: 4.5) {
-                        Image(systemName: isScheduled ? "bell.fill" : "bell")
-                            .font(.system(size: 10.5, weight: .semibold))
-                        Text(isScheduled ? l10n.reminderSetLabel : l10n.reminderOffLabel)
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                HStack(spacing: 6) {
+                    Button(action: onSimulateShock) {
+                        HStack(spacing: 3.5) {
+                            Image(systemName: "waveform.path.ecg")
+                                .font(.system(size: 9.5, weight: .semibold))
+                            Text(l10n.simulateCatalystButton)
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        }
+                        .foregroundStyle(ObsidianTheme.champagneInk)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5.5)
+                        .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
                     }
-                    .foregroundStyle(isScheduled ? ObsidianTheme.champagneInk : ObsidianTheme.champagne)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 10.5)
-                    .padding(.vertical, 5.5)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(isScheduled ? ObsidianTheme.champagne : ObsidianTheme.champagne.opacity(0.10))
-                            .overlay(
-                                Capsule(style: .continuous)
-                                    .strokeBorder(ObsidianTheme.champagne.opacity(isScheduled ? 0.0 : 0.30), lineWidth: 0.5)
-                            )
-                    )
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityHint(l10n.a11ySimulateCatalystHint)
+                    .accessibilityIdentifier("event_simulate_\(event.id)")
+
+                    Button(action: onToggleReminder) {
+                        HStack(spacing: 4) {
+                            Image(systemName: isScheduled ? "bell.fill" : "bell")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text(isScheduled ? l10n.reminderSetLabel : l10n.reminderOffLabel)
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        }
+                        .foregroundStyle(isScheduled ? ObsidianTheme.champagneInk : ObsidianTheme.champagne)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5.5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(isScheduled ? ObsidianTheme.champagne : ObsidianTheme.champagne.opacity(0.10))
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(ObsidianTheme.champagne.opacity(isScheduled ? 0.0 : 0.30), lineWidth: 0.5)
+                                )
+                        )
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityIdentifier("event_reminder_\(event.id)")
                 }
-                .buttonStyle(NoDimPillButtonStyle())
-                .accessibilityIdentifier("event_reminder_\(event.id)")
+                .fixedSize(horizontal: true, vertical: false)
             }
         }
         .obsidianCard(

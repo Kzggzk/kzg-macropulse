@@ -312,42 +312,335 @@ public struct RadarView: View {
         )
     }
 
-    // MARK: - Unified 3-Column Hairline-Divided KPI Ledger
+    // MARK: - Unified 3-Column Hairline-Divided KPI Ledger & v1.01 Factor Attribution Drawer
 
     private var triadMetricsRow: some View {
-        HStack(spacing: 0) {
-            MetricLedgerColumn(
-                title: l10n.liquidityLabel,
-                displayValue: "\(Int(assessment.liquidityScore.rounded()))",
-                rangeTag: "0–100",
-                normalizedProgress: assessment.liquidityScore / 100.0,
-                accent: assessment.liquidityScore >= 50 ? ObsidianTheme.emerald : ObsidianTheme.champagne
-            )
+        let isExpanded = viewModel.isAttributionExpanded
+        let activeDim = viewModel.selectedAttributionDimension
 
-            HairlineDivider(axis: .vertical)
-                .padding(.vertical, 4)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 0) {
+                Button {
+                    viewModel.selectAttributionDimension(.liquidity)
+                } label: {
+                    MetricLedgerColumn(
+                        title: l10n.liquidityLabel,
+                        displayValue: "\(Int(assessment.liquidityScore.rounded()))",
+                        rangeTag: "0–100",
+                        normalizedProgress: assessment.liquidityScore / 100.0,
+                        accent: assessment.liquidityScore >= 50 ? ObsidianTheme.emerald : ObsidianTheme.champagne,
+                        isSelected: isExpanded && activeDim == .liquidity
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(l10n.a11yAttributionToggleHint)
 
-            MetricLedgerColumn(
-                title: l10n.growthLabel,
-                displayValue: String(format: "%+.0f", assessment.growthScore),
-                rangeTag: "-100..+100",
-                normalizedProgress: (assessment.growthScore + 100.0) / 200.0,
-                accent: assessment.growthScore >= 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson
-            )
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 4)
 
-            HairlineDivider(axis: .vertical)
-                .padding(.vertical, 4)
+                Button {
+                    viewModel.selectAttributionDimension(.growth)
+                } label: {
+                    MetricLedgerColumn(
+                        title: l10n.growthLabel,
+                        displayValue: String(format: "%+.0f", assessment.growthScore),
+                        rangeTag: "-100..+100",
+                        normalizedProgress: (assessment.growthScore + 100.0) / 200.0,
+                        accent: assessment.growthScore >= 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson,
+                        isSelected: isExpanded && activeDim == .growth
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(l10n.a11yAttributionToggleHint)
 
-            MetricLedgerColumn(
-                title: l10n.stressLabel,
-                displayValue: "\(Int(assessment.stressScore.rounded()))",
-                rangeTag: "0–100",
-                normalizedProgress: assessment.stressScore / 100.0,
-                accent: assessment.stressScore >= 58 ? ObsidianTheme.crimson : (assessment.stressScore >= 36 ? ObsidianTheme.champagne : ObsidianTheme.emerald)
-            )
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 4)
+
+                Button {
+                    viewModel.selectAttributionDimension(.stress)
+                } label: {
+                    MetricLedgerColumn(
+                        title: l10n.stressLabel,
+                        displayValue: "\(Int(assessment.stressScore.rounded()))",
+                        rangeTag: "0–100",
+                        normalizedProgress: assessment.stressScore / 100.0,
+                        accent: assessment.stressScore >= 58 ? ObsidianTheme.crimson : (assessment.stressScore >= 36 ? ObsidianTheme.champagne : ObsidianTheme.emerald),
+                        isSelected: isExpanded && activeDim == .stress
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(l10n.a11yAttributionToggleHint)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+
+            HairlineDivider()
+
+            Button {
+                viewModel.toggleAttributionDrawer()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                    Text(isExpanded ? l10n.factorBreakdownCollapse : l10n.factorBreakdownExpand)
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .tracking(0.35)
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                    Spacer(minLength: 6)
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                }
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(NoDimPillButtonStyle())
+            .accessibilityHint(l10n.a11yAttributionToggleHint)
+            .accessibilityIdentifier("radar_attribution_toggle")
+
+            if isExpanded {
+                regimeAttributionDrawer
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
-        .fixedSize(horizontal: false, vertical: true)
         .obsidianCard(padding: 14, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    private func attributionDimensionIdentifier(_ dim: RegimeScoreDimension) -> String {
+        switch dim {
+        case .liquidity: return "attribution_dim_liquidity"
+        case .growth: return "attribution_dim_growth"
+        case .stress: return "attribution_dim_stress"
+        }
+    }
+
+    private var regimeAttributionDrawer: some View {
+        let report = viewModel.regimeAttribution
+        let activeDim = viewModel.selectedAttributionDimension
+        let factors = report.factors(for: activeDim)
+        let maxAbsDelta = max(factors.map { abs($0.pointsDelta) }.max() ?? 1.0, 5.0)
+        let triggers = Array(report.flipTriggers.prefix(2))
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HairlineDivider()
+
+            // Header + Liquidity Baseline Reference
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(l10n.attributionHeaderTitle)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.9)
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.84)
+                Spacer(minLength: 4)
+                if activeDim == .liquidity {
+                    Text("\(l10n.baselineScoreTag) \(Int(report.liquidityBaseline.rounded())) \(l10n.pointsUnit)")
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                }
+            }
+
+            // Segmented Dimension Pill Selector
+            HStack(spacing: 4) {
+                ForEach(RegimeScoreDimension.allCases) { dim in
+                    let isSelected = activeDim == dim
+                    Button {
+                        HapticsManager.shared.playSelection()
+                        withAnimation(ObsidianTheme.horologySpring) {
+                            viewModel.selectedAttributionDimension = dim
+                        }
+                    } label: {
+                        Text(l10n.dimensionLabel(dim))
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(isSelected ? ObsidianTheme.champagne : Color.clear)
+                            )
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityIdentifier(attributionDimensionIdentifier(dim))
+                }
+            }
+            .padding(3)
+            .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+            )
+
+            // Ranked Factor Contribution Rows
+            VStack(spacing: 10) {
+                ForEach(factors) { factor in
+                    attributionFactorRow(
+                        factor: factor,
+                        dimension: activeDim,
+                        maxAbsDelta: maxAbsDelta
+                    )
+                }
+            }
+
+            Text(l10n.attributionTapHint)
+                .font(.system(size: 9.5, weight: .regular))
+                .foregroundStyle(ObsidianTheme.textMuted)
+
+            if !triggers.isEmpty {
+                HairlineDivider()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(l10n.flipTriggersTitle)
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .tracking(0.9)
+                        .foregroundStyle(ObsidianTheme.champagne)
+
+                    ForEach(Array(triggers.enumerated()), id: \.element.id) { index, trigger in
+                        if index > 0 {
+                            HairlineDivider()
+                        }
+                        flipTriggerRow(trigger: trigger, index: index)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private func attributionFactorRow(
+        factor: RegimeFactorContribution,
+        dimension: RegimeScoreDimension,
+        maxAbsDelta: Double
+    ) -> some View {
+        let delta = factor.pointsDelta
+        let frac = min(max(abs(delta) / maxAbsDelta, 0.04), 1.0)
+        let barColor: Color = {
+            if dimension == .stress {
+                return delta >= 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald
+            }
+            if abs(delta) < 0.05 { return ObsidianTheme.textMuted }
+            return delta > 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson
+        }()
+
+        return Button {
+            viewModel.selectAsset(factor.asset)
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(factor.asset.shortTicker)
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .frame(minWidth: 40, alignment: .leading)
+
+                    Text(factor.label(isChinese: l10n.isChinese))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.80)
+
+                    Spacer(minLength: 4)
+
+                    Text(factor.observedTag)
+                        .font(.system(size: 9.5, weight: .regular, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+
+                    Text(String(format: "%+.1f", delta))
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(barColor)
+                        .frame(minWidth: 42, alignment: .trailing)
+                }
+
+                GeometryReader { geo in
+                    let totalW = max(geo.size.width, 20)
+                    ZStack(alignment: .leading) {
+                        Capsule(style: .continuous)
+                            .fill(ObsidianTheme.anodizedSlate)
+
+                        if dimension == .stress {
+                            Capsule(style: .continuous)
+                                .fill(barColor)
+                                .frame(width: max(totalW * CGFloat(frac), 4))
+                        } else {
+                            let halfW = totalW * 0.5
+                            let barW = max(halfW * CGFloat(frac), 3)
+                            let offsetX = delta >= 0 ? halfW : (halfW - barW)
+
+                            Capsule(style: .continuous)
+                                .fill(barColor)
+                                .frame(width: barW)
+                                .offset(x: offsetX)
+
+                            Rectangle()
+                                .fill(ObsidianTheme.hairlineStrong)
+                                .frame(width: 0.75, height: 6)
+                                .offset(x: halfW - 0.375)
+                        }
+                    }
+                }
+                .frame(height: 3.5)
+            }
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(factor.asset.shortTicker) \(factor.label(isChinese: l10n.isChinese)), \(factor.observedTag)")
+        .accessibilityValue("\(String(format: "%+.1f", delta)) \(l10n.pointsUnit)")
+    }
+
+    private func flipTriggerRow(trigger: RegimeFlipTrigger, index: Int) -> some View {
+        let targetColor = ObsidianTheme.regimeColor(trigger.targetRegime)
+
+        return HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(targetColor)
+                        .frame(width: 5.5, height: 5.5)
+                    Text(trigger.headline(isChinese: l10n.isChinese))
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Text(trigger.condition(isChinese: l10n.isChinese))
+                    .font(.system(size: 11, weight: .regular))
+                    .lineSpacing(2)
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button {
+                viewModel.applyFlipTriggerShock(trigger)
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "waveform.path.ecg")
+                        .font(.system(size: 9.5, weight: .semibold))
+                    Text(l10n.simulateFlipButton)
+                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                }
+                .foregroundStyle(ObsidianTheme.champagneInk)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 10.5)
+                .padding(.vertical, 6.5)
+                .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+            }
+            .buttonStyle(NoDimPillButtonStyle())
+            .accessibilityIdentifier(index == 0 ? "radar_simulate_flip_button" : "radar_simulate_flip_button_\(index)")
+        }
     }
 
     // MARK: - Divergence Alerts
@@ -941,15 +1234,24 @@ private struct MetricLedgerColumn: View {
     let rangeTag: String
     let normalizedProgress: Double
     let accent: Color
+    let isSelected: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                .tracking(0.8)
-                .foregroundStyle(ObsidianTheme.textMuted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.system(size: 9.5, weight: isSelected ? .semibold : .medium, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(isSelected ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                if isSelected {
+                    Circle()
+                        .fill(ObsidianTheme.champagne)
+                        .frame(width: 4, height: 4)
+                }
+            }
 
             Text(displayValue)
                 .font(.system(size: 28, weight: .light, design: .default))
@@ -979,6 +1281,16 @@ private struct MetricLedgerColumn: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(isSelected ? ObsidianTheme.anodizedSlate.opacity(0.72) : Color.clear)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isSelected ? ObsidianTheme.champagneHairline : Color.clear, lineWidth: 0.5)
+        )
+        .contentShape(Rectangle())
     }
 }
 
