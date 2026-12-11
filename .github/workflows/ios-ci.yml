@@ -194,7 +194,7 @@ jobs:
           export ASC_BYPASS_KEYCHAIN=1
           export ASC_PRIVATE_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
 
-          MARKETING_VERSION=$(python3 - <<'PYV'
+          python3 - <<'PYV' > "$RUNNER_TEMP/marketing_version.txt"
           import re, sys
           text = open("project.yml", encoding="utf-8").read()
           m = re.search(r'^\s*MARKETING_VERSION:\s*["\']?([0-9]+(?:\.[0-9]+)*)["\']?\s*(?:#.*)?$', text, re.MULTILINE)
@@ -203,7 +203,7 @@ jobs:
               sys.exit(1)
           print(m.group(1))
           PYV
-          )
+          MARKETING_VERSION="$(cat "$RUNNER_TEMP/marketing_version.txt")"
 
           echo "=== App Store Connect Live Status ==="
           asc status --app "${ASC_APP_ID}" --output json > "$RUNNER_TEMP/asc_status.json"
@@ -255,7 +255,7 @@ jobs:
       - name: Extract Marketing Version from project.yml
         id: version
         run: |
-          MARKETING_VERSION=$(python3 - <<'PYV'
+          python3 - <<'PYV' > "$RUNNER_TEMP/marketing_version.txt"
           import re, sys
           text = open("project.yml", encoding="utf-8").read()
           m = re.search(r'^\s*MARKETING_VERSION:\s*["\']?([0-9]+(?:\.[0-9]+)*)["\']?\s*(?:#.*)?$', text, re.MULTILINE)
@@ -264,7 +264,7 @@ jobs:
               sys.exit(1)
           print(m.group(1))
           PYV
-          )
+          MARKETING_VERSION="$(cat "$RUNNER_TEMP/marketing_version.txt")"
           echo "marketing_version=${MARKETING_VERSION}" >> "$GITHUB_OUTPUT"
           echo "Detected MARKETING_VERSION=${MARKETING_VERSION}, BUILD_NUMBER=${{ github.run_number }}"
 
