@@ -316,7 +316,19 @@ final class MacroPulseUITests: XCTestCase {
     @MainActor
     private func scrollUntilVisible(element: XCUIElement, in app: XCUIApplication, maxSwipes: Int) {
         var attempts = 0
-        while (!element.exists || !element.isHittable) && attempts < maxSwipes {
+        let safeBottomY = app.frame.height - 150
+        var lastMidY: CGFloat = -1
+        while attempts < maxSwipes {
+            if element.exists && element.isHittable {
+                let midY = element.frame.midY
+                if midY > 90 && element.frame.maxY < safeBottomY {
+                    break
+                }
+                if lastMidY >= 0 && abs(midY - lastMidY) < 4 {
+                    break
+                }
+                lastMidY = midY
+            }
             app.swipeUp()
             attempts += 1
         }
