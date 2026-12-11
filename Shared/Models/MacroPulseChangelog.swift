@@ -70,9 +70,63 @@ public struct ChangelogRelease: Codable, Identifiable, Hashable, Sendable {
 }
 
 public enum MacroPulseChangelog: Sendable {
-    public static let currentVersion: String = "1.01"
+    public static let currentVersion: String = "1.02"
 
     public static let releases: [ChangelogRelease] = [
+        ChangelogRelease(
+            id: "release_1_02",
+            version: "1.02",
+            releaseDate: "2026-12-11",
+            summaryEN: "9-Round RPI Mega Upgrade: 16 Global Benchmarks & Curve/Credit/Carry Signals, Museum Ivory Light + Carbon Obsidian Dual Theme, 6-Size Lock & Home Widgets, KZG Monograph Craft, and Interactive 30D Replay.",
+            summaryZH: "9轮 RPI 旗舰演进：扩展至全球 16 大核心基准与曲线/信用/套息信号、博物馆浅纸 + 深邃黑曜双主题、6 规格锁屏/主屏小组件、KZG 专著编辑美学、30 日罗盘回放与 ±1σ 波动通道。",
+            highlights: [
+                ChangelogBullet(
+                    id: "v102_16_benchmarks",
+                    tagEN: "16 BENCHMARKS",
+                    tagZH: "十六基准",
+                    titleEN: "16 Global Benchmarks & Curve / Credit / Carry Signals",
+                    titleZH: "全球 16 大基准与曲线 / 信用 / 套息广度信号",
+                    detailEN: "Adds US 3M T-Bill (^IRX), HYG High-Yield Credit, Dr. Copper (HG=F), USD/JPY Carry (JPY=X), Ethereum (ETH-USD with Coinbase/Kraken fallback), and 20Y+ Treasury ETF (TLT), powering live 10Y–3M slope, Copper/Gold ratio, and cross-market divergence alerts.",
+                    detailZH: "新增 3月美债（^IRX）、高收益信用债（HYG）、铜博士（HG=F）、美元/日元套息（JPY=X）、以太坊（ETH-USD 双重备用源）与 20年+长债（TLT），驱动实时 10Y-3M 利差、铜金比与跨市场背离监测。"
+                ),
+                ChangelogBullet(
+                    id: "v102_dual_theme",
+                    tagEN: "DUAL THEME",
+                    tagZH: "双奢主题",
+                    titleEN: "Swiss Museum Ivory Light + Carbon Obsidian Dark Theme",
+                    titleZH: "博物馆浅纸亮色 + 深邃黑曜暗色双主题",
+                    detailEN: "Switch seamlessly between System, Carbon Obsidian Dark, and Swiss Museum Ivory Light with burnished bronze-gold typography and crisp daylight legibility across every chart, compass, and sheet.",
+                    detailZH: "支持跟随系统、深邃黑曜与博物馆浅纸无缝切换，以古铜金排版与高对比度纸感卡片呈现全天候精密终端视觉。"
+                ),
+                ChangelogBullet(
+                    id: "v102_six_widgets",
+                    tagEN: "WIDGETS",
+                    tagZH: "小组件",
+                    titleEN: "Full 6-Size Lock & Home Screen Widget Suite",
+                    titleZH: "全 6 规格锁屏与主屏实时小组件矩阵",
+                    detailEN: "Upgrades Lock Screen Circular, Rectangular, and Inline instruments alongside Small, Medium, and a new Large Institutional Command Deck displaying live regime scores, 10Y–3M curve, and top divergences.",
+                    detailZH: "全面升级锁屏圆形、矩形、行内以及主屏小/中/全新大号机构指挥台小组件，一屏直览象限分值、曲线斜率与核心背离。"
+                ),
+                ChangelogBullet(
+                    id: "v102_compass_volatility",
+                    tagEN: "ANALYTICS",
+                    tagZH: "交互量化",
+                    titleEN: "30D Compass Replay, ±1σ Bands & Historical Crises",
+                    titleZH: "30 日罗盘回放、±1σ 波动通道与历史危机重演",
+                    detailEN: "Scrub through 6 historical 30D regime checkpoints directly on the Compass, overlay ±1σ rolling volatility envelopes on asset charts, and replay 2020 COVID, 2022 Tightening, and 2024 Yen Carry crises in Stress Lab.",
+                    detailZH: "支持在宏观罗盘上逐点回放 30 日象限迁移轨迹、详情图表叠加 ±1σ 滚动波动带，并在压力测试舱一键重演 2020/2022/2024 三大历史危机。"
+                ),
+                ChangelogBullet(
+                    id: "v102_kzg_monograph",
+                    tagEN: "KZG DESK",
+                    tagZH: "KZG 视点",
+                    titleEN: "KZG Monograph Craft & 4-Quadrant Asset Playbooks",
+                    titleZH: "KZG 专著编辑美学与全资产四象限行为手册",
+                    detailEN: "Introduces the data-grounded KZG Macro Desk daily lens, 16×4 quadrant behavior playbooks with 1-tap driver stress testing, and the optional engraved KZG Monograph Seal on Morning Brief posters.",
+                    detailZH: "新增数据驱动的口罩哥宏观视点摘要、16 大资产四象限历史行为手册与一键主驱动冲击推演，以及可自由开关的晨报 KZG 专著印记。"
+                )
+            ]
+        ),
         ChangelogRelease(
             id: "release_1_01",
             version: "1.01",

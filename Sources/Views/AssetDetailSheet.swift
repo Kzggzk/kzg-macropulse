@@ -6,14 +6,26 @@ public struct AssetDetailSheet: View {
     let asset: MacroAssetID
     @ObservedObject var viewModel: MacroPulseViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var selectedTimeframe: ChartTimeframe = .oneMonth
     @State private var loadedHistory: [PricePoint] = []
     @State private var isSeriesLive: Bool = false
     @State private var isLoadingSeries: Bool = false
     @State private var showEMA: Bool = true
+    @State private var showVolatilityBand: Bool = true
     @State private var selectedDate: Date? = nil
     @State private var lastSnappedTimestamp: TimeInterval? = nil
+
+    private struct VolatilityBandPoint: Identifiable {
+        let timestamp: TimeInterval
+        let date: Date
+        let mean: Double
+        let upper: Double
+        let lower: Double
+
+        var id: TimeInterval { timestamp }
+    }
 
     public init(asset: MacroAssetID, viewModel: MacroPulseViewModel) {
         self.asset = asset
@@ -31,9 +43,64 @@ public struct AssetDetailSheet: View {
         return quote.history
     }
 
+    private var baseEmaSeries: [PricePoint] {
+        TechnicalIndicators.exponentialMovingAverage(points: activeHistory, period: 20)
+    }
+
     private var emaSeries: [PricePoint] {
         guard showEMA else { return [] }
-        return TechnicalIndicators.exponentialMovingAverage(points: activeHistory, period: 20)
+        return baseEmaSeries
+    }
+
+    private var volatilityBandSeries: [VolatilityBandPoint] {
+        guard activeHistory.count >= 2, baseEmaSeries.count == activeHistory.count else {
+            return []
+        }
+
+        let seedCount = min(5, activeHistory.count)
+        let seedSlice = activeHistory.prefix(seedCount).map(\.close)
+        let seedMean = seedSlice.reduce(0.0, +) / Double(max(seedSlice.count, 1))
+        let seedVariance = seedSlice.reduce(0.0) { acc, val in
+            let diff = val - seedMean
+            return acc + diff * diff
+        } / Double(max(seedSlice.count, 1))
+        let seedSigma = sqrt(max(seedVariance, 0.0))
+
+        var bands: [VolatilityBandPoint] = []
+        bands.reserveCapacity(activeHistory.count)
+
+        for idx in 0..<activeHistory.count {
+            let point = activeHistory[idx]
+            let ema = baseEmaSeries[idx].close
+            let sigma: Double
+            if idx < 2 {
+                sigma = seedSigma
+            } else {
+                let start = max(0, idx - 19)
+                let window = activeHistory[start...idx]
+                let count = Double(window.count)
+                let mean = window.reduce(0.0) { $0 + $1.close } / count
+                let variance = window.reduce(0.0) { acc, item in
+                    let diff = item.close - mean
+                    return acc + diff * diff
+                } / count
+                sigma = sqrt(max(variance, 0.0))
+            }
+            let safeSigma = sigma.isFinite ? sigma : 0.0
+            let upper = ema + safeSigma
+            let rawLower = ema - safeSigma
+            let lower = asset.unit == .percent ? rawLower : max(0.0, rawLower)
+            bands.append(
+                VolatilityBandPoint(
+                    timestamp: point.timestamp,
+                    date: point.date,
+                    mean: ema,
+                    upper: upper,
+                    lower: lower
+                )
+            )
+        }
+        return bands
     }
 
     private var activeReturnPercent: Double {
@@ -50,14 +117,83 @@ public struct AssetDetailSheet: View {
         }
     }
 
-    private var inspectedEMAClose: Double? {
-        guard showEMA, !emaSeries.isEmpty else { return nil }
+    private var referenceEmaClose: Double? {
+        guard !baseEmaSeries.isEmpty else { return nil }
         if let inspected = inspectedPoint {
-            return emaSeries.min {
+            return baseEmaSeries.min {
                 abs($0.timestamp - inspected.timestamp) < abs($1.timestamp - inspected.timestamp)
             }?.close
         }
-        return emaSeries.last?.close
+        return baseEmaSeries.last?.close
+    }
+
+    private var inspectedEMAClose: Double? {
+        guard showEMA else { return nil }
+        return referenceEmaClose
+    }
+
+    private var activeVolatilitySigma: Double? {
+        guard !volatilityBandSeries.isEmpty else { return nil }
+        if let inspected = inspectedPoint {
+            if let matched = volatilityBandSeries.min(by: {
+                abs($0.timestamp - inspected.timestamp) < abs($1.timestamp - inspected.timestamp)
+            }) {
+                return matched.upper - matched.mean
+            }
+        }
+        if let last = volatilityBandSeries.last {
+            return last.upper - last.mean
+        }
+        return nil
+    }
+
+    private var spotVsEmaSpreadText: String {
+        let spot = inspectedPoint?.close ?? quote.price
+        guard let ema = referenceEmaClose, abs(ema) > 1e-9 else { return "--" }
+        if asset.unit == .percent {
+            return MacroFormatting.signedBps((spot - ema) * 100.0, decimals: 1)
+        }
+        let spreadPct = ((spot - ema) / ema) * 100.0
+        return MacroFormatting.signedPercent(spreadPct, decimals: 2)
+    }
+
+    private var spotVsEmaSpreadColor: Color {
+        let spot = inspectedPoint?.close ?? quote.price
+        guard let ema = referenceEmaClose else { return ObsidianTheme.textSecondary }
+        return ObsidianTheme.deltaColor(spot - ema)
+    }
+
+    private var sigmaWidthText: String {
+        guard let sigma = activeVolatilitySigma, let ema = referenceEmaClose, sigma.isFinite else {
+            return "--"
+        }
+        if asset.unit == .percent {
+            return String(format: "±%.0f bps", sigma * 100.0)
+        }
+        guard abs(ema) > 1e-9 else { return "--" }
+        return String(format: "±%.1f%%", (sigma / abs(ema)) * 100.0)
+    }
+
+    private var periodHighPoint: (index: Int, point: PricePoint)? {
+        guard activeHistory.count >= 2 else { return nil }
+        var bestIdx = 0
+        var bestPt = activeHistory[0]
+        for (idx, pt) in activeHistory.enumerated() where pt.close > bestPt.close {
+            bestIdx = idx
+            bestPt = pt
+        }
+        return (bestIdx, bestPt)
+    }
+
+    private var periodLowPoint: (index: Int, point: PricePoint)? {
+        guard activeHistory.count >= 2 else { return nil }
+        var bestIdx = 0
+        var bestPt = activeHistory[0]
+        for (idx, pt) in activeHistory.enumerated() where pt.close < bestPt.close {
+            bestIdx = idx
+            bestPt = pt
+        }
+        return (bestIdx, bestPt)
     }
 
     private var chartAccent: Color {
@@ -65,11 +201,14 @@ public struct AssetDetailSheet: View {
     }
 
     private var yDomain: ClosedRange<Double> {
-        let baseValues = activeHistory.map(\.close) + emaSeries.map(\.close) + [quote.price]
+        var baseValues = activeHistory.map(\.close) + emaSeries.map(\.close) + [quote.price]
+        if showVolatilityBand {
+            baseValues.append(contentsOf: volatilityBandSeries.flatMap { [$0.lower, $0.upper] })
+        }
         let minV = baseValues.min() ?? quote.price
         let maxV = baseValues.max() ?? quote.price
         let span = max(maxV - minV, max(abs(quote.price) * 0.01, 0.01))
-        return (minV - span * 0.14)...(maxV + span * 0.14)
+        return (minV - span * 0.18)...(maxV + span * 0.18)
     }
 
     private var loadTaskID: String {
@@ -95,6 +234,8 @@ public struct AssetDetailSheet: View {
                         thirtyDayRangeCard
                         unifiedMetricsLedger
                         macroDriverCard
+                        regimePlaybookCard
+                        stressDriverCTAButton
                         correlatedPeersSection
                     }
                     .padding(.horizontal, 20)
@@ -124,9 +265,8 @@ public struct AssetDetailSheet: View {
             }
             .toolbarBackground(ObsidianTheme.bgDeep, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(viewModel.preferredColorScheme)
         .presentationBackground(ObsidianTheme.bgDeep)
         .task(id: loadTaskID) {
             await fetchSelectedTimeframe()
@@ -223,8 +363,8 @@ public struct AssetDetailSheet: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(l10n.assetName(asset))
-                    .font(.system(size: 22, weight: .semibold, design: .default))
-                    .tracking(-0.35)
+                    .font(ObsidianTypography.mastheadTitle)
+                    .tracking(-0.3)
                     .foregroundStyle(ObsidianTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.80)
@@ -281,7 +421,7 @@ public struct AssetDetailSheet: View {
         }
     }
 
-    // MARK: - Multi-Timeframe Interactive Chart + 20D EMA Technical Overlay
+    // MARK: - Multi-Timeframe Interactive Chart + 20D EMA + ±1σ Volatility Envelope
 
     private var timeframeControlPill: some View {
         HStack(spacing: 3) {
@@ -348,17 +488,74 @@ public struct AssetDetailSheet: View {
         .accessibilityIdentifier("chart_ema_toggle")
     }
 
+    private var volatilityBandTogglePill: some View {
+        Button {
+            HapticsManager.shared.playSelection()
+            withAnimation(ObsidianTheme.horologySpring) {
+                showVolatilityBand.toggle()
+            }
+        } label: {
+            HStack(spacing: 4) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(showVolatilityBand ? ObsidianTheme.champagne.opacity(0.28) : ObsidianTheme.textMuted.opacity(0.18))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .strokeBorder(showVolatilityBand ? ObsidianTheme.champagne : ObsidianTheme.textMuted, lineWidth: 0.7)
+                    )
+                    .frame(width: 9, height: 7)
+                Text("±1σ")
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(showVolatilityBand ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 8.5)
+            .padding(.vertical, 5.5)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(showVolatilityBand ? ObsidianTheme.champagne.opacity(0.10) : ObsidianTheme.anodizedSlate)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(showVolatilityBand ? ObsidianTheme.champagneHairline : ObsidianTheme.hairline, lineWidth: 0.5)
+            )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityLabel(l10n.volatilityBandLabel)
+        .accessibilityAddTraits(showVolatilityBand ? .isSelected : [])
+        .accessibilityIdentifier("asset_chart_band_toggle")
+    }
+
+    private func annotationAlignment(for index: Int, total: Int) -> Alignment {
+        let frac = Double(index) / Double(max(total - 1, 1))
+        if frac < 0.26 {
+            return .leading
+        }
+        if frac > 0.74 {
+            return .trailing
+        }
+        return .center
+    }
+
     private var interactiveChartCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let isLight = colorScheme == .light
+        let gridLineColor = ObsidianTheme.textPrimary.opacity(isLight ? 0.09 : 0.07)
+
+        return VStack(alignment: .leading, spacing: 12) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     timeframeControlPill
                     Spacer(minLength: 4)
-                    emaTogglePill
+                    HStack(spacing: 5) {
+                        emaTogglePill
+                        volatilityBandTogglePill
+                    }
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     timeframeControlPill
-                    emaTogglePill
+                    HStack(spacing: 6) {
+                        emaTogglePill
+                        volatilityBandTogglePill
+                    }
                 }
             }
 
@@ -399,16 +596,48 @@ public struct AssetDetailSheet: View {
 
             if activeHistory.count >= 2 {
                 Chart {
+                    if showVolatilityBand && volatilityBandSeries.count >= 2 {
+                        ForEach(volatilityBandSeries) { band in
+                            AreaMark(
+                                x: .value("Date", band.date),
+                                yStart: .value("SigmaLow", band.lower),
+                                yEnd: .value("SigmaHigh", band.upper),
+                                series: .value("AreaSeries", "VolatilityBand")
+                            )
+                            .interpolationMethod(.catmullRom)
+                            .foregroundStyle(ObsidianTheme.champagne.opacity(isLight ? 0.14 : 0.10))
+
+                            LineMark(
+                                x: .value("Date", band.date),
+                                y: .value("SigmaUpper", band.upper),
+                                series: .value("Series", "SigmaUpper")
+                            )
+                            .interpolationMethod(.catmullRom)
+                            .lineStyle(StrokeStyle(lineWidth: 0.65, dash: [2, 3]))
+                            .foregroundStyle(ObsidianTheme.champagne.opacity(isLight ? 0.42 : 0.30))
+
+                            LineMark(
+                                x: .value("Date", band.date),
+                                y: .value("SigmaLower", band.lower),
+                                series: .value("Series", "SigmaLower")
+                            )
+                            .interpolationMethod(.catmullRom)
+                            .lineStyle(StrokeStyle(lineWidth: 0.65, dash: [2, 3]))
+                            .foregroundStyle(ObsidianTheme.champagne.opacity(isLight ? 0.42 : 0.30))
+                        }
+                    }
+
                     ForEach(activeHistory) { point in
                         AreaMark(
                             x: .value("Date", point.date),
                             yStart: .value("Floor", yDomain.lowerBound),
-                            yEnd: .value("Close", point.close)
+                            yEnd: .value("Close", point.close),
+                            series: .value("AreaSeries", "PriceFill")
                         )
                         .interpolationMethod(.catmullRom)
                         .foregroundStyle(
                             LinearGradient(
-                                colors: [chartAccent.opacity(0.20), chartAccent.opacity(0.01)],
+                                colors: [chartAccent.opacity(isLight ? 0.16 : 0.20), chartAccent.opacity(0.01)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -433,14 +662,67 @@ public struct AssetDetailSheet: View {
                             )
                             .interpolationMethod(.catmullRom)
                             .lineStyle(StrokeStyle(lineWidth: 1.35, lineCap: .round, dash: [5, 3]))
-                            .foregroundStyle(ObsidianTheme.champagne.opacity(0.88))
+                            .foregroundStyle(ObsidianTheme.champagne.opacity(isLight ? 0.94 : 0.88))
+                        }
+                    }
+
+                    if inspectedPoint == nil,
+                       let high = periodHighPoint,
+                       let low = periodLowPoint,
+                       high.point.timestamp != low.point.timestamp {
+                        PointMark(
+                            x: .value("HighDate", high.point.date),
+                            y: .value("HighClose", high.point.close)
+                        )
+                        .symbolSize(24)
+                        .foregroundStyle(ObsidianTheme.emerald)
+                        .annotation(
+                            position: .top,
+                            alignment: annotationAlignment(for: high.index, total: activeHistory.count),
+                            spacing: 4
+                        ) {
+                            Text("H \(MacroFormatting.price(high.point.close, asset: asset, compact: true))")
+                                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(ObsidianTheme.emerald)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1.5)
+                                .background(ObsidianTheme.milledGraphite.opacity(0.92), in: Capsule(style: .continuous))
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(ObsidianTheme.emerald.opacity(0.32), lineWidth: 0.5)
+                                )
+                        }
+
+                        PointMark(
+                            x: .value("LowDate", low.point.date),
+                            y: .value("LowClose", low.point.close)
+                        )
+                        .symbolSize(24)
+                        .foregroundStyle(ObsidianTheme.crimson)
+                        .annotation(
+                            position: .bottom,
+                            alignment: annotationAlignment(for: low.index, total: activeHistory.count),
+                            spacing: 4
+                        ) {
+                            Text("L \(MacroFormatting.price(low.point.close, asset: asset, compact: true))")
+                                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(ObsidianTheme.crimson)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1.5)
+                                .background(ObsidianTheme.milledGraphite.opacity(0.92), in: Capsule(style: .continuous))
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(ObsidianTheme.crimson.opacity(0.32), lineWidth: 0.5)
+                                )
                         }
                     }
 
                     if let inspected = inspectedPoint {
                         RuleMark(x: .value("Selected", inspected.date))
                             .lineStyle(StrokeStyle(lineWidth: 0.85, dash: [4, 3]))
-                            .foregroundStyle(ObsidianTheme.champagne.opacity(0.80))
+                            .foregroundStyle(ObsidianTheme.champagne.opacity(0.84))
 
                         PointMark(
                             x: .value("Selected", inspected.date),
@@ -455,22 +737,22 @@ public struct AssetDetailSheet: View {
                 .chartXAxis {
                     AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                         AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                            .foregroundStyle(ObsidianTheme.hairline)
+                            .foregroundStyle(gridLineColor)
                         AxisValueLabel(format: xAxisFormat)
-                            .font(.system(size: 9, design: .monospaced))
+                            .font(ObsidianTypography.chartAxis)
                             .foregroundStyle(ObsidianTheme.textMuted)
                     }
                 }
                 .chartYAxis {
                     AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { _ in
                         AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                            .foregroundStyle(ObsidianTheme.hairline)
+                            .foregroundStyle(gridLineColor)
                         AxisValueLabel()
-                            .font(.system(size: 9, design: .monospaced))
+                            .font(ObsidianTypography.chartAxis)
                             .foregroundStyle(ObsidianTheme.textMuted)
                     }
                 }
-                .frame(height: 224)
+                .frame(height: 234)
                 .accessibilityIdentifier("asset_detail_chart")
             } else {
                 Text(l10n.insufficientHistoryText)
@@ -479,6 +761,32 @@ public struct AssetDetailSheet: View {
                     .frame(maxWidth: .infinity, minHeight: 120)
                     .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
+
+            HairlineDivider()
+
+            // Technical Spread & Volatility Callout Strip
+            HStack(spacing: 0) {
+                chartTelemetryCell(
+                    label: l10n.spotVsEmaLabel,
+                    value: spotVsEmaSpreadText,
+                    color: spotVsEmaSpreadColor
+                )
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 2)
+                chartTelemetryCell(
+                    label: l10n.volatilityBandLabel,
+                    value: sigmaWidthText,
+                    color: ObsidianTheme.champagne
+                )
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 2)
+                chartTelemetryCell(
+                    label: l10n.rangePercentileLabel,
+                    value: "\(Int((quote.rangePosition30D * 100.0).rounded()))%",
+                    color: ObsidianTheme.textPrimary
+                )
+            }
+            .fixedSize(horizontal: false, vertical: true)
 
             HairlineDivider()
 
@@ -494,6 +802,27 @@ public struct AssetDetailSheet: View {
             }
         }
         .obsidianCard(padding: 16, cornerRadius: 22, background: ObsidianTheme.milledGraphite)
+    }
+
+    private func chartTelemetryCell(label: String, value: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.system(size: 8, weight: .medium, design: .monospaced))
+                .tracking(0.45)
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+            Text(value)
+                .font(ObsidianTypography.chartCallout)
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.80)
+                .contentTransition(.numericText())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
     }
 
     // MARK: - Machined 30-Day Trading Range Bar (Monochrome Champagne Language)
@@ -630,18 +959,173 @@ public struct AssetDetailSheet: View {
     private var macroDriverCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(l10n.macroDriverTitle)
-                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .font(ObsidianTypography.monographEyebrow)
                 .tracking(1.0)
                 .foregroundStyle(ObsidianTheme.champagne)
 
             Text(l10n.driverSummary(asset))
-                .font(.system(size: 13.5, weight: .regular))
+                .font(ObsidianTypography.editorialBody)
                 .lineSpacing(3.5)
                 .foregroundStyle(ObsidianTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    // MARK: - 4-Quadrant Institutional Regime Playbook
+
+    private var orderedPlaybookRegimes: [MacroRegime] {
+        [.expansion, .stagflation, .panicFlush, .reflation]
+    }
+
+    private var regimePlaybookCard: some View {
+        let liveRegime = viewModel.assessment.regime
+        let liveColor = ObsidianTheme.regimeColor(liveRegime)
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(l10n.regimePlaybookTitle)
+                    .font(ObsidianTypography.monographEyebrow)
+                    .tracking(1.0)
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(liveColor)
+                        .frame(width: 5, height: 5)
+                    Text(liveRegime.code)
+                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(liveColor)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(liveColor.opacity(0.10), in: Capsule(style: .continuous))
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(liveColor.opacity(0.24), lineWidth: 0.5)
+                )
+            }
+
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(orderedPlaybookRegimes.enumerated()), id: \.element.id) { idx, regime in
+                    if idx > 0 {
+                        HairlineDivider()
+                            .padding(.vertical, 8)
+                    }
+                    playbookQuadrantRow(regime: regime, isCurrent: regime == liveRegime)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+        .accessibilityIdentifier("asset_regime_playbook")
+    }
+
+    private func playbookQuadrantRow(regime: MacroRegime, isCurrent: Bool) -> some View {
+        let quadrantColor = ObsidianTheme.regimeColor(regime)
+
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 6) {
+                if isCurrent {
+                    ZStack {
+                        Circle()
+                            .fill(ObsidianTheme.champagne.opacity(0.24))
+                            .frame(width: 12, height: 12)
+                        Circle()
+                            .fill(ObsidianTheme.champagne)
+                            .frame(width: 6, height: 6)
+                    }
+                } else {
+                    Circle()
+                        .fill(quadrantColor.opacity(0.75))
+                        .frame(width: 5, height: 5)
+                }
+
+                Text(regime.code)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.45)
+                    .foregroundStyle(isCurrent ? ObsidianTheme.champagne : quadrantColor)
+                    .lineLimit(1)
+
+                Text("·")
+                    .foregroundStyle(ObsidianTheme.textMuted)
+
+                Text(l10n.regimeTitle(regime))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(isCurrent ? ObsidianTheme.textPrimary : ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.80)
+
+                Spacer(minLength: 4)
+
+                if isCurrent {
+                    Text(l10n.currentLabel)
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .tracking(0.5)
+                        .foregroundStyle(ObsidianTheme.champagneInk)
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 2.5)
+                        .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+
+            Text(asset.regimePlaybook(for: regime, isChinese: l10n.isChinese))
+                .font(.system(size: 12.5, weight: .regular))
+                .lineSpacing(3.2)
+                .foregroundStyle(isCurrent ? ObsidianTheme.textPrimary : ObsidianTheme.textSecondary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(isCurrent ? 10 : 2)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(isCurrent ? ObsidianTheme.anodizedSlate.opacity(0.75) : Color.clear)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isCurrent ? ObsidianTheme.champagneHairline : Color.clear, lineWidth: 0.5)
+        )
+    }
+
+    // MARK: - 1-Tap Stress-Test Asset Driver CTA
+
+    private var stressDriverCTAButton: some View {
+        Button {
+            viewModel.applyAssetDriverStress(asset)
+            dismiss()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "waveform.path.ecg")
+                    .font(.system(size: 14, weight: .semibold))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l10n.stressTestAssetDriverButton)
+                        .font(.system(size: 13.5, weight: .semibold, design: .default))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
+                    Text("\(asset.shortTicker) · \(l10n.stressLabTitle)")
+                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .opacity(0.82)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 12.5, weight: .semibold))
+            }
+            .foregroundStyle(ObsidianTheme.champagneInk)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .frame(maxWidth: .infinity)
+            .background(ObsidianTheme.champagne, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityIdentifier("asset_stress_driver_button")
     }
 
     // MARK: - Unified Correlated Peers Ledger Strip

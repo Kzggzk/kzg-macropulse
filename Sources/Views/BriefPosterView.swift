@@ -19,7 +19,10 @@ public struct MacroBriefPNG: Transferable, Sendable {
 private enum WidgetPreviewMode: String, CaseIterable, Identifiable {
     case small
     case medium
-    case lockScreen
+    case large
+    case lockCircular
+    case lockRect
+    case lockInline
 
     var id: String { rawValue }
 }
@@ -28,6 +31,7 @@ private enum WidgetPreviewMode: String, CaseIterable, Identifiable {
 public struct BriefPosterView: View {
     @ObservedObject var viewModel: MacroPulseViewModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var renderedPNGData: Data? = nil
     @State private var renderedPreviewImage: UIImage? = nil
@@ -38,6 +42,12 @@ public struct BriefPosterView: View {
     }
 
     private var l10n: L10n { viewModel.l10n }
+
+    private var posterElevationShadow: Color {
+        colorScheme == .light
+            ? ObsidianTheme.textPrimary.opacity(0.14)
+            : ObsidianTheme.darkCarbonObsidian.opacity(0.65)
+    }
 
     public var body: some View {
         NavigationStack {
@@ -89,6 +99,9 @@ public struct BriefPosterView: View {
             .onChange(of: viewModel.posterTheme) { _, _ in
                 regeneratePoster()
             }
+            .onChange(of: viewModel.kzgSignatureEnabled) { _, _ in
+                regeneratePoster()
+            }
         }
     }
 
@@ -108,22 +121,58 @@ public struct BriefPosterView: View {
         }
     }
 
-    // MARK: - Morning Brief Swiss Monograph Poster Studio (3 Museum Editions)
+    // MARK: - Morning Brief Swiss Monograph Poster Studio (3 Museum Editions + KZG Seal)
 
     private var posterShowcaseCard: some View {
         let theme = viewModel.posterTheme
 
         return VStack(spacing: 15) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                HStack(alignment: .center, spacing: 8) {
                     Text(l10n.posterThemeTitle)
                         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                         .tracking(1.0)
                         .foregroundStyle(ObsidianTheme.textMuted)
-                    Spacer()
-                    Text("1080 × 1350 · 3× PNG")
+                        .lineLimit(1)
+
+                    Spacer(minLength: 4)
+
+                    Button {
+                        HapticsManager.shared.playSelection()
+                        withAnimation(ObsidianTheme.horologySpring) {
+                            viewModel.kzgSignatureEnabled.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: viewModel.kzgSignatureEnabled ? "checkmark.seal.fill" : "seal")
+                                .font(.system(size: 9.5, weight: .semibold))
+                            Text(l10n.posterKzgStampToggle)
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(viewModel.kzgSignatureEnabled ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(viewModel.kzgSignatureEnabled ? ObsidianTheme.champagne : ObsidianTheme.anodizedSlate)
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(viewModel.kzgSignatureEnabled ? ObsidianTheme.champagne : ObsidianTheme.hairline, lineWidth: 0.5)
+                        )
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityAddTraits(viewModel.kzgSignatureEnabled ? .isSelected : [])
+                    .accessibilityHint(l10n.a11yKzgSignatureHint)
+                    .accessibilityIdentifier("brief_kzg_stamp_toggle")
+
+                    Text("1080 × 1350")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.champagne)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
 
                 HStack(spacing: 8) {
@@ -171,7 +220,8 @@ public struct BriefPosterView: View {
                     assessment: viewModel.assessment,
                     nextEvent: viewModel.nextMajorEvent,
                     l10n: l10n,
-                    theme: theme
+                    theme: theme,
+                    includeKzgSeal: viewModel.kzgSignatureEnabled
                 )
                 .frame(maxWidth: 360)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -186,7 +236,7 @@ public struct BriefPosterView: View {
                             lineWidth: 0.75
                         )
                 )
-                .shadow(color: ObsidianTheme.carbonObsidian.opacity(0.65), radius: 16, y: 8)
+                .shadow(color: posterElevationShadow, radius: 16, y: 8)
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.plain)
@@ -260,7 +310,7 @@ public struct BriefPosterView: View {
         .obsidianCard(padding: 16, cornerRadius: 22, background: ObsidianTheme.milledGraphite)
     }
 
-    // MARK: - Interactive Live Widget Preview Showcase Card (Unified Champagne Gold Chrome)
+    // MARK: - Interactive 6-Size Live Widget Preview Showcase (Home + Lock Screen)
 
     private var widgetShowcaseCard: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -279,15 +329,22 @@ public struct BriefPosterView: View {
                     .foregroundStyle(ObsidianTheme.textMuted)
             }
 
-            HStack(spacing: 8) {
-                widgetModeButton(title: l10n.widgetSizeSmall, mode: .small, id: "widget_preview_small")
-                widgetModeButton(title: l10n.widgetSizeMedium, mode: .medium, id: "widget_preview_medium")
-                widgetModeButton(title: l10n.widgetSizeLock, mode: .lockScreen, id: "widget_preview_lock")
+            VStack(spacing: 7) {
+                HStack(spacing: 7) {
+                    widgetModeButton(title: l10n.widgetSizeSmall, mode: .small, id: "widget_preview_small")
+                    widgetModeButton(title: l10n.widgetSizeMedium, mode: .medium, id: "widget_preview_medium")
+                    widgetModeButton(title: l10n.widgetSizeLarge, mode: .large, id: "widget_preview_large")
+                }
+                HStack(spacing: 7) {
+                    widgetModeButton(title: l10n.widgetSizeLockCircular, mode: .lockCircular, id: "widget_preview_lock_circular")
+                    widgetModeButton(title: l10n.widgetSizeLockRect, mode: .lockRect, id: "widget_preview_lock_rect")
+                    widgetModeButton(title: l10n.widgetSizeLockInline, mode: .lockInline, id: "widget_preview_lock_inline")
+                }
             }
 
             ZStack {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(ObsidianTheme.carbonObsidian)
+                    .fill(ObsidianTheme.bgDeep)
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
@@ -299,7 +356,8 @@ public struct BriefPosterView: View {
                         LiveWidgetSmallPreview(
                             snapshot: viewModel.snapshot,
                             assessment: viewModel.assessment,
-                            isChinese: l10n.isChinese
+                            isChinese: l10n.isChinese,
+                            showKzgMark: viewModel.kzgSignatureEnabled
                         )
                     case .medium:
                         LiveWidgetMediumPreview(
@@ -307,8 +365,27 @@ public struct BriefPosterView: View {
                             assessment: viewModel.assessment,
                             isChinese: l10n.isChinese
                         )
-                    case .lockScreen:
-                        LiveWidgetLockScreenPreview(
+                    case .large:
+                        LiveWidgetLargePreview(
+                            snapshot: viewModel.snapshot,
+                            assessment: viewModel.assessment,
+                            isChinese: l10n.isChinese,
+                            showKzgMark: viewModel.kzgSignatureEnabled
+                        )
+                    case .lockCircular:
+                        LiveWidgetLockCircularPreview(
+                            assessment: viewModel.assessment,
+                            isChinese: l10n.isChinese
+                        )
+                    case .lockRect:
+                        LiveWidgetLockRectPreview(
+                            snapshot: viewModel.snapshot,
+                            assessment: viewModel.assessment,
+                            isChinese: l10n.isChinese,
+                            showKzgMark: viewModel.kzgSignatureEnabled
+                        )
+                    case .lockInline:
+                        LiveWidgetLockInlinePreview(
                             snapshot: viewModel.snapshot,
                             assessment: viewModel.assessment,
                             isChinese: l10n.isChinese
@@ -332,12 +409,13 @@ public struct BriefPosterView: View {
             }
         } label: {
             Text(title)
-                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundStyle(selected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.78)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 7.5)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 7)
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(selected ? ObsidianTheme.champagne : ObsidianTheme.anodizedSlate)
@@ -359,7 +437,8 @@ public struct BriefPosterView: View {
             assessment: viewModel.assessment,
             nextEvent: viewModel.nextMajorEvent,
             l10n: l10n,
-            theme: viewModel.posterTheme
+            theme: viewModel.posterTheme,
+            includeKzgSeal: viewModel.kzgSignatureEnabled
         )
         renderedPreviewImage = result.image
         renderedPNGData = result.pngData
@@ -372,14 +451,16 @@ public struct BriefPosterView: View {
         assessment: RegimeAssessment,
         nextEvent: MacroEvent?,
         l10n: L10n,
-        theme: PosterTheme = .obsidianGold
+        theme: PosterTheme = .obsidianGold,
+        includeKzgSeal: Bool = true
     ) -> (image: UIImage?, pngData: Data?) {
         let content = MorningBriefPosterCanvas(
             snapshot: snapshot,
             assessment: assessment,
             nextEvent: nextEvent,
             l10n: l10n,
-            theme: theme
+            theme: theme,
+            includeKzgSeal: includeKzgSeal
         )
         let renderer = ImageRenderer(content: content)
         renderer.scale = 3.0
@@ -390,6 +471,7 @@ public struct BriefPosterView: View {
 }
 
 /// Displays the crisp 3× rendered poster image fitted smoothly to any iPhone/iPad width without clipping.
+@MainActor
 private struct ResponsivePosterDisplay: View {
     let previewImage: UIImage?
     let snapshot: MarketSnapshot
@@ -397,6 +479,7 @@ private struct ResponsivePosterDisplay: View {
     let nextEvent: MacroEvent?
     let l10n: L10n
     let theme: PosterTheme
+    let includeKzgSeal: Bool
 
     var body: some View {
         Group {
@@ -413,7 +496,8 @@ private struct ResponsivePosterDisplay: View {
                         assessment: assessment,
                         nextEvent: nextEvent,
                         l10n: l10n,
-                        theme: theme
+                        theme: theme,
+                        includeKzgSeal: includeKzgSeal
                     )
                     .scaleEffect(scale, anchor: .topLeading)
                 }
@@ -423,7 +507,7 @@ private struct ResponsivePosterDisplay: View {
     }
 }
 
-// MARK: - Seamless Obsidian Full-Screen Poster Preview Sheet
+// MARK: - Seamless Adaptive Full-Screen Poster Preview Sheet
 
 @MainActor
 private struct FullPosterPreviewSheet: View {
@@ -432,9 +516,16 @@ private struct FullPosterPreviewSheet: View {
     let previewImage: UIImage?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     private var l10n: L10n { viewModel.l10n }
     private var theme: PosterTheme { viewModel.posterTheme }
+
+    private var sheetPosterShadow: Color {
+        colorScheme == .light
+            ? ObsidianTheme.textPrimary.opacity(0.16)
+            : ObsidianTheme.darkCarbonObsidian.opacity(0.72)
+    }
 
     var body: some View {
         NavigationStack {
@@ -497,7 +588,8 @@ private struct FullPosterPreviewSheet: View {
                         assessment: viewModel.assessment,
                         nextEvent: viewModel.nextMajorEvent,
                         l10n: l10n,
-                        theme: theme
+                        theme: theme,
+                        includeKzgSeal: viewModel.kzgSignatureEnabled
                     )
                     .frame(maxWidth: 360)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -512,7 +604,7 @@ private struct FullPosterPreviewSheet: View {
                                 lineWidth: 0.75
                             )
                     )
-                    .shadow(color: ObsidianTheme.carbonObsidian.opacity(0.72), radius: 22, y: 10)
+                    .shadow(color: sheetPosterShadow, radius: 22, y: 10)
                     .accessibilityIdentifier("brief_full_poster_canvas")
 
                     if let pngData, let previewImage {
@@ -562,9 +654,8 @@ private struct FullPosterPreviewSheet: View {
             }
             .toolbarBackground(ObsidianTheme.bgDeep, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(viewModel.preferredColorScheme)
         .presentationBackground(ObsidianTheme.bgDeep)
     }
 }
@@ -596,25 +687,29 @@ private struct PosterThemeSwatch: View {
 
 // MARK: - 360×450 pt (1080×1350 px @3x) Financial Times / Swiss Monograph Poster Canvas
 
+@MainActor
 public struct MorningBriefPosterCanvas: View {
     let snapshot: MarketSnapshot
     let assessment: RegimeAssessment
     let nextEvent: MacroEvent?
     let l10n: L10n
     let theme: PosterTheme
+    let includeKzgSeal: Bool
 
     public init(
         snapshot: MarketSnapshot,
         assessment: RegimeAssessment,
         nextEvent: MacroEvent?,
         l10n: L10n,
-        theme: PosterTheme = .obsidianGold
+        theme: PosterTheme = .obsidianGold,
+        includeKzgSeal: Bool = true
     ) {
         self.snapshot = snapshot
         self.assessment = assessment
         self.nextEvent = nextEvent
         self.l10n = l10n
         self.theme = theme
+        self.includeKzgSeal = includeKzgSeal
     }
 
     private var regimeColor: Color {
@@ -658,26 +753,41 @@ public struct MorningBriefPosterCanvas: View {
                         .frame(height: 0.5)
                 }
 
-                // Editorial Masthead Typography
-                HStack(alignment: .top, spacing: 8) {
+                // Editorial Masthead Typography + Optional KZG Monograph Seal
+                HStack(alignment: .center, spacing: 6) {
                     VStack(alignment: .leading, spacing: 2.5) {
-                        Text("MACROPULSE")
-                            .font(.system(size: 13.5, weight: .bold, design: .monospaced))
-                            .tracking(2.6)
-                            .foregroundStyle(theme.brandAccent)
+                        HStack(spacing: 6) {
+                            Text("MACROPULSE")
+                                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                                .tracking(2.3)
+                                .foregroundStyle(theme.brandAccent)
+                                .lineLimit(1)
+                            if includeKzgSeal {
+                                KZGMonographSeal(
+                                    compact: true,
+                                    isChinese: l10n.isChinese,
+                                    accentColor: theme.brandAccent,
+                                    inkColor: theme.primaryInk,
+                                    surfaceColor: theme.cardBackground,
+                                    hairlineColor: theme.strongBorder
+                                )
+                                .scaleEffect(0.78, anchor: .leading)
+                                .frame(height: 16)
+                            }
+                        }
                         Text(l10n.posterMasthead)
                             .font(.system(size: 8, weight: .semibold, design: .monospaced))
                             .tracking(1.3)
                             .foregroundStyle(theme.secondaryInk)
                             .lineLimit(1)
                     }
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 4)
                     VStack(alignment: .trailing, spacing: 2.5) {
                         Text(MacroFormatting.localizedFullDate(snapshot.updatedAt, isChinese: l10n.isChinese))
-                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
                             .foregroundStyle(theme.primaryInk)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.82)
+                            .minimumScaleFactor(0.80)
                         Text(l10n.freshnessLabel(snapshot.freshness))
                             .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
                             .tracking(0.8)
@@ -863,16 +973,17 @@ public struct MorningBriefPosterCanvas: View {
 
                 HStack {
                     Text(l10n.posterDisclaimer)
-                        .font(.system(size: 7.2, weight: .regular))
+                        .font(.system(size: 7.0, weight: .regular))
                         .foregroundStyle(theme.mutedInk)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.75)
                     Spacer(minLength: 6)
-                    Text("MACROPULSE iOS")
-                        .font(.system(size: 7.2, weight: .semibold, design: .monospaced))
-                        .tracking(1.0)
+                    Text(includeKzgSeal ? l10n.kzgMonographFooter : "MACROPULSE iOS")
+                        .font(.system(size: 7.0, weight: .semibold, design: .monospaced))
+                        .tracking(0.8)
                         .foregroundStyle(theme.brandAccent)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.78)
                         .fixedSize()
                 }
             }
@@ -1003,14 +1114,23 @@ public struct MorningBriefPosterCanvas: View {
     }
 }
 
-// MARK: - In-App Live Widget Preview Renderers (Carbon Obsidian + Champagne Gold)
+// MARK: - In-App 6-Size Live Widget Preview Renderers (Adaptive Obsidian Dark & Swiss Ivory Light)
 
+@MainActor
 private struct LiveWidgetSmallPreview: View {
     let snapshot: MarketSnapshot
     let assessment: RegimeAssessment
     let isChinese: Bool
+    let showKzgMark: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     private var regimeColor: Color { ObsidianTheme.regimeColor(assessment.regime) }
+
+    private var widgetShadow: Color {
+        colorScheme == .light
+            ? ObsidianTheme.textPrimary.opacity(0.12)
+            : ObsidianTheme.darkCarbonObsidian.opacity(0.6)
+    }
 
     private func quote(_ asset: MacroAssetID) -> AssetQuote {
         snapshot.quote(for: asset) ?? SnapshotStore.baselineQuote(for: asset)
@@ -1019,26 +1139,29 @@ private struct LiveWidgetSmallPreview: View {
     var body: some View {
         let tnx = quote(.us10y)
         let vix = quote(.vix)
+        let spx = quote(.spx)
 
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 5) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
                 Circle()
                     .fill(regimeColor)
                     .frame(width: 5.5, height: 5.5)
-                Text("MACROPULSE")
-                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                    .tracking(0.8)
+                Text(showKzgMark ? "MACROPULSE · KZG" : "MACROPULSE")
+                    .font(.system(size: 7.8, weight: .semibold, design: .monospaced))
+                    .tracking(0.6)
                     .foregroundStyle(ObsidianTheme.champagne)
-                Spacer()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 2)
                 Text(snapshot.freshness.isLiveAny ? (isChinese ? "实时" : "LIVE") : (isChinese ? "快照" : "SYNC"))
-                    .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 7.0, weight: .semibold, design: .monospaced))
                     .foregroundStyle(snapshot.freshness.isLiveAny ? ObsidianTheme.emerald : ObsidianTheme.textMuted)
             }
 
             HStack(alignment: .center, spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isChinese ? assessment.regime.shortTagZH : assessment.regime.shortTagEN)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(ObsidianTheme.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
@@ -1048,7 +1171,8 @@ private struct LiveWidgetSmallPreview: View {
                             ? "流动 \(Int(assessment.liquidityScore.rounded())) · 压力 \(Int(assessment.stressScore.rounded()))"
                             : "LIQ \(Int(assessment.liquidityScore.rounded())) · STR \(Int(assessment.stressScore.rounded()))"
                     )
-                    .font(.system(size: 8.8, weight: .medium, design: .monospaced))
+                    .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(regimeColor)
                     .lineLimit(1)
                 }
@@ -1057,15 +1181,16 @@ private struct LiveWidgetSmallPreview: View {
                     .frame(width: 26, height: 26)
             }
 
-            Spacer(minLength: 2)
+            Spacer(minLength: 1)
 
-            VStack(spacing: 5) {
+            VStack(spacing: 4) {
                 previewRow(label: "US10Y", quote: tnx)
                 previewRow(label: "VIX", quote: vix)
+                previewRow(label: "SPX", quote: spx)
             }
         }
-        .padding(13)
-        .frame(width: 162, height: 162)
+        .padding(12)
+        .frame(width: 164, height: 164)
         .background(
             ZStack {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -1085,35 +1210,43 @@ private struct LiveWidgetSmallPreview: View {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.5)
         )
-        .shadow(color: ObsidianTheme.carbonObsidian.opacity(0.6), radius: 12, y: 5)
+        .shadow(color: widgetShadow, radius: 12, y: 5)
     }
 
     private func previewRow(label: String, quote: AssetQuote) -> some View {
         HStack(spacing: 4) {
             Text(label)
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                 .foregroundStyle(ObsidianTheme.textSecondary)
             Spacer(minLength: 2)
             Text(MacroFormatting.price(quote.price, asset: quote.asset, compact: true))
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                 .monospacedDigit()
                 .foregroundStyle(ObsidianTheme.textPrimary)
             Text(MacroFormatting.primaryDelta(for: quote))
-                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: 8.0, weight: .semibold, design: .monospaced))
                 .monospacedDigit()
                 .foregroundStyle(ObsidianTheme.deltaColor(quote.change1D))
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.72)
         }
     }
 }
 
+@MainActor
 private struct LiveWidgetMediumPreview: View {
     let snapshot: MarketSnapshot
     let assessment: RegimeAssessment
     let isChinese: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     private var regimeColor: Color { ObsidianTheme.regimeColor(assessment.regime) }
+
+    private var widgetShadow: Color {
+        colorScheme == .light
+            ? ObsidianTheme.textPrimary.opacity(0.12)
+            : ObsidianTheme.darkCarbonObsidian.opacity(0.6)
+    }
 
     private func quote(_ asset: MacroAssetID) -> AssetQuote {
         snapshot.quote(for: asset) ?? SnapshotStore.baselineQuote(for: asset)
@@ -1121,16 +1254,17 @@ private struct LiveWidgetMediumPreview: View {
 
     var body: some View {
         let benchmarks: [MacroAssetID] = [.us10y, .dxy, .vix, .spx]
+        let curveSpreadBps = (quote(.us10y).price - quote(.us3m).price) * 100.0
 
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("MACROPULSE")
-                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 8.8, weight: .semibold, design: .monospaced))
                     .tracking(1.0)
                     .foregroundStyle(ObsidianTheme.champagne)
 
                 LiveMiniTrajectoryDotDial(assessment: assessment, regimeColor: regimeColor)
-                    .frame(height: 54)
+                    .frame(height: 52)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isChinese ? assessment.regime.shortTagZH : assessment.regime.shortTagEN)
@@ -1142,7 +1276,8 @@ private struct LiveWidgetMediumPreview: View {
                             ? "流动 \(Int(assessment.liquidityScore.rounded())) · 增长 \(String(format: "%+.0f", assessment.growthScore))"
                             : "LIQ \(Int(assessment.liquidityScore.rounded())) · GRW \(String(format: "%+.0f", assessment.growthScore))"
                     )
-                    .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                    .font(.system(size: 8.4, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textSecondary)
                 }
             }
@@ -1150,15 +1285,23 @@ private struct LiveWidgetMediumPreview: View {
 
             HairlineDivider(axis: .vertical)
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(isChinese ? "核心脉搏" : "CORE PULSE")
-                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
-                        .tracking(0.6)
-                        .foregroundStyle(ObsidianTheme.textMuted)
-                    Spacer()
+            VStack(alignment: .leading, spacing: 5.5) {
+                HStack(spacing: 4) {
+                    Text("10Y-3M \(MacroFormatting.signedBps(curveSpreadBps, decimals: 0))")
+                        .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(curveSpreadBps < 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(
+                            (curveSpreadBps < 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald).opacity(0.12),
+                            in: Capsule(style: .continuous)
+                        )
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    Spacer(minLength: 2)
                     Text(snapshot.freshness.isLiveAny ? (isChinese ? "实时" : "LIVE") : (isChinese ? "缓存" : "CACHE"))
-                        .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 7.2, weight: .semibold, design: .monospaced))
                         .foregroundStyle(snapshot.freshness.isLiveAny ? ObsidianTheme.emerald : ObsidianTheme.textMuted)
                 }
 
@@ -1166,18 +1309,18 @@ private struct LiveWidgetMediumPreview: View {
                     let q = quote(asset)
                     HStack(spacing: 4) {
                         Text(asset.shortTicker)
-                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 8.8, weight: .semibold, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.textSecondary)
                             .frame(width: 34, alignment: .leading)
                         Spacer(minLength: 2)
                         Text(MacroFormatting.price(q.price, asset: asset, compact: true))
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 9.8, weight: .semibold, design: .monospaced))
                             .monospacedDigit()
                             .foregroundStyle(ObsidianTheme.textPrimary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                         Text(MacroFormatting.primaryDelta(for: q))
-                            .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 7.8, weight: .semibold, design: .monospaced))
                             .monospacedDigit()
                             .foregroundStyle(ObsidianTheme.deltaColor(q.change1D))
                             .lineLimit(1)
@@ -1209,11 +1352,321 @@ private struct LiveWidgetMediumPreview: View {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.5)
         )
-        .shadow(color: ObsidianTheme.carbonObsidian.opacity(0.6), radius: 12, y: 5)
+        .shadow(color: widgetShadow, radius: 12, y: 5)
     }
 }
 
-private struct LiveWidgetLockScreenPreview: View {
+@MainActor
+private struct LiveWidgetLargePreview: View {
+    let snapshot: MarketSnapshot
+    let assessment: RegimeAssessment
+    let isChinese: Bool
+    let showKzgMark: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var regimeColor: Color { ObsidianTheme.regimeColor(assessment.regime) }
+
+    private var widgetShadow: Color {
+        colorScheme == .light
+            ? ObsidianTheme.textPrimary.opacity(0.12)
+            : ObsidianTheme.darkCarbonObsidian.opacity(0.6)
+    }
+
+    private func quote(_ asset: MacroAssetID) -> AssetQuote {
+        snapshot.quote(for: asset) ?? SnapshotStore.baselineQuote(for: asset)
+    }
+
+    var body: some View {
+        let matrixAssets: [MacroAssetID] = [.us10y, .dxy, .vix, .gold, .ndx, .btc]
+        let curveSpreadBps = (quote(.us10y).price - quote(.us3m).price) * 100.0
+        let hyg = quote(.hyg)
+
+        VStack(alignment: .leading, spacing: 10) {
+            // Top Masthead + Regime Dial
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(regimeColor)
+                            .frame(width: 5.5, height: 5.5)
+                        Text(showKzgMark ? "MACROPULSE · KZG DESK" : "MACROPULSE")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .tracking(0.8)
+                            .foregroundStyle(ObsidianTheme.champagne)
+                            .lineLimit(1)
+                    }
+                    Text(isChinese ? assessment.regime.titleZH : assessment.regime.titleEN)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+
+                    HStack(spacing: 5) {
+                        Text(assessment.regime.code)
+                            .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(regimeColor)
+                        if let first = assessment.trajectory.first {
+                            Text("· 30D \(String(first.regime.code.prefix(2)))→\(String(assessment.regime.code.prefix(2)))")
+                                .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(ObsidianTheme.textSecondary)
+                        }
+                    }
+                }
+                Spacer(minLength: 4)
+                LiveMiniTrajectoryDotDial(assessment: assessment, regimeColor: regimeColor)
+                    .frame(width: 48, height: 48)
+            }
+
+            HairlineDivider()
+
+            // Middle 3-Column Triad + Curve/HYG Breadth Strip
+            HStack(spacing: 0) {
+                largeTriadCell(label: isChinese ? "流动性" : "LIQUIDITY", value: "\(Int(assessment.liquidityScore.rounded()))", tint: ObsidianTheme.textPrimary)
+                HairlineDivider(axis: .vertical).frame(height: 22)
+                largeTriadCell(label: isChinese ? "增长动能" : "GROWTH", value: String(format: "%+.0f", assessment.growthScore), tint: ObsidianTheme.textPrimary)
+                HairlineDivider(axis: .vertical).frame(height: 22)
+                largeTriadCell(label: isChinese ? "压力指数" : "STRESS", value: "\(Int(assessment.stressScore.rounded()))", tint: regimeColor)
+            }
+
+            HStack(spacing: 6) {
+                HStack(spacing: 4) {
+                    Text("10Y-3M")
+                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                    Text(MacroFormatting.signedBps(curveSpreadBps, decimals: 0))
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(curveSpreadBps < 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+
+                HStack(spacing: 4) {
+                    Text("HYG")
+                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                    Text(MacroFormatting.price(hyg.price, asset: .hyg, compact: true))
+                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                    Text(MacroFormatting.primaryDelta(for: hyg))
+                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.deltaColor(hyg.change1D))
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+
+                Spacer(minLength: 0)
+            }
+
+            HairlineDivider()
+
+            // Bottom 6-Benchmark Live Matrix (2 Columns × 3 Rows)
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                spacing: 6
+            ) {
+                ForEach(matrixAssets) { asset in
+                    let q = quote(asset)
+                    HStack(spacing: 4) {
+                        Text(asset.shortTicker)
+                            .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(ObsidianTheme.textSecondary)
+                        Spacer(minLength: 2)
+                        Text(MacroFormatting.price(q.price, asset: asset, compact: true))
+                            .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(ObsidianTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        Text(MacroFormatting.primaryDelta(for: q))
+                            .font(.system(size: 7.8, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(ObsidianTheme.deltaColor(q.change1D))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+            }
+
+            if let topDiv = assessment.divergences.first {
+                HairlineDivider()
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(ObsidianTheme.severityColor(topDiv.severity))
+                        .frame(width: 4.5, height: 4.5)
+                    Text(topDiv.code)
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                    Text(isChinese ? topDiv.titleZH : topDiv.titleEN)
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                    Spacer(minLength: 2)
+                    Text(topDiv.metricTag)
+                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                }
+            }
+        }
+        .padding(15)
+        .frame(maxWidth: 328)
+        .background(
+            ZStack {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(ObsidianTheme.milledGraphite)
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(
+                        RadialGradient(
+                            colors: [regimeColor.opacity(0.09), Color.clear],
+                            center: .topTrailing,
+                            startRadius: 8,
+                            endRadius: 210
+                        )
+                    )
+            }
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.5)
+        )
+        .shadow(color: widgetShadow, radius: 14, y: 6)
+    }
+
+    private func largeTriadCell(label: String, value: String, tint: Color) -> some View {
+        VStack(alignment: .center, spacing: 2) {
+            Text(label)
+                .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(tint)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+@MainActor
+private struct LiveWidgetLockCircularPreview: View {
+    let assessment: RegimeAssessment
+    let isChinese: Bool
+
+    var body: some View {
+        let stress = min(max(assessment.stressScore, 0.0), 100.0)
+        let qCode = String(assessment.regime.code.prefix(2))
+        let regimeColor = ObsidianTheme.regimeColor(assessment.regime)
+
+        VStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .stroke(ObsidianTheme.hairlineStrong, lineWidth: 5.5)
+                Circle()
+                    .trim(from: 0, to: CGFloat(stress / 100.0))
+                    .stroke(regimeColor, style: StrokeStyle(lineWidth: 5.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                VStack(spacing: 1) {
+                    Text(qCode)
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                    Text("\(Int(stress.rounded()))")
+                        .font(.system(size: 17, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                    Text(isChinese ? "压力" : "STR")
+                        .font(.system(size: 7.2, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                }
+            }
+            .frame(width: 74, height: 74)
+            .padding(8)
+            .background(ObsidianTheme.milledGraphite, in: Circle())
+            .overlay(Circle().strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.6))
+
+            Text(isChinese ? "锁屏圆形 · 象限与压力环" : "LOCK CIRCULAR · REGIME & STRESS GAUGE")
+                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                .tracking(0.5)
+                .foregroundStyle(ObsidianTheme.textMuted)
+        }
+        .padding(.vertical, 8)
+    }
+}
+
+@MainActor
+private struct LiveWidgetLockRectPreview: View {
+    let snapshot: MarketSnapshot
+    let assessment: RegimeAssessment
+    let isChinese: Bool
+    let showKzgMark: Bool
+
+    private func quote(_ asset: MacroAssetID) -> AssetQuote {
+        snapshot.quote(for: asset) ?? SnapshotStore.baselineQuote(for: asset)
+    }
+
+    var body: some View {
+        let tnx = quote(.us10y)
+        let vix = quote(.vix)
+        let curveSpreadBps = (tnx.price - quote(.us3m).price) * 100.0
+        let qCode = String(assessment.regime.code.prefix(2))
+        let conf = Int(assessment.confidence.rounded())
+
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                Text("\(qCode) \(isChinese ? assessment.regime.shortTagZH : assessment.regime.shortTagEN)")
+                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .lineLimit(1)
+                if showKzgMark {
+                    Text("· KZG")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                }
+                Spacer(minLength: 4)
+                Text("\(conf)%")
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.textMuted)
+            }
+
+            Text(
+                isChinese
+                    ? "流动 \(Int(assessment.liquidityScore.rounded())) · 增长 \(String(format: "%+.0f", assessment.growthScore)) · 压力 \(Int(assessment.stressScore.rounded()))"
+                    : "LIQ \(Int(assessment.liquidityScore.rounded())) · GRW \(String(format: "%+.0f", assessment.growthScore)) · STR \(Int(assessment.stressScore.rounded()))"
+            )
+            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+            .monospacedDigit()
+            .foregroundStyle(ObsidianTheme.textPrimary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
+
+            Text("10Y \(MacroFormatting.price(tnx.price, asset: .us10y)) · VIX \(MacroFormatting.price(vix.price, asset: .vix)) · 10Y-3M \(MacroFormatting.signedBps(curveSpreadBps, decimals: 0))")
+                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: 278, alignment: .leading)
+        .background(ObsidianTheme.milledGraphite, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.6)
+        )
+        .padding(.vertical, 10)
+    }
+}
+
+@MainActor
+private struct LiveWidgetLockInlinePreview: View {
     let snapshot: MarketSnapshot
     let assessment: RegimeAssessment
     let isChinese: Bool
@@ -1225,60 +1678,33 @@ private struct LiveWidgetLockScreenPreview: View {
     var body: some View {
         let tnx = quote(.us10y)
         let vix = quote(.vix)
-        let spx = quote(.spx)
-        let liq = min(max(assessment.liquidityScore, 0.0), 100.0)
+        let qCode = String(assessment.regime.code.prefix(2))
+        let shortName = isChinese ? String(assessment.regime.shortTagZH.prefix(2)) : assessment.regime.shortTagEN
 
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 4) {
-                    Text("MACROPULSE")
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.champagne)
-                    Text("·")
-                        .foregroundStyle(ObsidianTheme.textMuted)
-                    Text(isChinese ? assessment.regime.shortTagZH : assessment.regime.shortTagEN)
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(ObsidianTheme.textPrimary)
-                        .lineLimit(1)
-                }
-                Text("10Y \(MacroFormatting.price(tnx.price, asset: .us10y))  VIX \(MacroFormatting.price(vix.price, asset: .vix))")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+        VStack(spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: "waveform.path.ecg")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+                Text("\(qCode) \(shortName) · 10Y \(MacroFormatting.price(tnx.price, asset: .us10y)) · VIX \(MacroFormatting.price(vix.price, asset: .vix))")
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textPrimary)
                     .lineLimit(1)
-                Text("SPX \(MacroFormatting.price(spx.price, asset: .spx, compact: true)) (\(MacroFormatting.primaryDelta(for: spx)))")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundStyle(ObsidianTheme.textSecondary)
-                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(ObsidianTheme.milledGraphite, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.5)
-            )
+            .padding(.vertical, 6)
+            .background(ObsidianTheme.milledGraphite, in: Capsule(style: .continuous))
+            .overlay(Capsule(style: .continuous).strokeBorder(ObsidianTheme.hairlineStrong, lineWidth: 0.6))
 
-            ZStack {
-                Circle()
-                    .stroke(Color.white.opacity(0.12), lineWidth: 4.5)
-                Circle()
-                    .trim(from: 0, to: CGFloat(liq / 100.0))
-                    .stroke(ObsidianTheme.champagne, style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                VStack(spacing: 0) {
-                    Text(isChinese ? "流" : "LIQ")
-                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.textSecondary)
-                    Text("\(Int(liq.rounded()))")
-                        .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(ObsidianTheme.textPrimary)
-                }
-            }
-            .frame(width: 58, height: 58)
-            .padding(4)
-            .background(ObsidianTheme.milledGraphite, in: Circle())
+            Text("09:41")
+                .font(.system(size: 40, weight: .light, design: .default))
+                .tracking(-1.0)
+                .monospacedDigit()
+                .foregroundStyle(ObsidianTheme.textMuted.opacity(0.65))
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 6)
     }
 }
 
@@ -1301,12 +1727,12 @@ private struct LiveMiniTrajectoryDotDial: View {
             var h = Path()
             h.move(to: CGPoint(x: center.x - ringR, y: center.y))
             h.addLine(to: CGPoint(x: center.x + ringR, y: center.y))
-            context.stroke(h, with: .color(Color.white.opacity(0.12)), lineWidth: 0.5)
+            context.stroke(h, with: .color(ObsidianTheme.hairlineStrong), lineWidth: 0.5)
 
             var v = Path()
             v.move(to: CGPoint(x: center.x, y: center.y - ringR))
             v.addLine(to: CGPoint(x: center.x, y: center.y + ringR))
-            context.stroke(v, with: .color(Color.white.opacity(0.12)), lineWidth: 0.5)
+            context.stroke(v, with: .color(ObsidianTheme.hairlineStrong), lineWidth: 0.5)
 
             let pts: [CGPoint] = assessment.trajectory.map { stop in
                 CGPoint(
@@ -1350,3 +1776,4 @@ private struct LiveMiniTrajectoryDotDial: View {
         }
     }
 }
+

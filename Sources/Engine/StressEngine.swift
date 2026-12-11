@@ -408,9 +408,9 @@ public struct AssetImpulseResult: Identifiable, Hashable, Sendable {
 
     public var id: MacroAssetID { asset }
 
-    /// For US10Y, represents basis point move; nil for non-rate assets.
+    /// For Treasury yields (`US10Y`, `US3M`), represents basis point move; nil for non-rate assets.
     public var projectedYieldBpsChange: Double? {
-        guard asset == .us10y else { return nil }
+        guard asset == .us10y || asset == .us3m else { return nil }
         return projectedAbsoluteChange * 100.0
     }
 }
@@ -509,6 +509,79 @@ public enum StressEngine: Sendable {
         )
     ]
 
+    /// Three iconic historical cross-asset crisis replays calibrated to 4-factor shocks.
+    public static let historicalCrises: [StressScenarioPreset] = [
+        StressScenarioPreset(
+            id: "crisis_2020_covid",
+            titleEN: "2020 Liquidity Freeze",
+            titleZH: "2020 疫情流动性冻结",
+            subtitleEN: "Mar-2020 dash for cash: yields -90bp, WTI -38%, VIX +32, USD +5%.",
+            subtitleZH: "2020年3月现金挤兑：美债骤降 -90bp、原油 -38%、VIX 飙升 +32、美元 +5%。",
+            tagEN: "-90bp · VIX +32",
+            tagZH: "-90bp · VIX +32",
+            shocks: ShockParameters(rateShockBps: -90, oilShockPercent: -38, vixShockPoints: 32, dxyShockPercent: 5.0)
+        ),
+        StressScenarioPreset(
+            id: "crisis_2022_rates",
+            titleEN: "2022 Inflation Tightening",
+            titleZH: "2022 激进加息通胀冲击",
+            subtitleEN: "Aggressive Fed tightening: yields +135bp, oil +35%, VIX +12, DXY +8%.",
+            subtitleZH: "美联储暴力加息与能源通胀：利率 +135bp、原油 +35%、VIX +12、美元 +8%。",
+            tagEN: "+135bp · DXY +8%",
+            tagZH: "+135bp · 美元+8%",
+            shocks: ShockParameters(rateShockBps: 135, oilShockPercent: 35, vixShockPoints: 12, dxyShockPercent: 8.0)
+        ),
+        StressScenarioPreset(
+            id: "crisis_2024_yen_carry",
+            titleEN: "2024 Yen Carry Unwind",
+            titleZH: "2024 日元套息平仓风暴",
+            subtitleEN: "Aug-2024 BOJ shock: VIX +22, DXY -4.5%, yields -25bp, WTI -8%.",
+            subtitleZH: "2024年8月日央行加息冲击：VIX 急升 +22、美元回落 -4.5%、美债 -25bp。",
+            tagEN: "VIX +22 · DXY -4.5%",
+            tagZH: "VIX +22 · 美元-4.5%",
+            shocks: ShockParameters(rateShockBps: -25, oilShockPercent: -8, vixShockPoints: 22, dxyShockPercent: -4.5)
+        )
+    ]
+
+    /// Returns a calibrated non-neutral 4-factor macro shock tailored to each benchmark's primary risk driver
+    /// for 1-tap Stress Lab launch from Asset Detail.
+    public static func driverShock(for asset: MacroAssetID) -> ShockParameters {
+        switch asset {
+        case .us10y:
+            return ShockParameters(rateShockBps: 75, oilShockPercent: 6, vixShockPoints: 6, dxyShockPercent: 2.5)
+        case .us3m:
+            return ShockParameters(rateShockBps: 50, oilShockPercent: 4, vixShockPoints: 4, dxyShockPercent: 2.0)
+        case .dxy:
+            return ShockParameters(rateShockBps: 45, oilShockPercent: -4, vixShockPoints: 6, dxyShockPercent: 5.5)
+        case .vix:
+            return ShockParameters(rateShockBps: -30, oilShockPercent: -12, vixShockPoints: 20, dxyShockPercent: 3.0)
+        case .gold:
+            return ShockParameters(rateShockBps: -65, oilShockPercent: 14, vixShockPoints: 8, dxyShockPercent: -4.0)
+        case .wti:
+            return ShockParameters(rateShockBps: 35, oilShockPercent: 40, vixShockPoints: 10, dxyShockPercent: 1.5)
+        case .ndx:
+            return ShockParameters(rateShockBps: 65, oilShockPercent: 4, vixShockPoints: 10, dxyShockPercent: 2.5)
+        case .sox:
+            return ShockParameters(rateShockBps: 50, oilShockPercent: 6, vixShockPoints: 14, dxyShockPercent: 3.0)
+        case .btc:
+            return ShockParameters(rateShockBps: 55, oilShockPercent: -6, vixShockPoints: 15, dxyShockPercent: 4.5)
+        case .spx:
+            return ShockParameters(rateShockBps: 40, oilShockPercent: 10, vixShockPoints: 12, dxyShockPercent: 2.5)
+        case .hstech:
+            return ShockParameters(rateShockBps: 45, oilShockPercent: -4, vixShockPoints: 10, dxyShockPercent: 5.0)
+        case .hyg:
+            return ShockParameters(rateShockBps: 55, oilShockPercent: -10, vixShockPoints: 18, dxyShockPercent: 3.5)
+        case .copper:
+            return ShockParameters(rateShockBps: -35, oilShockPercent: -22, vixShockPoints: 12, dxyShockPercent: 4.0)
+        case .usdjpy:
+            return ShockParameters(rateShockBps: -25, oilShockPercent: -8, vixShockPoints: 20, dxyShockPercent: -4.5)
+        case .eth:
+            return ShockParameters(rateShockBps: 60, oilShockPercent: -6, vixShockPoints: 16, dxyShockPercent: 4.5)
+        case .tlt:
+            return ShockParameters(rateShockBps: 90, oilShockPercent: 12, vixShockPoints: 6, dxyShockPercent: 2.5)
+        }
+    }
+
     /// Empirically calibrated sensitivity betas per unit shock:
     /// - rateUnit: per +100 bps US10Y rate shock
     /// - oilUnit:  per +10% WTI crude oil shock
@@ -523,17 +596,23 @@ public enum StressEngine: Sendable {
 
     private static let betas: [MacroAssetID: BetaVector] = [
         // Return-based sensitivities (%) for non-directly-anchored assets
-        .dxy:    BetaVector(per100BpsRate:  2.40, per10PctOil:  0.45, per10PtVix:   1.35, per5PctDxy:  5.00),
-        .gold:   BetaVector(per100BpsRate: -4.80, per10PctOil:  1.35, per10PtVix:   2.10, per5PctDxy: -5.80),
-        .wti:    BetaVector(per100BpsRate: -1.20, per10PctOil: 10.00, per10PtVix:  -3.40, per5PctDxy: -2.60),
-        .ndx:    BetaVector(per100BpsRate: -7.80, per10PctOil: -1.40, per10PtVix:  -8.20, per5PctDxy: -3.90),
-        .sox:    BetaVector(per100BpsRate: -9.20, per10PctOil: -1.90, per10PtVix: -10.40, per5PctDxy: -4.40),
-        .btc:    BetaVector(per100BpsRate:-11.50, per10PctOil: -1.10, per10PtVix: -12.80, per5PctDxy: -7.50),
-        .spx:    BetaVector(per100BpsRate: -5.20, per10PctOil: -1.20, per10PtVix:  -6.80, per5PctDxy: -3.10),
-        .hstech: BetaVector(per100BpsRate: -8.60, per10PctOil: -1.50, per10PtVix:  -8.90, per5PctDxy: -6.80),
+        .dxy:    BetaVector(per100BpsRate:   2.40, per10PctOil:  0.45, per10PtVix:   1.35, per5PctDxy:  5.00),
+        .gold:   BetaVector(per100BpsRate:  -4.80, per10PctOil:  1.35, per10PtVix:   2.10, per5PctDxy: -5.80),
+        .wti:    BetaVector(per100BpsRate:  -1.20, per10PctOil: 10.00, per10PtVix:  -3.40, per5PctDxy: -2.60),
+        .ndx:    BetaVector(per100BpsRate:  -7.80, per10PctOil: -1.40, per10PtVix:  -8.20, per5PctDxy: -3.90),
+        .sox:    BetaVector(per100BpsRate:  -9.20, per10PctOil: -1.90, per10PtVix: -10.40, per5PctDxy: -4.40),
+        .btc:    BetaVector(per100BpsRate: -11.50, per10PctOil: -1.10, per10PtVix: -12.80, per5PctDxy: -7.50),
+        .spx:    BetaVector(per100BpsRate:  -5.20, per10PctOil: -1.20, per10PtVix:  -6.80, per5PctDxy: -3.10),
+        .hstech: BetaVector(per100BpsRate:  -8.60, per10PctOil: -1.50, per10PtVix:  -8.90, per5PctDxy: -6.80),
+        .hyg:    BetaVector(per100BpsRate:  -3.60, per10PctOil: -0.85, per10PtVix:  -4.60, per5PctDxy: -1.80),
+        .copper: BetaVector(per100BpsRate:  -2.40, per10PctOil:  2.10, per10PtVix:  -5.20, per5PctDxy: -4.20),
+        .usdjpy: BetaVector(per100BpsRate:   3.80, per10PctOil:  0.55, per10PtVix:  -3.40, per5PctDxy:  4.40),
+        .eth:    BetaVector(per100BpsRate: -13.80, per10PctOil: -1.30, per10PtVix: -15.20, per5PctDxy: -8.80),
+        .tlt:    BetaVector(per100BpsRate: -15.50, per10PctOil: -1.40, per10PtVix:   3.20, per5PctDxy: -1.90),
         // Direct-level anchors (computed in native yield/index units, included here for completeness)
-        .us10y:  BetaVector(per100BpsRate: 20.00, per10PctOil:  1.60, per10PtVix:  -2.40, per5PctDxy:  2.00),
-        .vix:    BetaVector(per100BpsRate: 11.00, per10PctOil:  5.50, per10PtVix:  50.00, per5PctDxy:  7.00)
+        .us10y:  BetaVector(per100BpsRate:  20.00, per10PctOil:  1.60, per10PtVix:  -2.40, per5PctDxy:  2.00),
+        .us3m:   BetaVector(per100BpsRate:  13.00, per10PctOil:  0.70, per10PtVix:  -1.40, per5PctDxy:  1.40),
+        .vix:    BetaVector(per100BpsRate:  11.00, per10PctOil:  5.50, per10PtVix:  50.00, per5PctDxy:  7.00)
     ]
 
     public static func simulate(
@@ -584,6 +663,27 @@ public enum StressEngine: Sendable {
                     projectedReturnPercent: returnPct,
                     projectedAbsoluteChange: realizedDelta,
                     rateContribution: (directYieldDelta / basePrice) * 100.0,
+                    oilContribution: (oilPassThrough / basePrice) * 100.0,
+                    vixContribution: (vixFlightToSafety / basePrice) * 100.0,
+                    dxyContribution: (dxySpillover / basePrice) * 100.0
+                )
+            } else if asset == .us3m {
+                // Front-end 3M T-bill tracks ~55% of parallel rate repricing plus modest inflation/safe-haven pass-through
+                let directBillDelta = (shocks.rateShockBps / 100.0) * 0.55
+                let oilPassThrough = oilUnit * 0.03
+                let vixFlightToSafety = vixUnit * -0.06
+                let dxySpillover = dxyUnit * 0.06
+                let totalBillDelta = directBillDelta + oilPassThrough + vixFlightToSafety + dxySpillover
+                let projectedBill = min(max(basePrice + totalBillDelta, 0.10), 10.0)
+                let realizedDelta = projectedBill - basePrice
+                let returnPct = (realizedDelta / basePrice) * 100.0
+                impulse = AssetImpulseResult(
+                    asset: asset,
+                    baselinePrice: basePrice,
+                    projectedPrice: projectedBill,
+                    projectedReturnPercent: returnPct,
+                    projectedAbsoluteChange: realizedDelta,
+                    rateContribution: (directBillDelta / basePrice) * 100.0,
                     oilContribution: (oilPassThrough / basePrice) * 100.0,
                     vixContribution: (vixFlightToSafety / basePrice) * 100.0,
                     dxyContribution: (dxySpillover / basePrice) * 100.0

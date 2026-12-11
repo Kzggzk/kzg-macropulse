@@ -349,12 +349,22 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         for k, v in src_map.items():
             all_app_members.setdefault(k, set()).update(v)
 
-    # 1. Verify Widget target NEVER references Sources-only types!
-    sources_only = sources_types - shared_types - widget_types
+    # 1. Verify Shared/ and Widget/ targets NEVER reference Sources-only types!
+    sources_only_for_shared = sources_types - shared_types
+    for sf in groups["Shared"]:
+        raw = sf.read_text(encoding="utf-8")
+        code, _ = strip_swift_comments_and_strings(raw)
+        for forbidden_type in sorted(sources_only_for_shared):
+            if re.search(rf"\b{re.escape(forbidden_type)}\b", code):
+                report.fail(
+                    f"Target boundary violation: {sf.relative_to(ROOT)} references Sources-only type '{forbidden_type}'"
+                )
+
+    sources_only_for_widget = sources_types - shared_types - widget_types
     for wf in groups["Widget"]:
         raw = wf.read_text(encoding="utf-8")
         code, _ = strip_swift_comments_and_strings(raw)
-        for forbidden_type in sorted(sources_only):
+        for forbidden_type in sorted(sources_only_for_widget):
             if re.search(rf"\b{re.escape(forbidden_type)}\b", code):
                 report.fail(
                     f"Target boundary violation: {wf.relative_to(ROOT)} references Sources-only type '{forbidden_type}'"
@@ -363,6 +373,9 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
     # 2. Verify static member calls on key project types resolve to real declarations
     checked_static_types = [
         "ObsidianTheme",
+        "ObsidianTypography",
+        "KZGMonographSeal",
+        "AppThemeMode",
         "PosterTheme",
         "MacroFormatting",
         "SnapshotStore",
@@ -385,7 +398,7 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
     swift_builtins = {"self", "Self", "Type", "allCases", "init"}
     unresolved_count = 0
 
-    for group_name in ("Shared", "Sources", "Tests"):
+    for group_name in ("Shared", "Sources", "Widget", "Tests"):
         for f in groups[group_name]:
             code, _ = strip_swift_comments_and_strings(f.read_text(encoding="utf-8"))
             for t in checked_static_types:
@@ -451,6 +464,11 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "poster_theme_",
         "sheet_poster_theme_",
         "chart_tf_",
+        "compass_step_",
+        "radar_cat_",
+        "crisis_",
+        "theme_option_",
+        "widget_preview_",
     )
     # Tab labels are localized visible strings, not accessibilityIdentifiers
     tab_labels = {"Brief", "Stress Lab", "Calendar", "Radar"}
@@ -467,7 +485,7 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
     if unresolved_count == 0:
         report.ok(
             f"Cross-file symbol resolution & target isolation: {len(all_app_types)} app types, "
-            f"{len(widget_types)} widget types, 0 unresolved references, 0 target leaks"
+            f"{len(widget_types)} widget types, 0 unresolved references, 0 Shared/Widget target leaks"
         )
 
 
@@ -567,8 +585,8 @@ def verify_plists_assets_and_metadata(report: VerificationReport) -> None:
             elif rel == "Resources/Info.plist":
                 if data.get("ITSAppUsesNonExemptEncryption") is not False:
                     report.fail("Resources/Info.plist: ITSAppUsesNonExemptEncryption must be false")
-                if data.get("UIUserInterfaceStyle") != "Dark":
-                    report.fail("Resources/Info.plist: UIUserInterfaceStyle must be Dark")
+                if data.get("UIUserInterfaceStyle") == "Dark":
+                    report.fail("Resources/Info.plist: Remove forced UIUserInterfaceStyle=Dark lock so adaptive Light Museum Ivory + Dark Carbon Obsidian theme works natively")
                 schemes = [s for u in data.get("CFBundleURLTypes", []) for s in u.get("CFBundleURLSchemes", [])]
                 if "macropulse" not in schemes:
                     report.fail("Resources/Info.plist: Missing macropulse URL scheme")
@@ -592,7 +610,7 @@ def verify_plists_assets_and_metadata(report: VerificationReport) -> None:
     if sig != b"\x89PNG\r\n\x1a\n" or (w, h) != (1024, 1024) or color_type != 2:
         report.fail(f"AppIcon.png invalid for App Store: {w}x{h}, color_type={color_type} (must be 1024x1024 RGB color_type=2)")
     else:
-        report.ok(f"Plists, PrivacyInfo (CA92.1 + 1C8F.1), {len(asset_jsons)} Asset JSONs, and 1024x1024 RGB AppIcon verified")
+        report.ok(f"Plists (adaptive Light+Dark Info.plist, ITSAppUsesNonExemptEncryption=false, macropulse://), PrivacyInfo (CA92.1 + 1C8F.1), {len(asset_jsons)} Asset JSONs, and 1024x1024 RGB AppIcon verified")
 
     # ASO Metadata character limits
     limits = {
@@ -648,7 +666,7 @@ def verify_plists_assets_and_metadata(report: VerificationReport) -> None:
 
 
 def verify_quantitative_engines(report: VerificationReport) -> None:
-    """Independently verifies RegimeEngine & StressEngine mathematical properties."""
+    """Independently verifies RegimeEngine & StressEngine mathematical properties across all 16 benchmarks."""
     # 1. Verify StressEngine 8x8 correlation matrix extracted directly from Swift source
     stress_src = (ROOT / "Sources/Engine/StressEngine.swift").read_text(encoding="utf-8")
     matrix_match = re.search(
@@ -713,26 +731,40 @@ def verify_quantitative_engines(report: VerificationReport) -> None:
     else:
         report.ok(f"Quantitative 8x8 correlation matrix verified symmetric & positive semi-definite (min λ = {min_eig:.4f})")
 
-    # 2. Verify Dec-2026 baseline snapshot RegimeEngine evaluation
+    # 2. Verify Dec-2026 baseline snapshot for all 16 MacroAsset benchmarks
     asset_src = (ROOT / "Shared/Models/MacroAsset.swift").read_text(encoding="utf-8")
     fallback_prices = dict(re.findall(r"case \.(\w+): return ([0-9.]+)", asset_src.split("fallbackPreviousClose")[0]))
-    if len(fallback_prices) < 10:
-        report.fail(f"Expected 10 fallback prices in MacroAsset.swift, found {len(fallback_prices)}")
+    expected_cases = {
+        "us10y", "dxy", "vix", "gold", "wti", "ndx", "sox", "btc", "spx", "hstech",
+        "us3m", "hyg", "copper", "usdjpy", "eth", "tlt",
+    }
+    missing_prices = sorted(expected_cases - set(fallback_prices.keys()))
+    if len(fallback_prices) < 16 or missing_prices:
+        report.fail(f"Expected all 16 fallback prices in MacroAsset.swift, found {len(fallback_prices)} (missing: {missing_prices})")
     else:
         closes_section = asset_src.split("fallback30DCloses")[1].split("driverSummaryEN")[0]
+        checked_cases: Set[str] = set()
         for case_name, arr_str in re.findall(r"case \.(\w+):\s*return \[([^\]]+)\]", closes_section):
             vals = [float(v.strip()) for v in arr_str.split(",") if v.strip()]
             expected_end = float(fallback_prices[case_name])
             if abs(vals[-1] - expected_end) > 1e-4:
                 report.fail(f"MacroAsset.{case_name} fallback30DCloses tail {vals[-1]} != fallbackPrice {expected_end}")
-        report.ok("All 10 MacroAsset fallback30DCloses series align cleanly with fallbackPrice")
+            checked_cases.add(case_name)
+        missing_closes = sorted(expected_cases - checked_cases)
+        if missing_closes:
+            report.fail(f"Missing fallback30DCloses series for MacroAsset cases: {missing_closes}")
+        else:
+            report.ok("All 16 MacroAsset fallback30DCloses series align cleanly with fallbackPrice")
 
 
 def verify_live_yahoo_schema(report: VerificationReport) -> None:
-    """Verifies all 10 Yahoo Finance v8 tickers plus US-safe Coinbase & Kraken BTC fallbacks."""
+    """Verifies all 16 Yahoo Finance v8 benchmarks plus US-safe Coinbase & Kraken BTC + ETH fallbacks."""
     import urllib.parse
 
-    tickers = ["^TNX", "DX-Y.NYB", "^VIX", "GC=F", "CL=F", "^NDX", "^SOX", "BTC-USD", "^GSPC", "3033.HK"]
+    tickers = [
+        "^TNX", "DX-Y.NYB", "^VIX", "GC=F", "CL=F", "^NDX", "^SOX", "BTC-USD", "^GSPC", "3033.HK",
+        "^IRX", "HYG", "HG=F", "JPY=X", "ETH-USD", "TLT",
+    ]
     live_ok = 0
     for sym in tickers:
         enc = urllib.parse.quote(sym, safe="")
@@ -751,24 +783,33 @@ def verify_live_yahoo_schema(report: VerificationReport) -> None:
         except Exception:
             continue
 
-    btc_fallbacks_ok = 0
-    for url in (
+    crypto_fallbacks_ok = 0
+    crypto_fallback_urls = (
         "https://api.coinbase.com/v2/prices/BTC-USD/spot",
         "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
-    ):
+        "https://api.coinbase.com/v2/prices/ETH-USD/spot",
+        "https://api.kraken.com/0/public/Ticker?pair=XETHZUSD",
+    )
+    for url in crypto_fallback_urls:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "MacroPulse/1.0", "Accept": "application/json"})
+            req = urllib.request.Request(url, headers={"User-Agent": "MacroPulse/1.02", "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=7) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
             if "data" in payload or ("result" in payload and not payload.get("error")):
-                btc_fallbacks_ok += 1
+                crypto_fallbacks_ok += 1
         except Exception:
             continue
 
-    if live_ok == len(tickers) and btc_fallbacks_ok == 2:
-        report.ok("Live market feeds verified: 10/10 Yahoo v8 benchmarks + 2/2 US-safe BTC fallbacks (Coinbase & Kraken)")
+    if live_ok == len(tickers) and crypto_fallbacks_ok == len(crypto_fallback_urls):
+        report.ok(
+            f"Live market feeds verified: {live_ok}/{len(tickers)} Yahoo v8 benchmarks + "
+            f"{crypto_fallbacks_ok}/{len(crypto_fallback_urls)} US-safe BTC & ETH fallbacks (Coinbase & Kraken)"
+        )
     elif live_ok > 0:
-        report.warn(f"Partial live feeds reachable in sandbox ({live_ok}/10 Yahoo, {btc_fallbacks_ok}/2 BTC fallbacks)")
+        report.warn(
+            f"Partial live feeds reachable in sandbox ({live_ok}/{len(tickers)} Yahoo, "
+            f"{crypto_fallbacks_ok}/{len(crypto_fallback_urls)} BTC/ETH fallbacks)"
+        )
     else:
         report.warn("Live network feeds unavailable in sandbox environment; offline baseline fallback verified")
 
@@ -990,8 +1031,8 @@ def verify_v101_rpi_invariants(groups: Dict[str, List[Path]], report: Verificati
     evolution_path = ROOT / "EVOLUTION_LOG.md"
 
     checks = [
-        ('MARKETING_VERSION: "1.01"' in proj_src,
-         'v1.01 RPI: project.yml must set MARKETING_VERSION: "1.01"'),
+        ('MARKETING_VERSION: "1.01"' in proj_src or 'MARKETING_VERSION: "1.02"' in proj_src,
+         'v1.01 RPI: project.yml must set MARKETING_VERSION >= "1.01"'),
         (attr_path.exists() and "RegimeAttributionEngine" in attr_path.read_text(encoding="utf-8") and "Sendable" in attr_path.read_text(encoding="utf-8"),
          "v1.01 RPI: Shared/Engine/RegimeAttributionEngine.swift missing or lacks Sendable RegimeAttributionEngine"),
         ("enum MacroPulseChangelog" in app_src or "struct MacroPulseChangelog" in app_src,
@@ -1029,9 +1070,136 @@ def verify_v101_rpi_invariants(groups: Dict[str, List[Path]], report: Verificati
 
     if not failed_any:
         report.ok(
-            f"v1.01 RPI Cycle 1 invariants verified: MARKETING_VERSION 1.01, RegimeAttributionEngine, "
+            f"v1.01 RPI Cycle 1 invariants preserved: RegimeAttributionEngine, "
             f"MacroPulseChangelog, Catalyst-to-Stress, Mix Risk, ROADMAP/EVOLUTION_LOG, "
             f"UITests 11-13 (EN+ZH), and {len(test_methods)} unit tests"
+        )
+
+
+def verify_v102_9round_rpi_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
+    """Verifies MacroPulse v1.02 (9-Round RPI) invariants across 16 benchmarks, dual Light/Dark theme, 6 widgets, KZG Monograph, crises, scrubber, ±1σ bands & >=110 tests."""
+    proj_src = (ROOT / "project.yml").read_text(encoding="utf-8")
+    asset_src = (ROOT / "Shared/Models/MacroAsset.swift").read_text(encoding="utf-8")
+    regime_models_src = (ROOT / "Shared/Models/RegimeModels.swift").read_text(encoding="utf-8")
+    regime_engine_src = (ROOT / "Shared/Engine/RegimeEngine.swift").read_text(encoding="utf-8")
+    data_src = (ROOT / "Shared/Services/MacroDataService.swift").read_text(encoding="utf-8")
+    changelog_src = (ROOT / "Shared/Models/MacroPulseChangelog.swift").read_text(encoding="utf-8")
+    theme_src = (ROOT / "Sources/DesignSystem/ObsidianTheme.swift").read_text(encoding="utf-8")
+    stress_engine_src = (ROOT / "Sources/Engine/StressEngine.swift").read_text(encoding="utf-8")
+    event_src = (ROOT / "Sources/Models/MacroEvent.swift").read_text(encoding="utf-8")
+    app_entry_src = (ROOT / "Sources/App/MacroPulseApp.swift").read_text(encoding="utf-8")
+    vm_src = (ROOT / "Sources/ViewModels/MacroPulseViewModel.swift").read_text(encoding="utf-8")
+    content_src = (ROOT / "Sources/Views/ContentView.swift").read_text(encoding="utf-8")
+    radar_src = (ROOT / "Sources/Views/RadarView.swift").read_text(encoding="utf-8")
+    detail_src = (ROOT / "Sources/Views/AssetDetailSheet.swift").read_text(encoding="utf-8")
+    stress_view_src = (ROOT / "Sources/Views/StressLabView.swift").read_text(encoding="utf-8")
+    cal_view_src = (ROOT / "Sources/Views/MacroCalendarView.swift").read_text(encoding="utf-8")
+    brief_view_src = (ROOT / "Sources/Views/BriefPosterView.swift").read_text(encoding="utf-8")
+    settings_view_src = (ROOT / "Sources/Views/SettingsView.swift").read_text(encoding="utf-8")
+    widget_src = (ROOT / "Widget/MacroPulseWidget.swift").read_text(encoding="utf-8")
+    tests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["Tests"])
+    uitests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["UITests"])
+
+    required_16_cases = [
+        "case us10y", "case dxy", "case vix", "case gold", "case wti",
+        "case ndx", "case sox", "case btc", "case spx", "case hstech",
+        "case us3m", "case hyg", "case copper", "case usdjpy", "case eth", "case tlt",
+    ]
+    required_6_widget_families = [
+        ".accessoryCircular",
+        ".accessoryRectangular",
+        ".accessoryInline",
+        ".systemSmall",
+        ".systemMedium",
+        ".systemLarge",
+    ]
+
+    checks = [
+        ('MARKETING_VERSION: "1.02"' in proj_src and 'CURRENT_PROJECT_VERSION: "18"' in proj_src
+         and 'currentVersion: String = "1.02"' in changelog_src,
+         'v1.02 RPI: project.yml must set MARKETING_VERSION: "1.02", CURRENT_PROJECT_VERSION: "18", and MacroPulseChangelog.currentVersion == "1.02"'),
+        (all(c in asset_src for c in required_16_cases) and "func regimePlaybook(" in asset_src,
+         "v1.02 RPI: MacroAsset.swift must declare all 16 MacroAssetID cases and regimePlaybook(for:isChinese:)"),
+        ("ETH-USD" in data_src and "XETHZUSD" in data_src and "BTC-USD" in data_src and "XBTUSD" in data_src,
+         "v1.02 RPI: MacroDataService.swift missing Coinbase/Kraken BTC + ETH spot fallbacks"),
+        ("enum AppThemeMode" in regime_models_src
+         and "func adaptiveColor(" in theme_src
+         and "0xF6F2EA" in theme_src
+         and "0x09090B" in theme_src
+         and "preferredColorScheme" in vm_src
+         and "preferredColorScheme(viewModel.preferredColorScheme)" in content_src
+         and "preferredColorScheme(viewModel.preferredColorScheme)" in app_entry_src,
+         "v1.02 RPI: Adaptive dual theme (AppThemeMode + adaptiveColor #F6F2EA/#09090B + preferredColorScheme across App/ContentView/ViewModel) incomplete"),
+        ("struct KZGMonographSeal" in theme_src
+         and "func kzgLens(" in regime_models_src
+         and "buildKzgLens(" in regime_engine_src
+         and "KZGMonographSeal(" in radar_src
+         and "KZGMonographSeal(" in brief_view_src
+         and "assessment.kzgLens(" in radar_src,
+         "v1.02 RPI: KZGMonographSeal or kzgLens missing from Theme/Engine/Radar/Brief"),
+        (all(fam in widget_src for fam in required_6_widget_families),
+         "v1.02 RPI: MacroPulseWidget.swift must support all 6 widget families (accessoryCircular/Rectangular/Inline + systemSmall/Medium/Large)"),
+        ("historicalCrises" in stress_engine_src and "StressEngine.historicalCrises" in stress_view_src
+         and "func recentEvents(" in event_src and "viewModel.recentEvents" in cal_view_src,
+         "v1.02 RPI: historicalCrises or 72h recentEvents missing from Engine/Models/Views"),
+        ('"asset_chart_band_toggle"' in detail_src and "±1σ" in detail_src
+         and '"compass_step_' in radar_src and "selectTrajectoryCheckpoint(" in radar_src
+         and "func selectTrajectoryCheckpoint(" in vm_src,
+         "v1.02 RPI: ±1σ volatility band toggle or 30D trajectory scrubber missing from AssetDetailSheet/RadarView/ViewModel"),
+        ('"14_light_radar"' in uitests_src and '"15_light_detail"' in uitests_src and '"16_light_brief_widgets"' in uitests_src
+         and '"-UITestLight"' in uitests_src,
+         "v1.02 RPI: MacroPulseUITests missing Light-mode captures (14_light_radar, 15_light_detail, 16_light_brief_widgets)"),
+        (all(pid in brief_view_src for pid in (
+            '"widget_preview_small"', '"widget_preview_medium"', '"widget_preview_large"',
+            '"widget_preview_lock_circular"', '"widget_preview_lock_rect"', '"widget_preview_lock_inline"',
+        )) and '"theme_option_' in settings_view_src and '"settings_kzg_toggle"' in settings_view_src,
+         "v1.02 RPI: BriefPosterView 6-size widget preview or SettingsView Theme/KZG controls missing"),
+    ]
+
+    failed_any = False
+    for ok_flag, err_msg in checks:
+        if not ok_flag:
+            report.fail(err_msg)
+            failed_any = True
+
+    # Strictly forbid hardcoded .preferredColorScheme(.dark) lock anywhere in Sources/
+    for sf in groups["Sources"]:
+        code, _ = strip_swift_comments_and_strings(sf.read_text(encoding="utf-8"))
+        if ".preferredColorScheme(.dark)" in code:
+            report.fail(f"v1.02 RPI: hardcoded .preferredColorScheme(.dark) lock in {sf.relative_to(ROOT)} breaks Light/System themes")
+            failed_any = True
+        if re.search(r"\bSlider\s*\(", code):
+            report.fail(f"v1.02 RPI: forbidden default SwiftUI Slider() in {sf.relative_to(ROOT)}")
+            failed_any = True
+
+    # Guard against confidence scale * 100 regression (confidence is already 52...96, never 0...1)
+    for group_name in ("Sources", "Widget"):
+        for sf in groups[group_name]:
+            code, _ = strip_swift_comments_and_strings(sf.read_text(encoding="utf-8"))
+            if re.search(r"\bconfidence\s*\*\s*100(?:\.0)?\b", code):
+                report.fail(f"v1.02 RPI: confidence scale bug (confidence * 100) in {sf.relative_to(ROOT)} — RegimeAssessment.confidence is already 52...96")
+                failed_any = True
+
+    # Guard against Swift 5.10 strict concurrency trap: await inside XCTAssert* / XCTUnwrap
+    for tf in groups["Tests"]:
+        code, _ = strip_swift_comments_and_strings(tf.read_text(encoding="utf-8"))
+        for m in re.finditer(r"\bXCT(?:Assert\w*|Unwrap)\s*\(([^;\n]{0,300})\)", code):
+            if re.search(r"\bawait\b", m.group(1)):
+                ln = code[: m.start()].count("\n") + 1
+                report.fail(f"v1.02 RPI: forbidden 'await' inside XCTAssert/XCTUnwrap at {tf.relative_to(ROOT)}:{ln}")
+                failed_any = True
+
+    test_methods = re.findall(r"\bfunc\s+(test[A-Za-z0-9_]+)\s*\(", tests_src)
+    if len(test_methods) < 110:
+        report.fail(f"Expected >=110 deterministic unit tests for v1.02 (9-Round RPI), found {len(test_methods)}")
+        failed_any = True
+
+    if not failed_any:
+        report.ok(
+            f"v1.02 (9-Round RPI) invariants verified: MARKETING_VERSION 1.02 (Build 18), 16 benchmarks + playbooks, "
+            f"dual Light Ivory (#F6F2EA) / Dark Obsidian (#09090B) theme (0 dark locks), KZGMonographSeal + kzgLens, "
+            f"6 Widget families, historicalCrises + 72h recentEvents + ±1σ band + 30D scrubber, "
+            f"Light UITests 14-16, 0 Sliders, 0 pure black, 0 confidence-scale bugs, and {len(test_methods)} unit tests"
         )
 
 
@@ -1061,6 +1229,7 @@ def main() -> int:
     verify_wave2bc_invariants(groups, report)
     verify_wave3_luxury_invariants(groups, report)
     verify_v101_rpi_invariants(groups, report)
+    verify_v102_9round_rpi_invariants(groups, report)
     verify_live_yahoo_schema(report)
 
     print("=" * 72)

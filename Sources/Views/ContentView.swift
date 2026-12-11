@@ -10,7 +10,7 @@ public struct ContentView: View {
 
     public init(viewModel: MacroPulseViewModel) {
         self.viewModel = viewModel
-        Self.configureObsidianTabBarAppearanceIfNeeded()
+        Self.configureAdaptiveTabBarAppearanceIfNeeded()
     }
 
     private var l10n: L10n { viewModel.l10n }
@@ -22,30 +22,39 @@ public struct ContentView: View {
                     Label(l10n.tabRadar, systemImage: "scope")
                 }
                 .tag(AppTab.radar)
+                .toolbarBackground(ObsidianTheme.bgDeep, for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
 
             StressLabView(viewModel: viewModel)
                 .tabItem {
                     Label(l10n.tabStress, systemImage: "slider.horizontal.3")
                 }
                 .tag(AppTab.stress)
+                .toolbarBackground(ObsidianTheme.bgDeep, for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
 
             MacroCalendarView(viewModel: viewModel)
                 .tabItem {
                     Label(l10n.tabCalendar, systemImage: "calendar.badge.clock")
                 }
                 .tag(AppTab.calendar)
+                .toolbarBackground(ObsidianTheme.bgDeep, for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
 
             BriefPosterView(viewModel: viewModel)
                 .tabItem {
                     Label(l10n.tabBrief, systemImage: "doc.richtext")
                 }
                 .tag(AppTab.brief)
+                .toolbarBackground(ObsidianTheme.bgDeep, for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
         }
         .tint(ObsidianTheme.champagne)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(viewModel.preferredColorScheme)
         .sheet(item: $viewModel.selectedAsset) { asset in
             AssetDetailSheet(asset: asset, viewModel: viewModel)
                 .environment(\.locale, viewModel.locale)
+                .preferredColorScheme(viewModel.preferredColorScheme)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(ObsidianTheme.bgDeep)
@@ -67,17 +76,33 @@ public struct ContentView: View {
         }
     }
 
-    private static func configureObsidianTabBarAppearanceIfNeeded() {
+    private static func configureAdaptiveTabBarAppearanceIfNeeded() {
         guard !didConfigureAppearance else { return }
         didConfigureAppearance = true
 
         let appearance = UITabBarAppearance()
         appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = UIColor(red: 0.035, green: 0.035, blue: 0.043, alpha: 0.98)
-        appearance.shadowColor = UIColor(white: 1.0, alpha: 0.07)
+        appearance.backgroundColor = UIColor { traits in
+            traits.userInterfaceStyle == .light
+                ? UIColor(red: 0.976, green: 0.965, blue: 0.941, alpha: 0.98)
+                : UIColor(red: 0.035, green: 0.035, blue: 0.043, alpha: 0.98)
+        }
+        appearance.shadowColor = UIColor { traits in
+            traits.userInterfaceStyle == .light
+                ? UIColor(red: 0.078, green: 0.082, blue: 0.102, alpha: 0.10)
+                : UIColor(white: 1.0, alpha: 0.07)
+        }
 
-        let normalColor = UIColor(red: 0.388, green: 0.388, blue: 0.431, alpha: 1.0)
-        let selectedColor = UIColor(red: 0.875, green: 0.714, blue: 0.416, alpha: 1.0)
+        let normalColor = UIColor { traits in
+            traits.userInterfaceStyle == .light
+                ? UIColor(red: 0.522, green: 0.533, blue: 0.580, alpha: 1.0)
+                : UIColor(red: 0.388, green: 0.388, blue: 0.431, alpha: 1.0)
+        }
+        let selectedColor = UIColor { traits in
+            traits.userInterfaceStyle == .light
+                ? UIColor(red: 0.604, green: 0.447, blue: 0.157, alpha: 1.0)
+                : UIColor(red: 0.875, green: 0.714, blue: 0.416, alpha: 1.0)
+        }
         let normalAttrs: [NSAttributedString.Key: Any] = [.foregroundColor: normalColor]
         let selectedAttrs: [NSAttributedString.Key: Any] = [.foregroundColor: selectedColor]
 

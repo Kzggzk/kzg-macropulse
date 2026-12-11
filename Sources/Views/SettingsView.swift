@@ -3,6 +3,7 @@ import SwiftUI
 @MainActor
 public struct SettingsView: View {
     @ObservedObject var viewModel: MacroPulseViewModel
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     public init(viewModel: MacroPulseViewModel) {
         self.viewModel = viewModel
@@ -12,7 +13,7 @@ public struct SettingsView: View {
 
     private var appVersionDisplay: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? MacroPulseChangelog.currentVersion
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "16"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "18"
         return "v\(short) (\(build))"
     }
 
@@ -23,7 +24,19 @@ public struct SettingsView: View {
                 .tracking(1.0)
                 .foregroundStyle(ObsidianTheme.textSecondary)
 
-            languageCard
+            if horizontalSizeClass == .regular {
+                HStack(alignment: .top, spacing: 14) {
+                    languageCard
+                        .frame(maxWidth: .infinity)
+                    appearanceThemeCard
+                        .frame(maxWidth: .infinity)
+                }
+            } else {
+                languageCard
+                appearanceThemeCard
+            }
+
+            kzgSignatureCard
             liveTelemetryCard
             institutionalReferenceLedger
             evolutionLogButton
@@ -33,6 +46,110 @@ public struct SettingsView: View {
                 .environment(\.locale, viewModel.locale)
                 .presentationBackground(ObsidianTheme.bgDeep)
         }
+    }
+
+    private var appearanceThemeCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: themeIcon(for: viewModel.themeMode))
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(ObsidianTheme.champagne)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l10n.themeSettingTitle)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                    Text(l10n.themeSettingSubtitle)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            HStack(spacing: 8) {
+                ForEach(AppThemeMode.allCases) { option in
+                    let isSelected = viewModel.themeMode == option
+                    Button {
+                        HapticsManager.shared.playSelection()
+                        withAnimation(ObsidianTheme.horologySpring) {
+                            viewModel.themeMode = option
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: themeIcon(for: option))
+                                .font(.system(size: 10.5, weight: .semibold))
+                            Text(option.label(isChinese: l10n.isChinese))
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
+                        .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 9.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(isSelected ? ObsidianTheme.champagne : ObsidianTheme.anodizedSlate)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(isSelected ? ObsidianTheme.champagne : ObsidianTheme.hairline, lineWidth: 0.5)
+                        )
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityHint(l10n.a11yThemeSwitchHint)
+                    .accessibilityIdentifier("theme_option_\(option.rawValue)")
+                }
+            }
+        }
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    private func themeIcon(for mode: AppThemeMode) -> String {
+        switch mode {
+        case .system: return "circle.lefthalf.filled"
+        case .dark: return "moon.stars.fill"
+        case .light: return "sun.max.fill"
+        }
+    }
+
+    private var kzgSignatureCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 7) {
+                        KZGMonographSeal(compact: true, isChinese: l10n.isChinese)
+                        Spacer(minLength: 4)
+                    }
+
+                    Text(l10n.kzgSignatureSettingTitle)
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+
+                    Text(l10n.kzgSignatureSettingSubtitle)
+                        .font(.system(size: 11.5))
+                        .lineSpacing(2)
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 6)
+
+                Toggle("", isOn: $viewModel.kzgSignatureEnabled)
+                    .labelsHidden()
+                    .tint(ObsidianTheme.champagne)
+                    .accessibilityLabel(l10n.kzgSignatureSettingTitle)
+                    .accessibilityHint(l10n.a11yKzgSignatureHint)
+                    .accessibilityIdentifier("settings_kzg_toggle")
+            }
+        }
+        .obsidianCard(
+            padding: 16,
+            cornerRadius: 20,
+            accentBorder: viewModel.kzgSignatureEnabled ? ObsidianTheme.champagneHairline : nil,
+            background: ObsidianTheme.milledGraphite
+        )
     }
 
     private var evolutionLogButton: some View {
@@ -240,7 +357,7 @@ public struct SettingsView: View {
     }
 }
 
-// MARK: - Carbon Obsidian Evolution Log Sheet
+// MARK: - Adaptive Swiss Museum Ivory / Carbon Obsidian Evolution Log Sheet
 
 @MainActor
 public struct MacroPulseChangelogSheet: View {
@@ -286,9 +403,8 @@ public struct MacroPulseChangelogSheet: View {
             }
             .toolbarBackground(ObsidianTheme.bgDeep, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(viewModel.preferredColorScheme)
         .presentationBackground(ObsidianTheme.bgDeep)
     }
 

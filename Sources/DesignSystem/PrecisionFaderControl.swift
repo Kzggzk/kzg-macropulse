@@ -198,12 +198,17 @@ public struct PrecisionFaderControl: View {
     let accessibilityHintText: String
     let showZeroNotch: Bool
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isDragging: Bool = false
 
     private let thumbWidth: CGFloat = 22
     private let thumbHeight: CGFloat = 14
     private let trackHeight: CGFloat = 3
     private let graduationCount: Int = 10
+
+    private var isLight: Bool {
+        colorScheme == .light
+    }
 
     public init(
         value: Binding<Double>,
@@ -243,6 +248,23 @@ public struct PrecisionFaderControl: View {
             let fillWidth = max(usableWidth * CGFloat(fillBounds.end - fillBounds.start), 0.0)
             let isAtZero = hasInteriorZero && abs(value) < 1e-6
 
+            let tickEndColor = isLight ? Color(hex: 0x14151A).opacity(0.24) : Color.white.opacity(0.16)
+            let tickMidColor = isLight ? Color(hex: 0x14151A).opacity(0.13) : Color.white.opacity(0.09)
+            let troughFill = isLight ? ObsidianTheme.brushedTitanium : ObsidianTheme.anodizedSlate
+            let zeroNotchInactive = isLight ? Color(hex: 0x14151A).opacity(0.34) : Color.white.opacity(0.32)
+            let thumbTopColor = isDragging
+                ? (isLight ? Color(hex: 0xFFFDF8) : Color(hex: 0xFAF6EE))
+                : (isLight ? Color(hex: 0xFFFFFF) : Color(hex: 0xF4F4F5))
+            let thumbBottomColor = isDragging
+                ? (isLight ? Color(hex: 0xD8B46E) : ObsidianTheme.darkChampagne)
+                : (isLight ? Color(hex: 0xE9E2D4) : Color(hex: 0xCECFD6))
+            let thumbShadowColor = isLight
+                ? Color(hex: 0x14151A).opacity(0.18)
+                : ObsidianTheme.darkCarbonObsidian.opacity(0.55)
+            let gripHairlineColor = isLight
+                ? Color(hex: 0x14151A).opacity(isDragging ? 0.62 : 0.42)
+                : ObsidianTheme.darkCarbonObsidian.opacity(0.45)
+
             ZStack(alignment: .leading) {
                 // Fine calibrated horology graduation ticks
                 Canvas { context, _ in
@@ -259,25 +281,25 @@ public struct PrecisionFaderControl: View {
                         tick.addLine(to: CGPoint(x: tx, y: midY + tickHalfH))
                         context.stroke(
                             tick,
-                            with: .color(Color.white.opacity(isEnd ? 0.16 : 0.09)),
+                            with: .color(isEnd ? tickEndColor : tickMidColor),
                             lineWidth: 0.75
                         )
                     }
                 }
                 .allowsHitTesting(false)
 
-                // Recessed 3pt Anodized Slate trough
+                // Recessed 3pt machined trough (Anodized Slate in Dark / Brushed Sandstone in Light)
                 Capsule(style: .continuous)
-                    .fill(ObsidianTheme.anodizedSlate)
+                    .fill(troughFill)
                     .overlay(
                         Capsule(style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.06), lineWidth: 0.5)
+                            .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
                     )
                     .frame(width: usableWidth, height: trackHeight)
                     .position(x: halfThumb + usableWidth * 0.5, y: midY)
                     .allowsHitTesting(false)
 
-                // Unified Satin Champagne Gold active range fill (strictly from 0 baseline to current value)
+                // Unified Champagne / Burnished Bronze active range fill (strictly from 0 baseline to current value)
                 if fillWidth > 0.5 {
                     Capsule(style: .continuous)
                         .fill(
@@ -295,7 +317,7 @@ public struct PrecisionFaderControl: View {
                 // Distinct calibrated center/mathematical 0 baseline detent notch
                 if hasInteriorZero {
                     Capsule(style: .continuous)
-                        .fill(isAtZero ? ObsidianTheme.champagne : Color.white.opacity(0.32))
+                        .fill(isAtZero ? ObsidianTheme.champagne : zeroNotchInactive)
                         .frame(width: 1.5, height: 11)
                         .position(x: zeroX, y: midY)
                         .allowsHitTesting(false)
@@ -306,9 +328,7 @@ public struct PrecisionFaderControl: View {
                     Capsule(style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: isDragging
-                                    ? [Color(hex: 0xFAF6EE), ObsidianTheme.champagne]
-                                    : [Color(hex: 0xF4F4F5), Color(hex: 0xCECFD6)],
+                                colors: [thumbTopColor, thumbBottomColor],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -316,15 +336,15 @@ public struct PrecisionFaderControl: View {
                         .overlay(
                             Capsule(style: .continuous)
                                 .strokeBorder(
-                                    isDragging ? ObsidianTheme.champagne : ObsidianTheme.champagne.opacity(0.65),
-                                    lineWidth: isDragging ? 1.1 : 0.75
+                                    isDragging ? ObsidianTheme.champagne : ObsidianTheme.champagne.opacity(isLight ? 0.78 : 0.65),
+                                    lineWidth: isDragging ? 1.15 : (isLight ? 0.85 : 0.75)
                                 )
                         )
-                        .shadow(color: ObsidianTheme.carbonObsidian.opacity(0.55), radius: 4, x: 0, y: 2)
+                        .shadow(color: thumbShadowColor, radius: 4, x: 0, y: 2)
 
                     // Engraved tactile grip index hairline
                     RoundedRectangle(cornerRadius: 0.5, style: .continuous)
-                        .fill(ObsidianTheme.carbonObsidian.opacity(0.45))
+                        .fill(gripHairlineColor)
                         .frame(width: 1.2, height: 6)
                 }
                 .frame(width: thumbWidth, height: thumbHeight)

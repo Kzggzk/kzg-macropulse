@@ -333,12 +333,12 @@ public actor MacroDataService {
             return yahooQuote
         }
 
-        // Secondary US-safe live fallbacks for BTC: Coinbase -> Kraken
-        if asset == .btc {
-            if let coinbaseQuote = await fetchCoinbaseBTC(fallback: fallback, now: now) {
+        // Secondary US-safe live fallbacks for BTC & ETH: Coinbase -> Kraken
+        if asset == .btc || asset == .eth {
+            if let coinbaseQuote = await fetchCoinbaseCrypto(asset: asset, fallback: fallback, now: now) {
                 return coinbaseQuote
             }
-            if let krakenQuote = await fetchKrakenBTC(fallback: fallback, now: now) {
+            if let krakenQuote = await fetchKrakenCrypto(asset: asset, fallback: fallback, now: now) {
                 return krakenQuote
             }
         }
@@ -379,11 +379,11 @@ public actor MacroDataService {
         return nil
     }
 
-    private func fetchCoinbaseBTC(fallback: AssetQuote, now: Date) async -> AssetQuote? {
-        guard let url = URL(string: "https://api.coinbase.com/v2/prices/BTC-USD/spot") else { return nil }
+    private func fetchCoinbaseCrypto(asset: MacroAssetID, fallback: AssetQuote, now: Date) async -> AssetQuote? {
+        guard let url = Self.coinbaseSpotURL(for: asset) else { return nil }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("MacroPulse/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("MacroPulse/1.02", forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await session.data(for: request)
@@ -394,11 +394,11 @@ public actor MacroDataService {
         }
     }
 
-    private func fetchKrakenBTC(fallback: AssetQuote, now: Date) async -> AssetQuote? {
-        guard let url = URL(string: "https://api.kraken.com/0/public/Ticker?pair=XBTUSD") else { return nil }
+    private func fetchKrakenCrypto(asset: MacroAssetID, fallback: AssetQuote, now: Date) async -> AssetQuote? {
+        guard let url = Self.krakenTickerURL(for: asset) else { return nil }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("MacroPulse/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("MacroPulse/1.02", forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await session.data(for: request)
@@ -409,7 +409,29 @@ public actor MacroDataService {
         }
     }
 
-    // MARK: - Deterministic Static Parsers (Unit-Testable)
+    // MARK: - Deterministic Static Parsers & URL Builders (Unit-Testable)
+
+    public static func coinbaseSpotURL(for asset: MacroAssetID) -> URL? {
+        switch asset {
+        case .btc:
+            return URL(string: "https://api.coinbase.com/v2/prices/BTC-USD/spot")
+        case .eth:
+            return URL(string: "https://api.coinbase.com/v2/prices/ETH-USD/spot")
+        default:
+            return nil
+        }
+    }
+
+    public static func krakenTickerURL(for asset: MacroAssetID) -> URL? {
+        switch asset {
+        case .btc:
+            return URL(string: "https://api.kraken.com/0/public/Ticker?pair=XBTUSD")
+        case .eth:
+            return URL(string: "https://api.kraken.com/0/public/Ticker?pair=XETHZUSD")
+        default:
+            return nil
+        }
+    }
 
     public static func yahooChartURL(symbol: String, host: String = primaryHost) -> URL? {
         yahooChartURL(symbol: symbol, timeframe: .oneMonth, host: host)
@@ -502,6 +524,12 @@ public actor MacroDataService {
             case .btc: return 5.2
             case .spx: return 5.8
             case .hstech: return 6.4
+            case .us3m: return 0.75
+            case .hyg: return 1.55
+            case .copper: return 3.00
+            case .usdjpy: return 1.35
+            case .eth: return 5.55
+            case .tlt: return 0.90
             }
         }()
 
@@ -517,6 +545,12 @@ public actor MacroDataService {
             case .btc: return 0.18
             case .spx: return 0.055
             case .hstech: return 0.115
+            case .us3m: return 0.025
+            case .hyg: return 0.032
+            case .copper: return 0.090
+            case .usdjpy: return 0.042
+            case .eth: return 0.21
+            case .tlt: return 0.068
             }
         }()
 
@@ -689,6 +723,7 @@ public actor MacroDataService {
             throw MacroDataError.invalidPrice
         }
 
+        let resolvedAsset = fallback.asset
         var updatedHistory = fallback.history
         if !updatedHistory.isEmpty {
             updatedHistory[updatedHistory.count - 1] = PricePoint(date: now, close: spot)
@@ -696,14 +731,14 @@ public actor MacroDataService {
             updatedHistory = [PricePoint(date: now, close: spot)]
         }
 
-        let prevClose = fallback.previousClose > 0 ? fallback.previousClose : MacroAssetID.btc.fallbackPreviousClose
+        let prevClose = fallback.previousClose > 0 ? fallback.previousClose : resolvedAsset.fallbackPreviousClose
         let firstClose = updatedHistory.first?.close ?? prevClose
         let change1D = spot - prevClose
         let change1DPct = prevClose > 0 ? (change1D / prevClose) * 100.0 : 0.0
         let change30DPct = firstClose > 0 ? ((spot - firstClose) / firstClose) * 100.0 : 0.0
 
         return AssetQuote(
-            asset: .btc,
+            asset: resolvedAsset,
             price: spot,
             previousClose: prevClose,
             change1D: change1D,
@@ -727,6 +762,7 @@ public actor MacroDataService {
             throw MacroDataError.invalidPrice
         }
 
+        let resolvedAsset = fallback.asset
         let openPrice = pair.o.flatMap(Double.init).flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }
         let prevClose = openPrice ?? fallback.previousClose
 
@@ -743,7 +779,7 @@ public actor MacroDataService {
         let change30DPct = firstClose > 0 ? ((spot - firstClose) / firstClose) * 100.0 : 0.0
 
         return AssetQuote(
-            asset: .btc,
+            asset: resolvedAsset,
             price: spot,
             previousClose: prevClose,
             change1D: change1D,

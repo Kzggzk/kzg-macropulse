@@ -157,15 +157,28 @@ public enum RegimeAttributionEngine: Sendable {
         let btc = priceAndChanges(for: .btc, in: map)
         let spx = priceAndChanges(for: .spx, in: map)
         let hstech = priceAndChanges(for: .hstech, in: map)
+        let us3m = priceAndChanges(for: .us3m, in: map)
+        let hyg = priceAndChanges(for: .hyg, in: map)
+        let copper = priceAndChanges(for: .copper, in: map)
+        let usdjpy = priceAndChanges(for: .usdjpy, in: map)
+        let eth = priceAndChanges(for: .eth, in: map)
+        let tlt = priceAndChanges(for: .tlt, in: map)
 
         // 1. Liquidity attribution (exact 1:1 decomposition of RegimeEngine.evaluateCore rawLiquidity - 52.0)
-        let yieldLevelTerm = (4.25 - tnx.price) * 14.5
-        let yieldTrendTerm = clamp(-tnx.change30D * 1.1, min: -12.0, max: 12.0)
-        let dxyLevelTerm = (102.0 - dxy.price) * 2.5
-        let dxyTrendTerm = clamp(-dxy.change30D * 1.8, min: -10.0, max: 10.0)
-        let btcLiquidityTerm = clamp(btc.change30D * 0.40, min: -16.0, max: 16.0)
-        let vixDragTerm = -max(0.0, vix.price - 16.0) * 1.15
-        let goldReserveTerm = clamp(gold.change30D * 0.35, min: -6.0, max: 8.0)
+        let yieldLevelTerm = (4.25 - tnx.price) * 11.5
+        let yieldTrendTerm = clamp(-tnx.change30D * 0.90, min: -10.0, max: 10.0)
+        let dxyLevelTerm = (102.0 - dxy.price) * 1.95
+        let dxyTrendTerm = clamp(-dxy.change30D * 1.35, min: -8.5, max: 8.5)
+        let btcLiquidityTerm = clamp(btc.change30D * 0.28, min: -11.0, max: 11.0)
+        let vixDragTerm = -max(0.0, vix.price - 16.0) * 0.95
+        let goldReserveTerm = clamp(gold.change30D * 0.25, min: -5.0, max: 7.0)
+        let hygLiquidityTerm = clamp(hyg.change30D * 1.15, min: -7.0, max: 7.0)
+        let usdjpyCarryTerm = clamp(
+            (154.0 - usdjpy.price) * 0.30 - max(0.0, -usdjpy.change30D - 3.5) * 0.80,
+            min: -5.0,
+            max: 5.0
+        )
+        let ethLiquidityTerm = clamp(eth.change30D * 0.10, min: -5.0, max: 5.0)
 
         let rawLiquidityFactors: [RegimeFactorContribution] = [
             RegimeFactorContribution(
@@ -212,15 +225,48 @@ public enum RegimeAttributionEngine: Sendable {
                 labelZH: "黄金储备动能",
                 observedTag: MacroFormatting.signedPercent(gold.change30D, decimals: 1),
                 pointsDelta: goldReserveTerm
+            ),
+            RegimeFactorContribution(
+                id: "liq_hyg",
+                dimension: .liquidity,
+                asset: .hyg,
+                labelEN: "HYG Credit Flow",
+                labelZH: "HYG 信用流动性",
+                observedTag: MacroFormatting.signedPercent(hyg.change30D, decimals: 1),
+                pointsDelta: hygLiquidityTerm
+            ),
+            RegimeFactorContribution(
+                id: "liq_usdjpy",
+                dimension: .liquidity,
+                asset: .usdjpy,
+                labelEN: "USD/JPY Carry",
+                labelZH: "日元套息通道",
+                observedTag: String(format: "¥%.1f", usdjpy.price),
+                pointsDelta: usdjpyCarryTerm
+            ),
+            RegimeFactorContribution(
+                id: "liq_eth",
+                dimension: .liquidity,
+                asset: .eth,
+                labelEN: "ETH Digital Flow",
+                labelZH: "ETH 链上流动性",
+                observedTag: MacroFormatting.signedPercent(eth.change30D, decimals: 1),
+                pointsDelta: ethLiquidityTerm
             )
         ]
 
         // 2. Growth attribution (exact 1:1 decomposition of RegimeEngine.evaluateCore rawGrowth)
-        let semiLeadership = clamp((sox.change30D - spx.change30D) * 1.1, min: -15.0, max: 15.0)
+        let semiLeadership = clamp((sox.change30D - spx.change30D) * 1.0, min: -14.0, max: 14.0)
         let oilGrowthTax = wti.price > 92.0
             ? -(wti.price - 92.0) * 1.4
             : (wti.price < 62.0 ? -(62.0 - wti.price) * 0.8 : 2.5)
         let volContractionDrag = -max(0.0, vix.price - 21.0) * 2.4
+        let copperGrowthTerm = clamp(copper.change30D * 0.60 + copper.change1D * 0.45, min: -10.0, max: 10.0)
+        let curveSlopeBps = (tnx.price - us3m.price) * 100.0
+        let curveSlopeGrowthTerm = curveSlopeBps < 0.0
+            ? clamp(curveSlopeBps * 0.07, min: -8.0, max: 0.0)
+            : clamp(curveSlopeBps * 0.035, min: 0.0, max: 5.0)
+        let normalizedSlope = abs(curveSlopeBps) < 0.5 ? 0.0 : curveSlopeBps
 
         let rawGrowthFactors: [RegimeFactorContribution] = [
             RegimeFactorContribution(
@@ -230,7 +276,7 @@ public enum RegimeAttributionEngine: Sendable {
                 labelEN: "S&P 500 Breadth",
                 labelZH: "标普500 动能",
                 observedTag: MacroFormatting.signedPercent(spx.change30D, decimals: 1),
-                pointsDelta: spx.change30D * 3.1 + spx.change1D * 4.5
+                pointsDelta: spx.change30D * 2.8 + spx.change1D * 4.0
             ),
             RegimeFactorContribution(
                 id: "gro_sox",
@@ -239,7 +285,7 @@ public enum RegimeAttributionEngine: Sendable {
                 labelEN: "PHLX Semis Cycle",
                 labelZH: "费城半导体周期",
                 observedTag: MacroFormatting.signedPercent(sox.change30D, decimals: 1),
-                pointsDelta: sox.change30D * 2.0 + sox.change1D * 3.0 + semiLeadership
+                pointsDelta: sox.change30D * 1.8 + sox.change1D * 2.8 + semiLeadership
             ),
             RegimeFactorContribution(
                 id: "gro_ndx",
@@ -248,7 +294,7 @@ public enum RegimeAttributionEngine: Sendable {
                 labelEN: "Nasdaq 100 Growth",
                 labelZH: "纳斯达克100 成长",
                 observedTag: MacroFormatting.signedPercent(ndx.change30D, decimals: 1),
-                pointsDelta: ndx.change30D * 2.4 + ndx.change1D * 2.5
+                pointsDelta: ndx.change30D * 2.2 + ndx.change1D * 2.2
             ),
             RegimeFactorContribution(
                 id: "gro_hstech",
@@ -257,7 +303,7 @@ public enum RegimeAttributionEngine: Sendable {
                 labelEN: "HK Tech Pulse",
                 labelZH: "恒生科技脉冲",
                 observedTag: MacroFormatting.signedPercent(hstech.change30D, decimals: 1),
-                pointsDelta: hstech.change30D * 0.9
+                pointsDelta: hstech.change30D * 0.85
             ),
             RegimeFactorContribution(
                 id: "gro_wti",
@@ -276,22 +322,55 @@ public enum RegimeAttributionEngine: Sendable {
                 labelZH: "VIX 波动率压制",
                 observedTag: String(format: "%.1f", vix.price),
                 pointsDelta: volContractionDrag
+            ),
+            RegimeFactorContribution(
+                id: "gro_copper",
+                dimension: .growth,
+                asset: .copper,
+                labelEN: "Dr. Copper Cycle",
+                labelZH: "铜博士工业周期",
+                observedTag: MacroFormatting.signedPercent(copper.change30D, decimals: 1),
+                pointsDelta: copperGrowthTerm
+            ),
+            RegimeFactorContribution(
+                id: "gro_curve",
+                dimension: .growth,
+                asset: .us3m,
+                labelEN: "10Y−3M Curve Slope",
+                labelZH: "美债 10Y-3M 利差",
+                observedTag: String(format: "%+.0fbp", normalizedSlope),
+                pointsDelta: curveSlopeGrowthTerm
             )
         ]
 
         // 3. Stress attribution (exact 1:1 decomposition of RegimeEngine.evaluateCore raw stress sum)
-        let vixLevelStress = clamp((vix.price - 12.0) * 2.45, min: 0.0, max: 46.0)
-        let vixSpikeStress = clamp(max(0.0, vix.change1D) * 1.35, min: 0.0, max: 14.0)
+        let vixLevelStress = clamp((vix.price - 12.0) * 2.15, min: 0.0, max: 40.0)
+        let vixSpikeStress = clamp(max(0.0, vix.change1D) * 1.25, min: 0.0, max: 12.0)
         let yieldStress = clamp(
-            max(0.0, tnx.price - 4.25) * 14.5 + max(0.0, tnx.change30D) * 0.75,
+            max(0.0, tnx.price - 4.25) * 12.5 + max(0.0, tnx.change30D) * 0.65,
             min: 0.0,
-            max: 22.0
+            max: 18.0
         )
-        let dollarStress = clamp(max(0.0, dxy.price - 102.5) * 2.6, min: 0.0, max: 14.0)
+        let dollarStress = clamp(max(0.0, dxy.price - 102.5) * 2.2, min: 0.0, max: 12.0)
         let drawdownStress = clamp(
-            max(0.0, -spx.change30D) * 2.1 + max(0.0, -btc.change30D) * 0.35,
+            max(0.0, -spx.change30D) * 1.9 + max(0.0, -btc.change30D) * 0.30,
             min: 0.0,
-            max: 24.0
+            max: 20.0
+        )
+        let creditStress = clamp(
+            max(0.0, -hyg.change30D) * 2.0 + max(0.0, -hyg.change1D) * 1.5,
+            min: 0.0,
+            max: 13.0
+        )
+        let carryStress = clamp(
+            max(0.0, usdjpy.price - 155.0) * 1.05 + max(0.0, -usdjpy.change30D - 2.0) * 1.50,
+            min: 0.0,
+            max: 11.0
+        )
+        let tltBondStress = clamp(
+            max(0.0, -tlt.change30D) * 1.05 + max(0.0, -tlt.change1D) * 0.80,
+            min: 0.0,
+            max: 9.0
         )
 
         let rawStressFactors: [RegimeFactorContribution] = [
@@ -330,6 +409,33 @@ public enum RegimeAttributionEngine: Sendable {
                 labelZH: "权益/BTC 回撤压力",
                 observedTag: MacroFormatting.signedPercent(spx.change30D, decimals: 1),
                 pointsDelta: drawdownStress
+            ),
+            RegimeFactorContribution(
+                id: "str_hyg",
+                dimension: .stress,
+                asset: .hyg,
+                labelEN: "HYG Credit Spreads",
+                labelZH: "高收益信用利差",
+                observedTag: MacroFormatting.signedPercent(hyg.change30D, decimals: 1),
+                pointsDelta: creditStress
+            ),
+            RegimeFactorContribution(
+                id: "str_usdjpy",
+                dimension: .stress,
+                asset: .usdjpy,
+                labelEN: "USD/JPY Carry Stress",
+                labelZH: "日元套息压力",
+                observedTag: String(format: "¥%.1f", usdjpy.price),
+                pointsDelta: carryStress
+            ),
+            RegimeFactorContribution(
+                id: "str_tlt",
+                dimension: .stress,
+                asset: .tlt,
+                labelEN: "TLT Duration Drawdown",
+                labelZH: "长债久期回撤",
+                observedTag: MacroFormatting.signedPercent(tlt.change30D, decimals: 1),
+                pointsDelta: tltBondStress
             )
         ]
 
@@ -503,14 +609,14 @@ public enum RegimeAttributionEngine: Sendable {
                     rateBps: snap(-(80.0 + 70.0 * lMag), step: 5.0, min: -150.0, max: 150.0),
                     oilPct: snap(28.0 + 26.0 * gMag, step: 2.0, min: -40.0, max: 60.0),
                     vixPts: snap(8.0 + 14.0 * gMag, step: 1.0, min: -10.0, max: 35.0),
-                    dxyPct: snap(-(3.5 + 4.0 * lMag), step: 0.5, min: -10.0, max: 10.0)
+                    dxyPct: snap(-(3.5 + 4.5 * lMag), step: 0.5, min: -10.0, max: 10.0)
                 )
             } else if liquidityGap > 0.0 {
                 return (
-                    rateBps: snap(-(85.0 + 65.0 * lMag), step: 5.0, min: -150.0, max: 150.0),
-                    oilPct: snap(30.0 + 20.0 * lMag, step: 2.0, min: -40.0, max: 60.0),
-                    vixPts: snap(5.0 + 4.0 * lMag, step: 1.0, min: -10.0, max: 35.0),
-                    dxyPct: snap(-(3.5 + 4.5 * lMag), step: 0.5, min: -10.0, max: 10.0)
+                    rateBps: snap(-(90.0 + 60.0 * lMag), step: 5.0, min: -150.0, max: 150.0),
+                    oilPct: snap(32.0 + 22.0 * lMag, step: 2.0, min: -40.0, max: 60.0),
+                    vixPts: snap(4.0 + 3.0 * lMag, step: 1.0, min: -10.0, max: 35.0),
+                    dxyPct: snap(-(4.5 + 5.0 * lMag), step: 0.5, min: -10.0, max: 10.0)
                 )
             } else {
                 return (

@@ -532,6 +532,25 @@ public enum MacroEventSchedule: Sendable {
         }
     }
 
+    /// Returns macro catalysts released within the trailing `withinHours` window, sorted most-recent first.
+    public static func recentEvents(
+        withinHours: Double = 72.0,
+        from now: Date = Date(),
+        tierFilter: EventTier? = nil,
+        categoryFilter: EventCategory? = nil
+    ) -> [MacroEvent] {
+        let clampedHours = max(withinHours, 0.0)
+        let windowStart = now.addingTimeInterval(-clampedHours * 3_600.0)
+        return allEvents
+            .filter { event in
+                let inWindow = event.date <= now && event.date >= windowStart
+                let matchesTier = tierFilter == nil || event.tier == tierFilter
+                let matchesCategory = categoryFilter == nil || event.category == categoryFilter
+                return inWindow && matchesTier && matchesCategory
+            }
+            .sorted { $0.date > $1.date }
+    }
+
     private static func event(
         id: String,
         code: String,

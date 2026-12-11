@@ -1,7 +1,6 @@
-MacroPulse 1.01 adds deeper regime attribution and faster catalyst workflows:
+MacroPulse 1.02 — Institutional Upgrade:
 
-• Regime Attribution & Flip Triggers: Tap Liquidity, Growth, or Stress on Radar to view ranked factor drivers and simulate quadrant-flip thresholds in one tap.
-• Catalyst Stress-Testing & Filters: Filter events by Central Bank, Inflation, Labor, or Semi Earnings and load any catalyst's shock profile into Stress Lab.
-• Persistent Mix & Risk Profile: Educational mix weights now save locally with live drawdown severity and hedge callouts.
-• Evolution Log: Inspect version history directly in Settings.
-
+• 16 Global Benchmarks: Added US3M, TLT, HYG, Dr. Copper, USD/JPY & ETH with 10Y–3M curve slope, credit breadth & yen carry signals.
+• Dual Swiss Themes: Switch between Carbon Obsidian Dark and Museum Ivory Light with one tap.
+• 6-Size Widgets: Enriched Home (Small/Medium/Large) & Lock Screen (Circular/Rect/Inline) live widgets.
+• Interactive 30D Compass & ±1σ Bands: Scrub historical regime checkpoints, view 4-quadrant asset playbooks, replay historical crises & toggle KZG Monograph Briefs.

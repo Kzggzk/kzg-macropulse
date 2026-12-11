@@ -14,13 +14,53 @@ public struct RadarView: View {
     private var assessment: RegimeAssessment { viewModel.assessment }
     private var regimeColor: Color { ObsidianTheme.regimeColor(assessment.regime) }
 
+    private var inspectedStop: RegimeTrajectoryPoint? {
+        viewModel.inspectedTrajectoryPoint
+    }
+
+    private var isInspectingHistorical: Bool {
+        if let stop = inspectedStop {
+            return stop.daysAgo > 0
+        }
+        return false
+    }
+
+    private var displayedRegime: MacroRegime {
+        inspectedStop?.regime ?? assessment.regime
+    }
+
+    private var displayedCoordinate: QuadrantCoordinate {
+        inspectedStop?.coordinate ?? assessment.coordinate
+    }
+
+    private var displayedRegimeColor: Color {
+        ObsidianTheme.regimeColor(displayedRegime)
+    }
+
+    private var activeTrajectoryIndex: Int {
+        if let idx = viewModel.selectedTrajectoryIndex,
+           idx >= 0,
+           idx < assessment.trajectory.count {
+            return idx
+        }
+        return max(assessment.trajectory.count - 1, 0)
+    }
+
+    private var themeToggleIconName: String {
+        switch viewModel.themeMode {
+        case .light: return "sun.max"
+        case .dark: return "moon.stars"
+        case .system: return "circle.lefthalf.filled"
+        }
+    }
+
     private var gridColumns: [GridItem] {
         let count = horizontalSizeClass == .regular ? 4 : 2
         return Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
     }
 
     private var heatmapColumns: [GridItem] {
-        let count = horizontalSizeClass == .regular ? 5 : 2
+        let count = horizontalSizeClass == .regular ? 4 : 2
         return Array(repeating: GridItem(.flexible(), spacing: 10), count: count)
     }
 
@@ -31,6 +71,9 @@ public struct RadarView: View {
                     terminalHeader
                     regimeCompassCard
                     triadMetricsRow
+                    if !assessment.breadthMetrics.isEmpty {
+                        macroBreadthSection
+                    }
                     divergencesSection
                     assetPulseGridSection
                 }
@@ -51,55 +94,82 @@ public struct RadarView: View {
     // MARK: - Minimal Institutional Masthead
 
     private var terminalHeader: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(l10n.appBrandName)
-                    .font(.system(size: 23, weight: .semibold, design: .default))
-                    .tracking(-0.45)
-                    .foregroundStyle(ObsidianTheme.textPrimary)
-                    .lineLimit(1)
-                Text(l10n.appBrandSubtitle)
-                    .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                    .tracking(0.45)
-                    .foregroundStyle(ObsidianTheme.textMuted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.78)
-            }
-            .layoutPriority(0)
-
-            Spacer(minLength: 6)
-
-            HStack(spacing: 8) {
-                freshnessPill
-                Button {
-                    Task {
-                        await viewModel.refreshLiveMarketData(userInitiated: true)
-                    }
-                } label: {
-                    Group {
-                        if viewModel.isRefreshing {
-                            ProgressView()
-                                .controlSize(.small)
-                                .tint(ObsidianTheme.champagne)
-                        } else {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 12.5, weight: .medium))
-                                .foregroundStyle(ObsidianTheme.champagne)
-                        }
-                    }
-                    .frame(width: 34, height: 34)
-                    .background(
-                        Circle()
-                            .fill(ObsidianTheme.milledGraphite)
-                            .overlay(Circle().strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5))
-                    )
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(l10n.appBrandName)
+                        .font(ObsidianTypography.mastheadTitle)
+                        .tracking(-0.35)
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                    Text(l10n.appBrandSubtitle)
+                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .tracking(0.45)
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.76)
                 }
-                .disabled(viewModel.isRefreshing)
-                .accessibilityLabel(l10n.refreshAccessibility)
-                .accessibilityIdentifier("radar_refresh_button")
+                .layoutPriority(0)
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 6) {
+                    freshnessPill
+
+                    Button {
+                        viewModel.cycleThemeMode()
+                    } label: {
+                        Image(systemName: themeToggleIconName)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(ObsidianTheme.champagne)
+                            .frame(width: 34, height: 34)
+                            .background(
+                                Circle()
+                                    .fill(ObsidianTheme.milledGraphite)
+                                    .overlay(Circle().strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5))
+                            )
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityLabel(l10n.themeCycleAccessibility)
+                    .accessibilityValue(viewModel.themeMode.label(isChinese: l10n.isChinese))
+                    .accessibilityIdentifier("radar_theme_toggle")
+
+                    Button {
+                        Task {
+                            await viewModel.refreshLiveMarketData(userInitiated: true)
+                        }
+                    } label: {
+                        Group {
+                            if viewModel.isRefreshing {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(ObsidianTheme.champagne)
+                            } else {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundStyle(ObsidianTheme.champagne)
+                            }
+                        }
+                        .frame(width: 34, height: 34)
+                        .background(
+                            Circle()
+                                .fill(ObsidianTheme.milledGraphite)
+                                .overlay(Circle().strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5))
+                        )
+                    }
+                    .disabled(viewModel.isRefreshing)
+                    .accessibilityLabel(l10n.refreshAccessibility)
+                    .accessibilityIdentifier("radar_refresh_button")
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
             }
-            .fixedSize(horizontal: true, vertical: false)
-            .layoutPriority(1)
+
+            if viewModel.kzgSignatureEnabled {
+                KZGMonographSeal(compact: true, isChinese: l10n.isChinese)
+                    .accessibilityIdentifier("radar_masthead_kzg_seal")
+            }
         }
     }
 
@@ -161,22 +231,22 @@ public struct RadarView: View {
     private var regimeCodePill: some View {
         HStack(spacing: 4.5) {
             Circle()
-                .fill(regimeColor)
+                .fill(displayedRegimeColor)
                 .frame(width: 5, height: 5)
-            Text(assessment.regime.code)
+            Text(displayedRegime.code)
                 .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                 .tracking(0.45)
-                .foregroundStyle(regimeColor)
+                .foregroundStyle(displayedRegimeColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
         }
         .fixedSize(horizontal: true, vertical: false)
         .padding(.horizontal, 8)
         .padding(.vertical, 3.5)
-        .background(regimeColor.opacity(0.10), in: Capsule(style: .continuous))
+        .background(displayedRegimeColor.opacity(0.10), in: Capsule(style: .continuous))
         .overlay(
             Capsule(style: .continuous)
-                .strokeBorder(regimeColor.opacity(0.24), lineWidth: 0.5)
+                .strokeBorder(displayedRegimeColor.opacity(0.24), lineWidth: 0.5)
         )
     }
 
@@ -203,31 +273,32 @@ public struct RadarView: View {
     }
 
     private var compassAccessibilityValue: String {
-        let liq = Int(assessment.liquidityScore.rounded())
-        let grw = Int(assessment.growthScore.rounded())
-        let str = Int(assessment.stressScore.rounded())
+        let liq = Int((inspectedStop?.liquidityScore ?? assessment.liquidityScore).rounded())
+        let grw = Int((inspectedStop?.growthScore ?? assessment.growthScore).rounded())
+        let str = Int((inspectedStop?.stressScore ?? assessment.stressScore).rounded())
         let conf = Int(assessment.confidence.rounded())
         if l10n.isChinese {
-            return "\(l10n.regimeTitle(assessment.regime))，置信度 \(conf)%，流动性 \(liq)，增长 \(grw)，压力 \(str)，\(trajectorySummaryTag)"
+            return "\(l10n.regimeTitle(displayedRegime))，置信度 \(conf)%，流动性 \(liq)，增长 \(grw)，压力 \(str)，\(trajectorySummaryTag)"
         }
-        return "\(l10n.regimeTitle(assessment.regime)), confidence \(conf)%, liquidity \(liq), growth \(grw), stress \(str), \(trajectorySummaryTag)"
+        return "\(l10n.regimeTitle(displayedRegime)), confidence \(conf)%, liquidity \(liq), growth \(grw), stress \(str), \(trajectorySummaryTag)"
     }
 
     private var regimeCompassCard: some View {
         let confidenceFrac = min(max(assessment.confidence / 100.0, 0.1), 1.0)
+        let lensCopy = assessment.kzgLens(isChinese: l10n.isChinese)
 
-        return VStack(alignment: .leading, spacing: 16) {
+        return VStack(alignment: .leading, spacing: 15) {
             // Hero Header Row
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(l10n.regimeCompassTitle)
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .font(ObsidianTypography.monographEyebrow)
                         .tracking(1.1)
                         .foregroundStyle(ObsidianTheme.textMuted)
 
-                    Text(l10n.regimeTitle(assessment.regime))
-                        .font(.system(size: 23, weight: .semibold, design: .default))
-                        .tracking(-0.4)
+                    Text(l10n.regimeTitle(displayedRegime))
+                        .font(ObsidianTypography.mastheadTitle)
+                        .tracking(-0.3)
                         .foregroundStyle(ObsidianTheme.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.76)
@@ -270,9 +341,11 @@ public struct RadarView: View {
 
             // Borderless Engraved Sapphire Compass Plot
             RegimeCompassCanvas(
-                coordinate: assessment.coordinate,
-                regime: assessment.regime,
+                coordinate: displayedCoordinate,
+                liveCoordinate: assessment.coordinate,
+                regime: displayedRegime,
                 trajectory: assessment.trajectory,
+                selectedIndex: isInspectingHistorical ? viewModel.selectedTrajectoryIndex : nil,
                 l10n: l10n
             )
             .frame(height: horizontalSizeClass == .regular ? 264 : 232)
@@ -282,27 +355,60 @@ public struct RadarView: View {
             .accessibilityHint(l10n.a11yCompassHint)
             .accessibilityIdentifier("radar_regime_compass")
 
+            // Interactive 30-Day Regime Replay Scrubber
+            if !assessment.trajectory.isEmpty {
+                trajectoryScrubberSection
+            }
+
             HairlineDivider()
 
             // Borderless Editorial Thesis (Zero Nested Box)
-            Text(l10n.regimeDescription(assessment.regime))
-                .font(.system(size: 13, weight: .regular))
+            Text(l10n.regimeDescription(displayedRegime))
+                .font(ObsidianTypography.editorialBody)
                 .lineSpacing(3.5)
                 .foregroundStyle(ObsidianTheme.textSecondary)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
+
+            // KZG Macro Desk Editorial Lens
+            if viewModel.kzgSignatureEnabled && !lensCopy.isEmpty {
+                HairlineDivider()
+
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(alignment: .center, spacing: 7) {
+                        RoundedRectangle(cornerRadius: 1, style: .continuous)
+                            .fill(ObsidianTheme.champagne)
+                            .frame(width: 2.5, height: 11)
+                        Text(l10n.kzgLensHeader)
+                            .font(ObsidianTypography.monographEyebrow)
+                            .tracking(1.0)
+                            .foregroundStyle(ObsidianTheme.champagne)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.84)
+                        Spacer(minLength: 6)
+                    }
+
+                    Text(lensCopy)
+                        .font(ObsidianTypography.editorialBody)
+                        .lineSpacing(3.8)
+                        .foregroundStyle(ObsidianTheme.textPrimary.opacity(0.92))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("radar_kzg_lens")
+            }
         }
         .obsidianCard(
             padding: 18,
             cornerRadius: 24,
-            accentBorder: regimeColor.opacity(0.32),
+            accentBorder: displayedRegimeColor.opacity(0.32),
             background: ObsidianTheme.milledGraphite
         )
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(
                     RadialGradient(
-                        colors: [regimeColor.opacity(0.08), Color.clear],
+                        colors: [displayedRegimeColor.opacity(0.08), Color.clear],
                         center: .topLeading,
                         startRadius: 8,
                         endRadius: 240
@@ -310,6 +416,159 @@ public struct RadarView: View {
                 )
                 .allowsHitTesting(false)
         )
+    }
+
+    private var trajectoryScrubberSection: some View {
+        let activeLiquidity = inspectedStop?.liquidityScore ?? assessment.liquidityScore
+        let activeGrowth = inspectedStop?.growthScore ?? assessment.growthScore
+        let activeStress = inspectedStop?.stressScore ?? assessment.stressScore
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 6) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(isInspectingHistorical ? ObsidianTheme.champagne : ObsidianTheme.emerald)
+                        .frame(width: 5.5, height: 5.5)
+                    if let stop = inspectedStop, isInspectingHistorical {
+                        Text("\(l10n.inspectingDateLabel) · \(stop.label(isChinese: l10n.isChinese))")
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .tracking(0.55)
+                            .foregroundStyle(ObsidianTheme.champagne)
+                            .lineLimit(1)
+                    } else {
+                        Text(l10n.currentLabel)
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .tracking(0.55)
+                            .foregroundStyle(ObsidianTheme.emerald)
+                            .lineLimit(1)
+                    }
+                }
+                .fixedSize(horizontal: true, vertical: false)
+
+                Spacer(minLength: 6)
+
+                if isInspectingHistorical {
+                    Button {
+                        viewModel.selectTrajectoryCheckpoint(nil)
+                    } label: {
+                        HStack(spacing: 3.5) {
+                            Image(systemName: "arrow.uturn.backward")
+                                .font(.system(size: 8.5, weight: .semibold))
+                            Text(l10n.trajectoryResetToday)
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(ObsidianTheme.champagne.opacity(0.10), in: Capsule(style: .continuous))
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
+                        )
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityIdentifier("compass_reset_today")
+                } else {
+                    Text(l10n.trajectoryScrubberHint)
+                        .font(.system(size: 9, weight: .regular, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.76)
+                }
+            }
+
+            if isInspectingHistorical {
+                HStack(spacing: 0) {
+                    scrubberScoreCell(
+                        label: l10n.liquidityLabel,
+                        value: "\(Int(activeLiquidity.rounded()))",
+                        color: activeLiquidity >= 50 ? ObsidianTheme.emerald : ObsidianTheme.champagne
+                    )
+                    HairlineDivider(axis: .vertical)
+                        .padding(.vertical, 2)
+                    scrubberScoreCell(
+                        label: l10n.growthLabel,
+                        value: String(format: "%+.0f", activeGrowth),
+                        color: activeGrowth >= 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson
+                    )
+                    HairlineDivider(axis: .vertical)
+                        .padding(.vertical, 2)
+                    scrubberScoreCell(
+                        label: l10n.stressLabel,
+                        value: "\(Int(activeStress.rounded()))",
+                        color: activeStress >= 58 ? ObsidianTheme.crimson : (activeStress >= 36 ? ObsidianTheme.champagne : ObsidianTheme.emerald)
+                    )
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 6)
+                .background(ObsidianTheme.anodizedSlate.opacity(0.72), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
+                )
+                .transition(.opacity)
+                .accessibilityIdentifier("compass_historical_scores")
+            }
+
+            HStack(spacing: 3) {
+                ForEach(Array(assessment.trajectory.enumerated()), id: \.element.id) { idx, point in
+                    let isSelected = idx == activeTrajectoryIndex
+                    let stopColor = ObsidianTheme.regimeColor(point.regime)
+                    Button {
+                        viewModel.selectTrajectoryCheckpoint(idx)
+                    } label: {
+                        VStack(spacing: 3) {
+                            Circle()
+                                .fill(isSelected ? ObsidianTheme.champagneInk : stopColor)
+                                .frame(width: 4.5, height: 4.5)
+                            Text(point.label(isChinese: l10n.isChinese))
+                                .font(.system(size: 8.5, weight: isSelected ? .bold : .medium, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.70)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 2)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(isSelected ? ObsidianTheme.champagne : Color.clear)
+                        )
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityLabel("\(point.label(isChinese: l10n.isChinese)), \(l10n.regimeTitle(point.regime))")
+                    .accessibilityValue("\(l10n.liquidityLabel) \(Int(point.liquidityScore.rounded())), \(l10n.growthLabel) \(String(format: "%+.0f", point.growthScore)), \(l10n.stressLabel) \(Int(point.stressScore.rounded()))")
+                    .accessibilityIdentifier("compass_step_\(idx)")
+                }
+            }
+            .padding(3)
+            .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+            )
+        }
+    }
+
+    private func scrubberScoreCell(label: String, value: String, color: Color) -> some View {
+        VStack(alignment: .center, spacing: 2) {
+            Text(label)
+                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                .tracking(0.55)
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text(value)
+                .font(ObsidianTypography.chartCallout)
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .contentTransition(.numericText())
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 6)
     }
 
     // MARK: - Unified 3-Column Hairline-Divided KPI Ledger & v1.01 Factor Attribution Drawer
@@ -643,6 +902,128 @@ public struct RadarView: View {
         }
     }
 
+    // MARK: - Macro Breadth & Cross-Market Depth Ribbon
+
+    private var macroBreadthSection: some View {
+        let metrics = assessment.breadthMetrics
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(l10n.macroBreadthTitle)
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .tracking(1.1)
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
+                Spacer(minLength: 6)
+                Text("\(metrics.count)")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.champagne)
+            }
+
+            Group {
+                if horizontalSizeClass == .regular {
+                    HStack(spacing: 0) {
+                        ForEach(Array(metrics.enumerated()), id: \.element.id) { idx, metric in
+                            if idx > 0 {
+                                HairlineDivider(axis: .vertical)
+                                    .padding(.vertical, 6)
+                            }
+                            breadthMetricCell(metric)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    let rowStarts = Array(stride(from: 0, to: metrics.count, by: 2))
+                    VStack(spacing: 0) {
+                        ForEach(Array(rowStarts.enumerated()), id: \.offset) { rowIdx, start in
+                            if rowIdx > 0 {
+                                HairlineDivider()
+                            }
+                            HStack(spacing: 0) {
+                                breadthMetricCell(metrics[start])
+                                if start + 1 < metrics.count {
+                                    HairlineDivider(axis: .vertical)
+                                        .padding(.vertical, 6)
+                                    breadthMetricCell(metrics[start + 1])
+                                } else {
+                                    Color.clear
+                                        .frame(maxWidth: .infinity)
+                                }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+            .obsidianCard(padding: 0, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+        }
+        .accessibilityIdentifier("radar_breadth_ribbon")
+    }
+
+    private func breadthMetricCell(_ metric: MacroBreadthMetric) -> some View {
+        let statusColor: Color = {
+            if metric.isElevatedStress {
+                return ObsidianTheme.crimson
+            }
+            if metric.isConstructive {
+                return ObsidianTheme.emerald
+            }
+            return ObsidianTheme.champagne
+        }()
+
+        return Button {
+            viewModel.selectAsset(metric.linkedAsset)
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .center, spacing: 5) {
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 5, height: 5)
+                    Text(metric.code)
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .tracking(0.55)
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 4)
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 8.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textMuted.opacity(0.75))
+                }
+
+                Text(metric.valueText)
+                    .font(.system(size: 18, weight: .semibold, design: .default))
+                    .tracking(-0.35)
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+                    .contentTransition(.numericText())
+
+                Text(metric.title(isChinese: l10n.isChinese))
+                    .font(.system(size: 10.5, weight: .regular))
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.80)
+
+                Text(metric.status(isChinese: l10n.isChinese))
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(statusColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(metric.title(isChinese: l10n.isChinese)), \(metric.valueText), \(metric.status(isChinese: l10n.isChinese))")
+        .accessibilityHint(l10n.tapForDetailHint)
+        .accessibilityIdentifier("breadth_metric_\(metric.id)")
+    }
+
     // MARK: - Divergence Alerts
 
     private var divergencesSection: some View {
@@ -681,10 +1062,11 @@ public struct RadarView: View {
         }
     }
 
-    // MARK: - 10-Asset Global Pulse Grid / Translucent Heatmap
+    // MARK: - 16-Asset Global Pulse Grid / Translucent Heatmap
 
     private var assetPulseGridSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let visibleAssets = viewModel.filteredOrderedAssets
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 8) {
                 Text(l10n.livePulseGridTitle)
                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
@@ -782,9 +1164,39 @@ public struct RadarView: View {
                 )
             }
 
+            // 16-Benchmark Asset Category Filter Strip
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    categoryFilterPill(
+                        title: l10n.assetCategoryAll,
+                        selected: viewModel.radarCategoryFilter == nil,
+                        id: "radar_cat_all"
+                    ) {
+                        HapticsManager.shared.playSelection()
+                        withAnimation(ObsidianTheme.horologySpring) {
+                            viewModel.radarCategoryFilter = nil
+                        }
+                    }
+
+                    ForEach(AssetCategory.allCases) { category in
+                        categoryFilterPill(
+                            title: l10n.categoryTitle(category),
+                            selected: viewModel.radarCategoryFilter == category,
+                            id: "radar_cat_\(category.rawValue)"
+                        ) {
+                            HapticsManager.shared.playSelection()
+                            withAnimation(ObsidianTheme.horologySpring) {
+                                viewModel.radarCategoryFilter = (viewModel.radarCategoryFilter == category) ? nil : category
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+
             if viewModel.radarDisplayMode == .grid {
                 LazyVGrid(columns: gridColumns, spacing: 12) {
-                    ForEach(viewModel.orderedAssets) { assetID in
+                    ForEach(visibleAssets) { assetID in
                         let quote = viewModel.quote(for: assetID)
                         AssetPulseTile(
                             quote: quote,
@@ -805,7 +1217,7 @@ public struct RadarView: View {
                         .minimumScaleFactor(0.82)
 
                     LazyVGrid(columns: heatmapColumns, spacing: 10) {
-                        ForEach(viewModel.orderedAssets) { assetID in
+                        ForEach(visibleAssets) { assetID in
                             let quote = viewModel.quote(for: assetID)
                             AssetHeatmapTile(
                                 quote: quote,
@@ -821,6 +1233,34 @@ public struct RadarView: View {
                 .transition(.opacity)
             }
         }
+    }
+
+    private func categoryFilterPill(
+        title: String,
+        selected: Bool,
+        id: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .tracking(0.35)
+                .foregroundStyle(selected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                .lineLimit(1)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(selected ? ObsidianTheme.champagne : ObsidianTheme.anodizedSlate)
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(selected ? Color.clear : ObsidianTheme.hairline, lineWidth: 0.5)
+                )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(id)
     }
 
     private func modeSegmentButton(
@@ -879,11 +1319,18 @@ public struct RadarView: View {
 
 private struct RegimeCompassCanvas: View {
     let coordinate: QuadrantCoordinate
+    let liveCoordinate: QuadrantCoordinate
     let regime: MacroRegime
     let trajectory: [RegimeTrajectoryPoint]
+    let selectedIndex: Int?
     let l10n: L10n
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        let isLight = colorScheme == .light
+        let dialInk: Color = ObsidianTheme.textPrimary
+
         GeometryReader { proxy in
             let size = proxy.size
             let padX: CGFloat = 14
@@ -896,6 +1343,7 @@ private struct RegimeCompassCanvas: View {
             )
             let center = CGPoint(x: plotRect.midX, y: plotRect.midY)
             let beaconPoint = mappedPoint(for: coordinate, in: plotRect)
+            let livePoint = mappedPoint(for: liveCoordinate, in: plotRect)
             let mappedTrail: [CGPoint] = trajectory.map { mappedPoint(for: $0.coordinate, in: plotRect) }
             let accent = ObsidianTheme.regimeColor(regime)
 
@@ -905,12 +1353,16 @@ private struct RegimeCompassCanvas: View {
                     let halfH = plotRect.height / 2
                     let maxRadius = min(halfW, halfH) * 0.94
 
-                    // Soft ambient radial glow behind active beacon (borderless, fades naturally into Milled Graphite)
+                    // Soft ambient radial glow behind active beacon (borderless, adapts cleanly to Light Ivory & Dark Obsidian)
                     let glowRadius = max(plotRect.width, plotRect.height) * 0.42
                     context.fill(
                         Path(CGRect(origin: .zero, size: size)),
                         with: .radialGradient(
-                            Gradient(colors: [accent.opacity(0.15), accent.opacity(0.03), Color.clear]),
+                            Gradient(colors: [
+                                accent.opacity(isLight ? 0.13 : 0.15),
+                                accent.opacity(isLight ? 0.025 : 0.03),
+                                Color.clear
+                            ]),
                             center: beaconPoint,
                             startRadius: 2,
                             endRadius: glowRadius
@@ -921,24 +1373,34 @@ private struct RegimeCompassCanvas: View {
                     for factor in [0.34, 0.67, 1.0] {
                         let r = maxRadius * factor
                         let ringRect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
+                        let ringAlpha = isLight
+                            ? (factor == 1.0 ? 0.15 : 0.085)
+                            : (factor == 1.0 ? 0.095 : 0.055)
                         context.stroke(
                             Path(ellipseIn: ringRect),
-                            with: .color(Color.white.opacity(factor == 1.0 ? 0.095 : 0.055)),
-                            style: StrokeStyle(lineWidth: 0.6, dash: factor < 1.0 ? [2, 4] : [])
+                            with: .color(dialInk.opacity(ringAlpha)),
+                            style: StrokeStyle(lineWidth: 0.65, dash: factor < 1.0 ? [2, 4] : [])
                         )
                     }
 
                     // Engraved radial horology dial graduation ticks around outer sapphire ring
-                    drawRadialDialTicks(in: context, center: center, radius: maxRadius)
+                    drawRadialDialTicks(
+                        in: context,
+                        center: center,
+                        radius: maxRadius,
+                        dialInk: dialInk,
+                        isLight: isLight
+                    )
 
                     // Fine fading orthogonal crosshairs
+                    let axisAlpha = isLight ? 0.18 : 0.13
                     var hAxis = Path()
                     hAxis.move(to: CGPoint(x: plotRect.minX, y: center.y))
                     hAxis.addLine(to: CGPoint(x: plotRect.maxX, y: center.y))
                     context.stroke(
                         hAxis,
                         with: .linearGradient(
-                            Gradient(colors: [Color.clear, Color.white.opacity(0.13), Color.white.opacity(0.13), Color.clear]),
+                            Gradient(colors: [Color.clear, dialInk.opacity(axisAlpha), dialInk.opacity(axisAlpha), Color.clear]),
                             startPoint: CGPoint(x: plotRect.minX, y: center.y),
                             endPoint: CGPoint(x: plotRect.maxX, y: center.y)
                         ),
@@ -951,7 +1413,7 @@ private struct RegimeCompassCanvas: View {
                     context.stroke(
                         vAxis,
                         with: .linearGradient(
-                            Gradient(colors: [Color.clear, Color.white.opacity(0.13), Color.white.opacity(0.13), Color.clear]),
+                            Gradient(colors: [Color.clear, dialInk.opacity(axisAlpha), dialInk.opacity(axisAlpha), Color.clear]),
                             startPoint: CGPoint(x: center.x, y: plotRect.minY),
                             endPoint: CGPoint(x: center.x, y: plotRect.maxY)
                         ),
@@ -960,15 +1422,15 @@ private struct RegimeCompassCanvas: View {
 
                     // Origin precision crosshair jewel
                     let originRect = CGRect(x: center.x - 2.2, y: center.y - 2.2, width: 4.4, height: 4.4)
-                    context.fill(Path(ellipseIn: originRect), with: .color(Color.white.opacity(0.28)))
+                    context.fill(Path(ellipseIn: originRect), with: .color(dialInk.opacity(isLight ? 0.34 : 0.28)))
 
-                    // Delicate dashed vector ray from origin to current coordinate
+                    // Delicate dashed vector ray from origin to active coordinate
                     var vectorRay = Path()
                     vectorRay.move(to: center)
                     vectorRay.addLine(to: beaconPoint)
                     context.stroke(
                         vectorRay,
-                        with: .color(accent.opacity(0.26)),
+                        with: .color(accent.opacity(isLight ? 0.36 : 0.26)),
                         style: StrokeStyle(lineWidth: 0.85, dash: [2.5, 3.5])
                     )
 
@@ -982,7 +1444,10 @@ private struct RegimeCompassCanvas: View {
                         context.stroke(
                             trailPath,
                             with: .linearGradient(
-                                Gradient(colors: [ObsidianTheme.champagne.opacity(0.06), accent.opacity(0.22)]),
+                                Gradient(colors: [
+                                    ObsidianTheme.champagne.opacity(isLight ? 0.12 : 0.06),
+                                    accent.opacity(isLight ? 0.26 : 0.22)
+                                ]),
                                 startPoint: startPt,
                                 endPoint: endPt
                             ),
@@ -993,26 +1458,48 @@ private struct RegimeCompassCanvas: View {
                         context.stroke(
                             trailPath,
                             with: .linearGradient(
-                                Gradient(colors: [ObsidianTheme.champagne.opacity(0.36), ObsidianTheme.champagne.opacity(0.82), accent.opacity(0.95)]),
+                                Gradient(colors: [
+                                    ObsidianTheme.champagne.opacity(isLight ? 0.55 : 0.36),
+                                    ObsidianTheme.champagne.opacity(isLight ? 0.90 : 0.82),
+                                    accent.opacity(0.95)
+                                ]),
                                 startPoint: startPt,
                                 endPoint: endPt
                             ),
-                            style: StrokeStyle(lineWidth: 1.65, lineCap: .round, lineJoin: .round)
+                            style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round)
                         )
 
                         let histCount = max(mappedTrail.count - 1, 1)
                         for idx in 0..<(mappedTrail.count - 1) {
                             let pt = mappedTrail[idx]
                             let progress = Double(idx) / Double(histCount)
-                            let radius = CGFloat(1.9 + progress * 1.0)
-                            let dotAlpha = 0.34 + progress * 0.52
-                            let dotColor = idx == 0 ? ObsidianTheme.champagne : accent
+                            let isScrubbed = selectedIndex == idx
+                            let radius = CGFloat(isScrubbed ? 3.2 : (1.9 + progress * 1.0))
+                            let dotAlpha = isScrubbed ? 0.98 : (0.38 + progress * 0.52)
+                            let dotColor = (idx == 0 || isScrubbed) ? ObsidianTheme.champagne : accent
                             let dotRect = CGRect(x: pt.x - radius, y: pt.y - radius, width: radius * 2, height: radius * 2)
                             context.fill(Path(ellipseIn: dotRect), with: .color(dotColor.opacity(dotAlpha)))
-                            if idx == 0 {
-                                let haloRect = CGRect(x: pt.x - 4.5, y: pt.y - 4.5, width: 9.0, height: 9.0)
-                                context.stroke(Path(ellipseIn: haloRect), with: .color(ObsidianTheme.champagne.opacity(0.52)), lineWidth: 0.75)
+                            if idx == 0 || isScrubbed {
+                                let haloR: CGFloat = isScrubbed ? 6.0 : 4.5
+                                let haloRect = CGRect(x: pt.x - haloR, y: pt.y - haloR, width: haloR * 2, height: haloR * 2)
+                                context.stroke(
+                                    Path(ellipseIn: haloRect),
+                                    with: .color(ObsidianTheme.champagne.opacity(isScrubbed ? 0.80 : 0.55)),
+                                    lineWidth: isScrubbed ? 1.0 : 0.75
+                                )
                             }
+                        }
+
+                        // Quiet reference ring at live Today position when scrubbing a historical stop
+                        if selectedIndex != nil {
+                            let liveHalo = CGRect(x: livePoint.x - 5.0, y: livePoint.y - 5.0, width: 10.0, height: 10.0)
+                            context.stroke(
+                                Path(ellipseIn: liveHalo),
+                                with: .color(dialInk.opacity(isLight ? 0.35 : 0.28)),
+                                style: StrokeStyle(lineWidth: 0.9, dash: [2, 2])
+                            )
+                            let liveDot = CGRect(x: livePoint.x - 2.2, y: livePoint.y - 2.2, width: 4.4, height: 4.4)
+                            context.fill(Path(ellipseIn: liveDot), with: .color(dialInk.opacity(isLight ? 0.52 : 0.45)))
                         }
 
                         drawTrajectoryArrowhead(in: context, points: mappedTrail, color: accent)
@@ -1080,7 +1567,7 @@ private struct RegimeCompassCanvas: View {
                         leader.move(to: startPt)
                         leader.addLine(to: labelPos)
                     }
-                    .stroke(ObsidianTheme.champagne.opacity(0.45), style: StrokeStyle(lineWidth: 0.6, dash: [2, 2]))
+                    .stroke(ObsidianTheme.champagne.opacity(isLight ? 0.58 : 0.45), style: StrokeStyle(lineWidth: 0.6, dash: [2, 2]))
                     .allowsHitTesting(false)
 
                     Text(firstStop.label(isChinese: l10n.isChinese))
@@ -1091,7 +1578,7 @@ private struct RegimeCompassCanvas: View {
                         .background(ObsidianTheme.milledGraphite.opacity(0.95), in: Capsule(style: .continuous))
                         .overlay(
                             Capsule(style: .continuous)
-                                .strokeBorder(ObsidianTheme.champagne.opacity(0.32), lineWidth: 0.5)
+                                .strokeBorder(ObsidianTheme.champagne.opacity(0.36), lineWidth: 0.5)
                         )
                         .position(x: labelPos.x, y: labelPos.y)
                 }
@@ -1107,7 +1594,13 @@ private struct RegimeCompassCanvas: View {
         RegimeCompassGeometry.plotPoint(for: coord, in: plotRect)
     }
 
-    private func drawRadialDialTicks(in context: GraphicsContext, center: CGPoint, radius: CGFloat) {
+    private func drawRadialDialTicks(
+        in context: GraphicsContext,
+        center: CGPoint,
+        radius: CGFloat,
+        dialInk: Color,
+        isLight: Bool
+    ) {
         let totalTicks = 48
         for idx in 0..<totalTicks {
             let angle = (Double(idx) / Double(totalTicks)) * (2.0 * Double.pi)
@@ -1122,8 +1615,8 @@ private struct RegimeCompassCanvas: View {
             tick.addLine(to: CGPoint(x: center.x + cosA * radius, y: center.y + sinA * radius))
 
             let color = isCardinal
-                ? ObsidianTheme.champagne.opacity(0.45)
-                : (isMajor ? Color.white.opacity(0.18) : Color.white.opacity(0.08))
+                ? ObsidianTheme.champagne.opacity(isLight ? 0.68 : 0.45)
+                : (isMajor ? dialInk.opacity(isLight ? 0.25 : 0.18) : dialInk.opacity(isLight ? 0.11 : 0.08))
             context.stroke(tick, with: .color(color), lineWidth: isCardinal ? 0.9 : 0.55)
         }
     }
@@ -1191,7 +1684,7 @@ private struct RegimeCompassCanvas: View {
         Text(text)
             .font(.system(size: 8.5, weight: active ? .semibold : .medium, design: .monospaced))
             .tracking(0.4)
-            .foregroundStyle(active ? color : ObsidianTheme.textMuted.opacity(0.70))
+            .foregroundStyle(active ? color : ObsidianTheme.textMuted.opacity(0.76))
     }
 }
 
@@ -1211,9 +1704,9 @@ private struct CompassBeaconPulseView: View {
             Circle()
                 .fill(accent)
                 .frame(width: 8, height: 8)
-                .shadow(color: accent.opacity(0.75), radius: 5)
+                .shadow(color: accent.opacity(0.55), radius: 4)
             Circle()
-                .fill(ObsidianTheme.textPrimary)
+                .fill(Color(hex: 0xFCFBF8))
                 .frame(width: 3, height: 3)
         }
         .onAppear {
@@ -1532,7 +2025,7 @@ private struct AssetHeatmapTile: View {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
                             Capsule(style: .continuous)
-                                .fill(ObsidianTheme.carbonObsidian.opacity(0.45))
+                                .fill(ObsidianTheme.anodizedSlate)
                             Capsule(style: .continuous)
                                 .fill(accentText.opacity(0.85))
                                 .frame(width: max(geo.size.width * CGFloat(max(intensity, 0.08)), 5))

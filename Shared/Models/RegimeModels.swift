@@ -185,6 +185,67 @@ public struct RegimeTrajectoryPoint: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+public enum AppThemeMode: String, CaseIterable, Codable, Identifiable, Hashable, Sendable {
+    case system
+    case dark
+    case light
+
+    public var id: String { rawValue }
+
+    public func label(isChinese: Bool) -> String {
+        switch self {
+        case .system: return isChinese ? "跟随系统" : "System"
+        case .dark: return isChinese ? "深邃黑曜" : "Dark"
+        case .light: return isChinese ? "博物馆浅纸" : "Light"
+        }
+    }
+}
+
+public struct MacroBreadthMetric: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let code: String
+    public let titleEN: String
+    public let titleZH: String
+    public let valueText: String
+    public let statusEN: String
+    public let statusZH: String
+    public let isConstructive: Bool
+    public let isElevatedStress: Bool
+    public let linkedAsset: MacroAssetID
+
+    public init(
+        id: String,
+        code: String,
+        titleEN: String,
+        titleZH: String,
+        valueText: String,
+        statusEN: String,
+        statusZH: String,
+        isConstructive: Bool,
+        isElevatedStress: Bool,
+        linkedAsset: MacroAssetID
+    ) {
+        self.id = id
+        self.code = code
+        self.titleEN = titleEN
+        self.titleZH = titleZH
+        self.valueText = valueText
+        self.statusEN = statusEN
+        self.statusZH = statusZH
+        self.isConstructive = isConstructive
+        self.isElevatedStress = isElevatedStress
+        self.linkedAsset = linkedAsset
+    }
+
+    public func title(isChinese: Bool) -> String {
+        isChinese ? titleZH : titleEN
+    }
+
+    public func status(isChinese: Bool) -> String {
+        isChinese ? statusZH : statusEN
+    }
+}
+
 public struct RegimeAssessment: Codable, Hashable, Sendable {
     public let regime: MacroRegime
     public let liquidityScore: Double
@@ -194,6 +255,9 @@ public struct RegimeAssessment: Codable, Hashable, Sendable {
     public let confidence: Double
     public let divergences: [DivergenceSignal]
     public let trajectory: [RegimeTrajectoryPoint]
+    public let breadthMetrics: [MacroBreadthMetric]
+    public let kzgLensEN: String
+    public let kzgLensZH: String
     public let evaluatedAt: Date
 
     public init(
@@ -205,6 +269,9 @@ public struct RegimeAssessment: Codable, Hashable, Sendable {
         confidence: Double,
         divergences: [DivergenceSignal],
         trajectory: [RegimeTrajectoryPoint] = [],
+        breadthMetrics: [MacroBreadthMetric] = [],
+        kzgLensEN: String = "",
+        kzgLensZH: String = "",
         evaluatedAt: Date
     ) {
         self.regime = regime
@@ -215,7 +282,45 @@ public struct RegimeAssessment: Codable, Hashable, Sendable {
         self.confidence = confidence
         self.divergences = divergences
         self.trajectory = trajectory
+        self.breadthMetrics = breadthMetrics
+        self.kzgLensEN = kzgLensEN
+        self.kzgLensZH = kzgLensZH
         self.evaluatedAt = evaluatedAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case regime
+        case liquidityScore
+        case growthScore
+        case stressScore
+        case coordinate
+        case confidence
+        case divergences
+        case trajectory
+        case breadthMetrics
+        case kzgLensEN
+        case kzgLensZH
+        case evaluatedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.regime = try container.decode(MacroRegime.self, forKey: .regime)
+        self.liquidityScore = try container.decode(Double.self, forKey: .liquidityScore)
+        self.growthScore = try container.decode(Double.self, forKey: .growthScore)
+        self.stressScore = try container.decode(Double.self, forKey: .stressScore)
+        self.coordinate = try container.decode(QuadrantCoordinate.self, forKey: .coordinate)
+        self.confidence = try container.decode(Double.self, forKey: .confidence)
+        self.divergences = try container.decode([DivergenceSignal].self, forKey: .divergences)
+        self.trajectory = try container.decodeIfPresent([RegimeTrajectoryPoint].self, forKey: .trajectory) ?? []
+        self.breadthMetrics = try container.decodeIfPresent([MacroBreadthMetric].self, forKey: .breadthMetrics) ?? []
+        self.kzgLensEN = try container.decodeIfPresent(String.self, forKey: .kzgLensEN) ?? ""
+        self.kzgLensZH = try container.decodeIfPresent(String.self, forKey: .kzgLensZH) ?? ""
+        self.evaluatedAt = try container.decode(Date.self, forKey: .evaluatedAt)
+    }
+
+    public func kzgLens(isChinese: Bool) -> String {
+        isChinese ? kzgLensZH : kzgLensEN
     }
 }
 

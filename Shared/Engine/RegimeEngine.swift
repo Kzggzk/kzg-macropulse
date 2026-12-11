@@ -87,10 +87,17 @@ public enum RegimeEngine: Sendable {
         let btc = priceAndChanges(for: .btc, in: map)
         let spx = priceAndChanges(for: .spx, in: map)
         let hstech = priceAndChanges(for: .hstech, in: map)
+        let us3m = priceAndChanges(for: .us3m, in: map)
+        let hyg = priceAndChanges(for: .hyg, in: map)
+        let copper = priceAndChanges(for: .copper, in: map)
+        let usdjpy = priceAndChanges(for: .usdjpy, in: map)
+        let eth = priceAndChanges(for: .eth, in: map)
+        let tlt = priceAndChanges(for: .tlt, in: map)
 
         let core = evaluateCore(
             tnx: tnx, dxy: dxy, vix: vix, gold: gold, wti: wti,
-            ndx: ndx, sox: sox, btc: btc, spx: spx, hstech: hstech
+            ndx: ndx, sox: sox, btc: btc, spx: spx, hstech: hstech,
+            us3m: us3m, hyg: hyg, copper: copper, usdjpy: usdjpy, eth: eth, tlt: tlt
         )
 
         let divergences = detectDivergences(
@@ -103,10 +110,35 @@ public enum RegimeEngine: Sendable {
             sox: sox,
             btc: btc,
             spx: spx,
-            hstech: hstech
+            hstech: hstech,
+            us3m: us3m,
+            hyg: hyg,
+            copper: copper,
+            usdjpy: usdjpy
         )
 
         let trajectory = computeTrajectory(snapshot: snapshot, current: core)
+
+        let breadthMetrics = computeBreadthMetrics(
+            tnx: tnx,
+            us3m: us3m,
+            hyg: hyg,
+            copper: copper,
+            gold: gold,
+            usdjpy: usdjpy
+        )
+
+        let lens = buildKzgLens(
+            core: core,
+            tnx: tnx,
+            us3m: us3m,
+            dxy: dxy,
+            vix: vix,
+            hyg: hyg,
+            copper: copper,
+            usdjpy: usdjpy,
+            sox: sox
+        )
 
         return RegimeAssessment(
             regime: core.regime,
@@ -117,6 +149,9 @@ public enum RegimeEngine: Sendable {
             confidence: core.confidence,
             divergences: divergences,
             trajectory: trajectory,
+            breadthMetrics: breadthMetrics,
+            kzgLensEN: lens.en,
+            kzgLensZH: lens.zh,
             evaluatedAt: now
         )
     }
@@ -131,16 +166,29 @@ public enum RegimeEngine: Sendable {
         sox: Metrics,
         btc: Metrics,
         spx: Metrics,
-        hstech: Metrics
+        hstech: Metrics,
+        us3m: Metrics,
+        hyg: Metrics,
+        copper: Metrics,
+        usdjpy: Metrics,
+        eth: Metrics,
+        tlt: Metrics
     ) -> CoreScores {
-        // 1. Global Liquidity Score (0...100): higher = easier dollar & funding conditions
-        let yieldLevelTerm = (4.25 - tnx.price) * 14.5
-        let yieldTrendTerm = clamp(-tnx.change30D * 1.1, min: -12.0, max: 12.0)
-        let dxyLevelTerm = (102.0 - dxy.price) * 2.5
-        let dxyTrendTerm = clamp(-dxy.change30D * 1.8, min: -10.0, max: 10.0)
-        let btcLiquidityTerm = clamp(btc.change30D * 0.40, min: -16.0, max: 16.0)
-        let vixDragTerm = -max(0.0, vix.price - 16.0) * 1.15
-        let goldReserveTerm = clamp(gold.change30D * 0.35, min: -6.0, max: 8.0)
+        // 1. Global Liquidity Score (0...100): higher = easier dollar, credit, carry & digital liquidity
+        let yieldLevelTerm = (4.25 - tnx.price) * 11.5
+        let yieldTrendTerm = clamp(-tnx.change30D * 0.90, min: -10.0, max: 10.0)
+        let dxyLevelTerm = (102.0 - dxy.price) * 1.95
+        let dxyTrendTerm = clamp(-dxy.change30D * 1.35, min: -8.5, max: 8.5)
+        let btcLiquidityTerm = clamp(btc.change30D * 0.28, min: -11.0, max: 11.0)
+        let vixDragTerm = -max(0.0, vix.price - 16.0) * 0.95
+        let goldReserveTerm = clamp(gold.change30D * 0.25, min: -5.0, max: 7.0)
+        let hygLiquidityTerm = clamp(hyg.change30D * 1.15, min: -7.0, max: 7.0)
+        let usdjpyCarryTerm = clamp(
+            (154.0 - usdjpy.price) * 0.30 - max(0.0, -usdjpy.change30D - 3.5) * 0.80,
+            min: -5.0,
+            max: 5.0
+        )
+        let ethLiquidityTerm = clamp(eth.change30D * 0.10, min: -5.0, max: 5.0)
 
         let rawLiquidity = 52.0
             + yieldLevelTerm
@@ -150,28 +198,58 @@ public enum RegimeEngine: Sendable {
             + btcLiquidityTerm
             + vixDragTerm
             + goldReserveTerm
+            + hygLiquidityTerm
+            + usdjpyCarryTerm
+            + ethLiquidityTerm
         let liquidityScore = clamp(rawLiquidity, min: 0.0, max: 100.0)
 
         // 2. Growth & Risk Momentum Score (-100...+100): higher = cyclical expansion
-        let equity30DComposite = (spx.change30D * 3.1)
-            + (ndx.change30D * 2.4)
-            + (sox.change30D * 2.0)
-            + (hstech.change30D * 0.9)
-        let shortTermImpulse = (spx.change1D * 4.5) + (sox.change1D * 3.0) + (ndx.change1D * 2.5)
-        let semiLeadership = clamp((sox.change30D - spx.change30D) * 1.1, min: -15.0, max: 15.0)
+        let equity30DComposite = (spx.change30D * 2.8)
+            + (ndx.change30D * 2.2)
+            + (sox.change30D * 1.8)
+            + (hstech.change30D * 0.85)
+        let shortTermImpulse = (spx.change1D * 4.0) + (sox.change1D * 2.8) + (ndx.change1D * 2.2)
+        let semiLeadership = clamp((sox.change30D - spx.change30D) * 1.0, min: -14.0, max: 14.0)
         let oilGrowthTax = wti.price > 92.0 ? -(wti.price - 92.0) * 1.4 : (wti.price < 62.0 ? -(62.0 - wti.price) * 0.8 : 2.5)
         let volContractionDrag = -max(0.0, vix.price - 21.0) * 2.4
+        let copperGrowthTerm = clamp(copper.change30D * 0.60 + copper.change1D * 0.45, min: -10.0, max: 10.0)
+        let curveSlopeBps = (tnx.price - us3m.price) * 100.0
+        let curveSlopeGrowthTerm = curveSlopeBps < 0.0
+            ? clamp(curveSlopeBps * 0.07, min: -8.0, max: 0.0)
+            : clamp(curveSlopeBps * 0.035, min: 0.0, max: 5.0)
 
-        let rawGrowth = equity30DComposite + shortTermImpulse + semiLeadership + oilGrowthTax + volContractionDrag
+        let rawGrowth = equity30DComposite
+            + shortTermImpulse
+            + semiLeadership
+            + oilGrowthTax
+            + volContractionDrag
+            + copperGrowthTerm
+            + curveSlopeGrowthTerm
         let growthScore = clamp(rawGrowth, min: -100.0, max: 100.0)
 
-        // 3. Cross-Asset Stress Score (0...100): higher = tighter volatility & deleveraging risk
-        let vixLevelStress = clamp((vix.price - 12.0) * 2.45, min: 0.0, max: 46.0)
-        let vixSpikeStress = clamp(max(0.0, vix.change1D) * 1.35, min: 0.0, max: 14.0)
-        let yieldStress = clamp(max(0.0, tnx.price - 4.25) * 14.5 + max(0.0, tnx.change30D) * 0.75, min: 0.0, max: 22.0)
-        let dollarStress = clamp(max(0.0, dxy.price - 102.5) * 2.6, min: 0.0, max: 14.0)
-        let drawdownStress = clamp(max(0.0, -spx.change30D) * 2.1 + max(0.0, -btc.change30D) * 0.35, min: 0.0, max: 24.0)
-        let stressScore = clamp(vixLevelStress + vixSpikeStress + yieldStress + dollarStress + drawdownStress, min: 0.0, max: 100.0)
+        // 3. Cross-Asset Stress Score (0...100): higher = tighter volatility, credit, carry & duration risk
+        let vixLevelStress = clamp((vix.price - 12.0) * 2.15, min: 0.0, max: 40.0)
+        let vixSpikeStress = clamp(max(0.0, vix.change1D) * 1.25, min: 0.0, max: 12.0)
+        let yieldStress = clamp(max(0.0, tnx.price - 4.25) * 12.5 + max(0.0, tnx.change30D) * 0.65, min: 0.0, max: 18.0)
+        let dollarStress = clamp(max(0.0, dxy.price - 102.5) * 2.2, min: 0.0, max: 12.0)
+        let drawdownStress = clamp(max(0.0, -spx.change30D) * 1.9 + max(0.0, -btc.change30D) * 0.30, min: 0.0, max: 20.0)
+        let creditStress = clamp(max(0.0, -hyg.change30D) * 2.0 + max(0.0, -hyg.change1D) * 1.5, min: 0.0, max: 13.0)
+        let carryStress = clamp(
+            max(0.0, usdjpy.price - 155.0) * 1.05 + max(0.0, -usdjpy.change30D - 2.0) * 1.50,
+            min: 0.0,
+            max: 11.0
+        )
+        let tltBondStress = clamp(max(0.0, -tlt.change30D) * 1.05 + max(0.0, -tlt.change1D) * 0.80, min: 0.0, max: 9.0)
+
+        let rawStress = vixLevelStress
+            + vixSpikeStress
+            + yieldStress
+            + dollarStress
+            + drawdownStress
+            + creditStress
+            + carryStress
+            + tltBondStress
+        let stressScore = clamp(rawStress, min: 0.0, max: 100.0)
 
         // 4. Orthogonal Quadrant Coordinate (geometrically aligned 1:1 with MacroRegime)
         let xCoord = clamp(growthScore / 100.0, min: -0.92, max: 0.92)
@@ -203,6 +281,218 @@ public enum RegimeEngine: Sendable {
         )
     }
 
+    private static func computeBreadthMetrics(
+        tnx: Metrics,
+        us3m: Metrics,
+        hyg: Metrics,
+        copper: Metrics,
+        gold: Metrics,
+        usdjpy: Metrics
+    ) -> [MacroBreadthMetric] {
+        // 1. 10Y - 3M Yield Curve Slope
+        let slopeBps = (tnx.price - us3m.price) * 100.0
+        let normalizedSlope = abs(slopeBps) < 0.5 ? 0.0 : slopeBps
+        let slopeText = String(format: "%+.0f bps", normalizedSlope)
+        let slopeStatusEN: String
+        let slopeStatusZH: String
+        let slopeConstructive: Bool
+        let slopeElevated: Bool
+        if slopeBps < -10.0 {
+            slopeStatusEN = "Inverted"
+            slopeStatusZH = "曲线倒挂"
+            slopeConstructive = false
+            slopeElevated = true
+        } else if slopeBps < 20.0 {
+            slopeStatusEN = "Flat"
+            slopeStatusZH = "曲线走平"
+            slopeConstructive = false
+            slopeElevated = false
+        } else {
+            slopeStatusEN = "Steep"
+            slopeStatusZH = "陡峭正常"
+            slopeConstructive = true
+            slopeElevated = false
+        }
+
+        // 2. HYG High-Yield Credit Pulse
+        let hygText = MacroFormatting.signedPercent(hyg.change30D, decimals: 1)
+        let hygStatusEN: String
+        let hygStatusZH: String
+        let hygConstructive: Bool
+        let hygElevated: Bool
+        if hyg.change30D <= -2.5 {
+            hygStatusEN = "Widening"
+            hygStatusZH = "利差走阔"
+            hygConstructive = false
+            hygElevated = true
+        } else if hyg.change30D >= 1.0 {
+            hygStatusEN = "Tight Bid"
+            hygStatusZH = "信用强劲"
+            hygConstructive = true
+            hygElevated = false
+        } else {
+            hygStatusEN = "Orderly"
+            hygStatusZH = "平稳运行"
+            hygConstructive = true
+            hygElevated = false
+        }
+
+        // 3. Copper / Gold Global Growth Ratio (HG / GC * 1000)
+        let cuAuRatio = gold.price > 1e-6 ? (copper.price / gold.price) * 1000.0 : 0.0
+        let cuAuSpread30D = copper.change30D - gold.change30D
+        let cuAuText = String(format: "%.2f", cuAuRatio)
+        let cuAuStatusEN: String
+        let cuAuStatusZH: String
+        let cuAuConstructive: Bool
+        let cuAuElevated: Bool
+        if cuAuSpread30D >= 2.5 {
+            cuAuStatusEN = "Cyclical Lift"
+            cuAuStatusZH = "工业扩张"
+            cuAuConstructive = true
+            cuAuElevated = false
+        } else if cuAuSpread30D <= -2.5 {
+            cuAuStatusEN = "Defensive"
+            cuAuStatusZH = "防御偏弱"
+            cuAuConstructive = false
+            cuAuElevated = true
+        } else {
+            cuAuStatusEN = "Balanced"
+            cuAuStatusZH = "周期均衡"
+            cuAuConstructive = true
+            cuAuElevated = false
+        }
+
+        // 4. USD/JPY Yen Carry Tension
+        let jpyText = String(format: "¥%.1f", usdjpy.price)
+        let jpyStatusEN: String
+        let jpyStatusZH: String
+        let jpyConstructive: Bool
+        let jpyElevated: Bool
+        if usdjpy.change30D <= -3.5 {
+            jpyStatusEN = "Carry Unwind"
+            jpyStatusZH = "套息平仓"
+            jpyConstructive = false
+            jpyElevated = true
+        } else if usdjpy.price >= 158.0 {
+            jpyStatusEN = "Stretched"
+            jpyStatusZH = "高位紧绷"
+            jpyConstructive = false
+            jpyElevated = true
+        } else if usdjpy.price >= 152.0 {
+            jpyStatusEN = "Elevated"
+            jpyStatusZH = "偏高警戒"
+            jpyConstructive = false
+            jpyElevated = false
+        } else {
+            jpyStatusEN = "Orderly"
+            jpyStatusZH = "套息平稳"
+            jpyConstructive = true
+            jpyElevated = false
+        }
+
+        return [
+            MacroBreadthMetric(
+                id: "breadth_curve_10y_3m",
+                code: "10Y − 3M",
+                titleEN: "Yield Curve Slope",
+                titleZH: "美债期限利差",
+                valueText: slopeText,
+                statusEN: slopeStatusEN,
+                statusZH: slopeStatusZH,
+                isConstructive: slopeConstructive,
+                isElevatedStress: slopeElevated,
+                linkedAsset: .us3m
+            ),
+            MacroBreadthMetric(
+                id: "breadth_hyg_credit",
+                code: "HYG",
+                titleEN: "High-Yield Credit",
+                titleZH: "高收益信用脉搏",
+                valueText: hygText,
+                statusEN: hygStatusEN,
+                statusZH: hygStatusZH,
+                isConstructive: hygConstructive,
+                isElevatedStress: hygElevated,
+                linkedAsset: .hyg
+            ),
+            MacroBreadthMetric(
+                id: "breadth_copper_gold",
+                code: "CU / AU",
+                titleEN: "Copper / Gold Ratio",
+                titleZH: "铜金比增长脉冲",
+                valueText: cuAuText,
+                statusEN: cuAuStatusEN,
+                statusZH: cuAuStatusZH,
+                isConstructive: cuAuConstructive,
+                isElevatedStress: cuAuElevated,
+                linkedAsset: .copper
+            ),
+            MacroBreadthMetric(
+                id: "breadth_usdjpy_carry",
+                code: "USD/JPY",
+                titleEN: "Yen Carry Tension",
+                titleZH: "日元套息张力",
+                valueText: jpyText,
+                statusEN: jpyStatusEN,
+                statusZH: jpyStatusZH,
+                isConstructive: jpyConstructive,
+                isElevatedStress: jpyElevated,
+                linkedAsset: .usdjpy
+            )
+        ]
+    }
+
+    private static func buildKzgLens(
+        core: CoreScores,
+        tnx: Metrics,
+        us3m: Metrics,
+        dxy: Metrics,
+        vix: Metrics,
+        hyg: Metrics,
+        copper: Metrics,
+        usdjpy: Metrics,
+        sox: Metrics
+    ) -> (en: String, zh: String) {
+        let slopeBps = (tnx.price - us3m.price) * 100.0
+        let slopeStr = String(format: "%+.0f bps", abs(slopeBps) < 0.5 ? 0.0 : slopeBps)
+        let vixStr = String(format: "%.1f", vix.price)
+
+        let driverCandidates: [(score: Double, en: String, zh: String)] = [
+            (abs(4.25 - tnx.price) * 11.5, String(format: "US10Y at %.2f%%", tnx.price), String(format: "10年美债 %.2f%%", tnx.price)),
+            (abs(102.0 - dxy.price) * 1.95, String(format: "DXY at %.1f", dxy.price), String(format: "美元指数 %.1f", dxy.price)),
+            (max(0.0, vix.price - 16.0) * 1.85, "VIX hedging at \(vixStr)", "VIX 波动率 \(vixStr)"),
+            (abs(hyg.change30D) * 2.1, "HYG credit (\(MacroFormatting.signedPercent(hyg.change30D, decimals: 1)) 30D)", "高收益信用债（30日 \(MacroFormatting.signedPercent(hyg.change30D, decimals: 1))）"),
+            (abs(copper.change30D) * 1.05, "Dr. Copper (\(MacroFormatting.signedPercent(copper.change30D, decimals: 1)) 30D)", "铜博士（30日 \(MacroFormatting.signedPercent(copper.change30D, decimals: 1))）"),
+            (max(0.0, usdjpy.price - 154.0) * 1.25 + max(0.0, -usdjpy.change30D) * 1.4, String(format: "USD/JPY carry at ¥%.1f", usdjpy.price), String(format: "美元/日元套息 ¥%.1f", usdjpy.price)),
+            (abs(sox.change30D) * 1.45, "SOX semis (\(MacroFormatting.signedPercent(sox.change30D, decimals: 1)) 30D)", "费城半导体（30日 \(MacroFormatting.signedPercent(sox.change30D, decimals: 1))）")
+        ]
+
+        let topDriver = driverCandidates.max(by: { $0.score < $1.score }) ?? (0.0, "cross-asset balance", "跨资产均衡")
+
+        switch core.regime {
+        case .expansion:
+            return (
+                en: "10Y−3M sits at \(slopeStr) with VIX calm at \(vixStr); led by \(topDriver.en), benign funding costs and positive breadth keep Q1 Expansion intact.",
+                zh: "10Y-3M 利差报 \(slopeStr)、VIX 维持 \(vixStr) 低位，在\(topDriver.zh)主导下融资环境温和，Q1 流动性扩张格局稳固。"
+            )
+        case .reflation:
+            return (
+                en: "With 10Y−3M at \(slopeStr) and VIX at \(vixStr), \(topDriver.en) tightens marginal liquidity while cyclical earnings resilience sustains Q4 Reflation.",
+                zh: "10Y-3M 利差 \(slopeStr) 且 VIX 处 \(vixStr)，\(topDriver.zh)收紧边际流动性，但周期盈利韧性仍支撑 Q4 再通胀脉冲。"
+            )
+        case .stagflation:
+            return (
+                en: "10Y−3M tracks \(slopeStr) alongside VIX \(vixStr); \(topDriver.en) underscores slowing equity breadth paired with sticky real-asset defense in Q2.",
+                zh: "10Y-3M 利差 \(slopeStr) 叠加 VIX \(vixStr)，\(topDriver.zh)凸显权益动能放缓与避险防御并存的 Q2 滞胀特征。"
+            )
+        case .panicFlush:
+            return (
+                en: "10Y−3M stands at \(slopeStr) with VIX elevated at \(vixStr); \(topDriver.en) anchors cross-asset tightening, keeping risk discipline central in Q3.",
+                zh: "10Y-3M 利差报 \(slopeStr) 且 VIX 升至 \(vixStr)，\(topDriver.zh)牵引跨资产融资收紧，Q3 紧缩出清阶段宜聚焦流动性与波动率监测。"
+            )
+        }
+    }
+
     private struct TrajectoryCheckpointSpec {
         let id: String
         let daysAgo: Int
@@ -221,7 +511,7 @@ public enum RegimeEngine: Sendable {
     ]
 
     /// Computes a deterministic 6-checkpoint 30-day regime trajectory trail derived directly
-    /// from the 10 benchmarks' 30D closing histories, terminating identically at `current`.
+    /// from all 16 benchmarks' 30D closing histories, terminating identically at `current`.
     private static func computeTrajectory(
         snapshot: MarketSnapshot,
         current: CoreScores
@@ -262,10 +552,17 @@ public enum RegimeEngine: Sendable {
             let btc = sampledMetrics(for: .btc, fraction: spec.fraction, seriesByAsset: seriesByAsset)
             let spx = sampledMetrics(for: .spx, fraction: spec.fraction, seriesByAsset: seriesByAsset)
             let hstech = sampledMetrics(for: .hstech, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let us3m = sampledMetrics(for: .us3m, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let hyg = sampledMetrics(for: .hyg, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let copper = sampledMetrics(for: .copper, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let usdjpy = sampledMetrics(for: .usdjpy, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let eth = sampledMetrics(for: .eth, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let tlt = sampledMetrics(for: .tlt, fraction: spec.fraction, seriesByAsset: seriesByAsset)
 
             let scores = evaluateCore(
                 tnx: tnx, dxy: dxy, vix: vix, gold: gold, wti: wti,
-                ndx: ndx, sox: sox, btc: btc, spx: spx, hstech: hstech
+                ndx: ndx, sox: sox, btc: btc, spx: spx, hstech: hstech,
+                us3m: us3m, hyg: hyg, copper: copper, usdjpy: usdjpy, eth: eth, tlt: tlt
             )
 
             return RegimeTrajectoryPoint(
@@ -345,7 +642,11 @@ public enum RegimeEngine: Sendable {
         sox: Metrics,
         btc: Metrics,
         spx: Metrics,
-        hstech: Metrics
+        hstech: Metrics,
+        us3m: Metrics,
+        hyg: Metrics,
+        copper: Metrics,
+        usdjpy: Metrics
     ) -> [DivergenceSignal] {
         var signals: [DivergenceSignal] = []
 
@@ -500,6 +801,125 @@ public enum RegimeEngine: Sendable {
             ))
         }
 
+        // Signal 7: Yield Curve Inversion / Bear Steepening (10Y x 3M)
+        let curveSlopeBps = (tnx.price - us3m.price) * 100.0
+        if curveSlopeBps < -10.0 {
+            signals.append(DivergenceSignal(
+                id: "curve_10y_3m_inverted",
+                code: "10Y × 3M",
+                titleEN: "10Y−3M Treasury Curve Inverted",
+                titleZH: "美债 10Y-3M 收益率曲线倒挂",
+                detailEN: "US 10Y (\(String(format: "%.2f%%", tnx.price))) sits \(String(format: "%.0f bps", abs(curveSlopeBps))) below 3M T-Bills (\(String(format: "%.2f%%", us3m.price))), signaling restrictive front-end policy.",
+                detailZH: "10年美债（\(String(format: "%.2f%%", tnx.price))）低于3月期国库券（\(String(format: "%.2f%%", us3m.price))）达 \(String(format: "%.0f bps", abs(curveSlopeBps)))，反映短端政策利率高度紧缩。",
+                primaryAsset: .us3m,
+                secondaryAsset: .us10y,
+                metricTag: String(format: "%.0fbp", curveSlopeBps),
+                severity: curveSlopeBps <= -50.0 ? .elevated : .watch
+            ))
+        } else if curveSlopeBps >= 75.0 && tnx.price >= 4.75 {
+            signals.append(DivergenceSignal(
+                id: "curve_bear_steepening",
+                code: "10Y × 3M",
+                titleEN: "Term-Premium Bear Steepening",
+                titleZH: "长端期限溢价驱动曲线走陡",
+                detailEN: "10Y−3M spread widened to \(String(format: "+%.0f bps", curveSlopeBps)) with 10Y at \(String(format: "%.2f%%", tnx.price)), signaling heavy long-end term-premium repricing.",
+                detailZH: "10Y-3M 利差走阔至 \(String(format: "+%.0f bps", curveSlopeBps)) 且长端报 \(String(format: "%.2f%%", tnx.price))，体现显著的财政期限溢价重定价。",
+                primaryAsset: .us10y,
+                secondaryAsset: .us3m,
+                metricTag: String(format: "+%.0fbp", curveSlopeBps),
+                severity: .watch
+            ))
+        }
+
+        // Signal 8: Credit vs Equities Fracture (HYG x SPX)
+        let equityCreditSpread = spx.change30D - hyg.change30D
+        if hyg.change30D <= -2.0 && equityCreditSpread >= 2.0 {
+            signals.append(DivergenceSignal(
+                id: "credit_equity_fracture",
+                code: "HYG × SPX",
+                titleEN: "High-Yield Credit Lagging Equities",
+                titleZH: "高收益信用债走弱背离股市",
+                detailEN: "HYG declined \(MacroFormatting.signedPercent(hyg.change30D, decimals: 1)) over 30D while S&P 500 held \(MacroFormatting.signedPercent(spx.change30D, decimals: 1))—credit stress often leads equity volatility.",
+                detailZH: "高收益信用债30日回落 \(MacroFormatting.signedPercent(hyg.change30D, decimals: 1)) 而标普仍录得 \(MacroFormatting.signedPercent(spx.change30D, decimals: 1))，信用端承压往往领先股市波动。",
+                primaryAsset: .hyg,
+                secondaryAsset: .spx,
+                metricTag: MacroFormatting.signedPercent(hyg.change30D, decimals: 1),
+                severity: hyg.change30D <= -3.5 ? .elevated : .watch
+            ))
+        } else if hyg.change30D <= -2.5 && spx.change30D <= -2.5 {
+            signals.append(DivergenceSignal(
+                id: "credit_equity_co_stress",
+                code: "HYG × SPX",
+                titleEN: "Credit & Equity Stress Co-Widening",
+                titleZH: "信用利差与权益同步承压",
+                detailEN: "HYG (\(MacroFormatting.signedPercent(hyg.change30D, decimals: 1))) and SPX (\(MacroFormatting.signedPercent(spx.change30D, decimals: 1))) are retreating together, confirming broader funding tightening.",
+                detailZH: "HYG（\(MacroFormatting.signedPercent(hyg.change30D, decimals: 1))）与标普（\(MacroFormatting.signedPercent(spx.change30D, decimals: 1))）同步回调，印证跨市场信用与权益融资收紧。",
+                primaryAsset: .hyg,
+                secondaryAsset: .spx,
+                metricTag: MacroFormatting.signedPercent(hyg.change30D, decimals: 1),
+                severity: .elevated
+            ))
+        }
+
+        // Signal 9: Dr. Copper vs Gold Industrial Signal (CU x AU)
+        let cuAuSpread = copper.change30D - gold.change30D
+        if copper.change30D <= -5.0 && cuAuSpread <= -2.5 {
+            signals.append(DivergenceSignal(
+                id: "copper_lagging_gold_industrial",
+                code: "CU × AU",
+                titleEN: "Dr. Copper Underperforming Gold",
+                titleZH: "铜博士跑输黄金释放工业降温",
+                detailEN: "Copper fell \(MacroFormatting.signedPercent(copper.change30D, decimals: 1)) (30D), lagging Gold by \(MacroFormatting.signedPercent(cuAuSpread, decimals: 1)) and flashing cautious global manufacturing breadth.",
+                detailZH: "铜期货30日回调 \(MacroFormatting.signedPercent(copper.change30D, decimals: 1))，跑输黄金达 \(MacroFormatting.signedPercent(cuAuSpread, decimals: 1))，释放全球工业需求降温信号。",
+                primaryAsset: .copper,
+                secondaryAsset: .gold,
+                metricTag: MacroFormatting.signedPercent(cuAuSpread, decimals: 1),
+                severity: .watch
+            ))
+        } else if copper.change30D >= 4.0 && cuAuSpread >= 3.0 {
+            signals.append(DivergenceSignal(
+                id: "copper_leading_gold_reflation",
+                code: "CU × AU",
+                titleEN: "Dr. Copper Outpacing Gold",
+                titleZH: "铜博士领跑黄金印证工业扩张",
+                detailEN: "Copper advanced \(MacroFormatting.signedPercent(copper.change30D, decimals: 1)) (30D), beating Gold by \(MacroFormatting.signedPercent(cuAuSpread, decimals: 1)) on firmer industrial demand.",
+                detailZH: "铜期货30日走强 \(MacroFormatting.signedPercent(copper.change30D, decimals: 1))，领先黄金 \(MacroFormatting.signedPercent(cuAuSpread, decimals: 1))，印证制造业周期回暖。",
+                primaryAsset: .copper,
+                secondaryAsset: .gold,
+                metricTag: MacroFormatting.signedPercent(cuAuSpread, decimals: 1),
+                severity: .constructive
+            ))
+        }
+
+        // Signal 10: Yen Carry Stress (USDJPY x VIX / US10Y)
+        if usdjpy.change30D <= -3.5 && vix.price >= 18.0 {
+            signals.append(DivergenceSignal(
+                id: "yen_carry_unwind_stress",
+                code: "JPY × VIX",
+                titleEN: "Yen Carry Unwind & Volatility Spike",
+                titleZH: "日元套息平仓与波动率共振",
+                detailEN: "USD/JPY dropped \(MacroFormatting.signedPercent(usdjpy.change30D, decimals: 1)) toward ¥\(String(format: "%.1f", usdjpy.price)) alongside VIX \(String(format: "%.1f", vix.price)), signaling active carry-trade deleveraging.",
+                detailZH: "美元/日元30日急跌 \(MacroFormatting.signedPercent(usdjpy.change30D, decimals: 1)) 至 ¥\(String(format: "%.1f", usdjpy.price)) 并伴随 VIX \(String(format: "%.1f", vix.price))，显示日元套息杠杆加速平仓。",
+                primaryAsset: .usdjpy,
+                secondaryAsset: .vix,
+                metricTag: String(format: "¥%.1f", usdjpy.price),
+                severity: .elevated
+            ))
+        } else if usdjpy.price >= 158.0 && tnx.price >= 4.50 {
+            signals.append(DivergenceSignal(
+                id: "yen_carry_stretch_zone",
+                code: "JPY × 10Y",
+                titleEN: "USD/JPY Carry Intervention Watch",
+                titleZH: "美元/日元步入高位干预警戒区",
+                detailEN: "USD/JPY stretched to ¥\(String(format: "%.1f", usdjpy.price)) with US 10Y at \(String(format: "%.2f%%", tnx.price)), raising asymmetric BOJ intervention and carry-snapback risk.",
+                detailZH: "美元/日元升至 ¥\(String(format: "%.1f", usdjpy.price)) 叠加10年美债 \(String(format: "%.2f%%", tnx.price))，日央行政策干预与套息反转风险升温。",
+                primaryAsset: .usdjpy,
+                secondaryAsset: .us10y,
+                metricTag: String(format: "¥%.1f", usdjpy.price),
+                severity: usdjpy.price >= 160.0 ? .elevated : .watch
+            ))
+        }
+
         // Always keep at least one calm equilibrium card if markets are tightly aligned
         if signals.isEmpty {
             signals.append(DivergenceSignal(
@@ -507,8 +927,8 @@ public enum RegimeEngine: Sendable {
                 code: "CROSS-ASSET",
                 titleEN: "Cross-Asset Correlations Aligned",
                 titleZH: "跨资产相关性处于均衡区间",
-                detailEN: "Rates, FX, volatility, and equities are moving within normal historical dispersion bands without acute regime fractures.",
-                detailZH: "利率、汇率、波动率与权益资产走势保持历史常态联动，暂未出现极端跨市场背离。",
+                detailEN: "Rates, FX, credit, commodities, volatility, and equities are moving within normal historical dispersion bands without acute regime fractures.",
+                detailZH: "利率、汇率、信用、商品、波动率与权益资产走势保持历史常态联动，暂未出现极端跨市场背离。",
                 primaryAsset: .spx,
                 secondaryAsset: .us10y,
                 metricTag: "NORMAL",

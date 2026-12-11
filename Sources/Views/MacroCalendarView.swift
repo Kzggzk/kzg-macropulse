@@ -5,6 +5,8 @@ public struct MacroCalendarView: View {
     @ObservedObject var viewModel: MacroPulseViewModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
+    @State private var isRecentExpanded: Bool = false
+
     public init(viewModel: MacroPulseViewModel) {
         self.viewModel = viewModel
     }
@@ -30,6 +32,11 @@ public struct MacroCalendarView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             tierFilterRow
                             categoryFilterStrip
+                        }
+
+                        let recent = viewModel.recentEvents
+                        if !recent.isEmpty {
+                            recentReleasesSection(events: recent, now: now)
                         }
 
                         let events = viewModel.filteredEvents
@@ -370,6 +377,142 @@ public struct MacroCalendarView: View {
         .buttonStyle(NoDimPillButtonStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
+    }
+
+    // MARK: - Collapsible Recent Releases (72h) Post-Event Review Strip
+
+    private func recentReleasesSection(events: [MacroEvent], now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                HapticsManager.shared.playSelection()
+                withAnimation(ObsidianTheme.horologySpring) {
+                    isRecentExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+
+                    Text(l10n.recentReleasesTitle)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(0.85)
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+
+                    Text("\(events.count)")
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.champagneInk)
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 2)
+                        .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+                        .fixedSize()
+
+                    Spacer(minLength: 6)
+
+                    Image(systemName: isRecentExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(NoDimPillButtonStyle())
+            .accessibilityHint(l10n.a11yRecentReleasesHint)
+            .accessibilityIdentifier("calendar_recent_toggle")
+
+            if isRecentExpanded {
+                HairlineDivider()
+
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(events.enumerated()), id: \.element.id) { idx, event in
+                        if idx > 0 {
+                            HairlineDivider()
+                        }
+                        recentEventRow(event: event, now: now)
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .obsidianCard(
+            padding: 15,
+            cornerRadius: 18,
+            accentBorder: isRecentExpanded ? ObsidianTheme.champagneHairline : nil,
+            background: ObsidianTheme.milledGraphite
+        )
+    }
+
+    private func recentEventRow(event: MacroEvent, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(l10n.recentReleasesBadge)
+                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                    .tracking(0.5)
+                    .foregroundStyle(ObsidianTheme.emerald)
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 2)
+                    .background(ObsidianTheme.emerald.opacity(0.12), in: Capsule(style: .continuous))
+                    .fixedSize()
+
+                Text(event.eyebrowTag)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize()
+
+                Spacer(minLength: 4)
+
+                Text(MacroFormatting.relativeAge(from: event.date, now: now, isChinese: l10n.isChinese))
+                    .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+            }
+
+            Text(event.title(isChinese: l10n.isChinese))
+                .font(.system(size: 14.5, weight: .semibold, design: .default))
+                .tracking(-0.15)
+                .foregroundStyle(ObsidianTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(event.watchNote(isChinese: l10n.isChinese))
+                .font(.system(size: 12, weight: .regular))
+                .lineSpacing(2.2)
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(alignment: .center, spacing: 6) {
+                Text("\(formattedEventDateTime(event.date)) · \(event.historicalVolTag)")
+                    .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+
+                Spacer(minLength: 6)
+
+                Button {
+                    viewModel.applyCatalystShock(event)
+                } label: {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: "waveform.path.ecg")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text(l10n.simulateCatalystButton)
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    }
+                    .foregroundStyle(ObsidianTheme.champagneInk)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 9.5)
+                    .padding(.vertical, 5.5)
+                    .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityHint(l10n.a11ySimulateCatalystHint)
+                .accessibilityIdentifier("event_simulate_\(event.id)")
+            }
+        }
     }
 
     private func formattedEventDateTime(_ date: Date) -> String {

@@ -38,13 +38,27 @@ public final class MacroPulseViewModel: ObservableObject {
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
+    @Published public var themeMode: AppThemeMode {
+        didSet {
+            SnapshotStore.saveThemeModeRaw(themeMode.rawValue)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+    @Published public var kzgSignatureEnabled: Bool {
+        didSet {
+            SnapshotStore.saveKzgSignatureEnabled(kzgSignatureEnabled)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
 
-    // Radar v2 display, Watchlist Pinning & v1.01 Factor Attribution
+    // Radar v2 display, Watchlist Pinning, v1.01 Factor Attribution & v1.02 Category Filter / 30D Scrubber
     @Published public var radarDisplayMode: RadarDisplayMode = .grid
     @Published public var radarMetricPeriod: RadarMetricPeriod = .oneDay
+    @Published public var radarCategoryFilter: AssetCategory? = nil
     @Published public var pinnedAssets: [MacroAssetID] = []
     @Published public var selectedAttributionDimension: RegimeScoreDimension = .liquidity
     @Published public var isAttributionExpanded: Bool = false
+    @Published public var selectedTrajectoryIndex: Int? = nil
 
     // Stress Lab v2 state (4-factor + Custom Scenarios + Educational Mix + Catalyst Simulation)
     @Published public var shocks: ShockParameters = .neutral
@@ -84,6 +98,10 @@ public final class MacroPulseViewModel: ObservableObject {
         let storedRaw = SnapshotStore.loadLanguageRaw()
         self.language = Self.resolveInitialLanguage(arguments: args, storedRaw: storedRaw)
 
+        let storedThemeRaw = SnapshotStore.loadThemeModeRaw()
+        self.themeMode = Self.resolveInitialThemeMode(arguments: args, storedRaw: storedThemeRaw)
+        self.kzgSignatureEnabled = SnapshotStore.loadKzgSignatureEnabled()
+
         let startSnapshot = initialSnapshot ?? SnapshotStore.loadInitialSnapshot()
         self.snapshot = startSnapshot
         self.assessment = RegimeEngine.evaluate(snapshot: startSnapshot)
@@ -113,6 +131,44 @@ public final class MacroPulseViewModel: ObservableObject {
         return .system
     }
 
+    public static func resolveInitialThemeMode(arguments: [String], storedRaw: String?) -> AppThemeMode {
+        if arguments.contains("-UITestLight") {
+            return .light
+        }
+        if arguments.contains("-UITestDark") {
+            return .dark
+        }
+        if let storedRaw, let parsed = AppThemeMode(rawValue: storedRaw) {
+            return parsed
+        }
+        return .dark
+    }
+
+    public var preferredColorScheme: ColorScheme? {
+        switch themeMode {
+        case .dark:
+            return .dark
+        case .light:
+            return .light
+        case .system:
+            return nil
+        }
+    }
+
+    public func cycleThemeMode() {
+        HapticsManager.shared.playSelection()
+        withAnimation(.easeInOut(duration: 0.24)) {
+            switch themeMode {
+            case .dark:
+                themeMode = .light
+            case .light:
+                themeMode = .system
+            case .system:
+                themeMode = .dark
+            }
+        }
+    }
+
     public var locale: Locale {
         switch language {
         case .zhHans:
@@ -132,6 +188,37 @@ public final class MacroPulseViewModel: ObservableObject {
         let pinnedSet = Set(pinnedAssets)
         let unpinned = MacroAssetID.allCases.filter { !pinnedSet.contains($0) }
         return pinnedAssets + unpinned
+    }
+
+    public var filteredOrderedAssets: [MacroAssetID] {
+        guard let filter = radarCategoryFilter else {
+            return orderedAssets
+        }
+        return orderedAssets.filter { $0.category == filter }
+    }
+
+    public var inspectedTrajectoryPoint: RegimeTrajectoryPoint? {
+        guard let idx = selectedTrajectoryIndex,
+              idx >= 0,
+              idx < assessment.trajectory.count else {
+            return nil
+        }
+        return assessment.trajectory[idx]
+    }
+
+    public func selectTrajectoryCheckpoint(_ index: Int?) {
+        HapticsManager.shared.playSelection()
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+            guard let index, index >= 0, index < assessment.trajectory.count else {
+                selectedTrajectoryIndex = nil
+                return
+            }
+            if index == assessment.trajectory.count - 1 || selectedTrajectoryIndex == index {
+                selectedTrajectoryIndex = nil
+            } else {
+                selectedTrajectoryIndex = index
+            }
+        }
     }
 
     public func isPinned(_ asset: MacroAssetID) -> Bool {
@@ -173,6 +260,10 @@ public final class MacroPulseViewModel: ObservableObject {
         )
     }
 
+    public var recentEvents: [MacroEvent] {
+        MacroEventSchedule.recentEvents(withinHours: 72)
+    }
+
     public var nextMajorEvent: MacroEvent? {
         MacroEventSchedule.upcomingEvents(tierFilter: .tier1).first
             ?? MacroEventSchedule.upcomingEvents().first
@@ -204,9 +295,13 @@ public final class MacroPulseViewModel: ObservableObject {
         defer { isRefreshing = false }
 
         let updated = await dataService.fetchLiveSnapshot(fallbackSnapshot: snapshot)
+        let evaluated = RegimeEngine.evaluate(snapshot: updated)
         withAnimation(.easeInOut(duration: 0.3)) {
             self.snapshot = updated
-            self.assessment = RegimeEngine.evaluate(snapshot: updated)
+            self.assessment = evaluated
+            if let idx = self.selectedTrajectoryIndex, idx >= evaluated.trajectory.count {
+                self.selectedTrajectoryIndex = nil
+            }
         }
 
         WidgetCenter.shared.reloadAllTimelines()
@@ -269,6 +364,20 @@ public final class MacroPulseViewModel: ObservableObject {
             activeCustomScenarioID = nil
             activeCatalystTitle = "\(event.eyebrowTag) · \(profile.scenarioTitle(isChinese: l10n.isChinese))"
             activeCatalystRationale = profile.rationale(isChinese: l10n.isChinese)
+            selectedTab = .stress
+        }
+    }
+
+    public func applyAssetDriverStress(_ asset: MacroAssetID) {
+        HapticsManager.shared.playPresetSnap()
+        let driverShock = StressEngine.driverShock(for: asset)
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+            shocks = driverShock
+            activePresetID = nil
+            activeCustomScenarioID = nil
+            activeCatalystTitle = "\(asset.shortTicker) · \(l10n.isChinese ? "\(asset.chineseName)主导冲击" : "\(asset.englishName) Driver Shock")"
+            activeCatalystRationale = l10n.driverSummary(asset)
+            selectedAsset = nil
             selectedTab = .stress
         }
     }

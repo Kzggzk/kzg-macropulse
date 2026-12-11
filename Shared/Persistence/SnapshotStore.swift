@@ -35,15 +35,20 @@ public enum SnapshotStore: Sendable {
         return nil
     }
 
-    /// Loads the latest persisted snapshot marked as cached, or falls back immediately to the embedded Dec-2026 baseline.
+    /// Loads the latest persisted snapshot marked as cached, backfilling any newly introduced benchmarks
+    /// from the embedded baseline so upgrades render all 16 instruments cleanly with zero blank tiles.
     public static func loadInitialSnapshot(now: Date = Date()) -> MarketSnapshot {
         if let cached = loadCached() {
+            let map = cached.quoteMap
+            let mergedQuotes = MacroAssetID.allCases.map { asset in
+                map[asset] ?? baselineQuote(for: asset, now: now)
+            }
             return MarketSnapshot(
-                quotes: cached.quotes,
+                quotes: mergedQuotes,
                 updatedAt: cached.updatedAt,
                 freshness: .cached,
                 liveCount: 0,
-                totalCount: cached.totalCount
+                totalCount: mergedQuotes.count
             )
         }
         return baselineSnapshot(now: now)
@@ -100,6 +105,8 @@ public enum SnapshotStore: Sendable {
     private static let languageStorageKey = "com.kzg.macropulse.language.v1"
     private static let pinnedAssetsStorageKey = "com.kzg.macropulse.pinnedAssets.v1"
     private static let educationalMixStorageKey = "com.kzg.macropulse.educationalMix.v1"
+    private static let themeModeStorageKey = "com.kzg.macropulse.themeMode.v1"
+    private static let kzgSignatureStorageKey = "com.kzg.macropulse.kzgSignature.v1"
 
     public static func saveLanguageRaw(_ rawValue: String) {
         UserDefaults.standard.set(rawValue, forKey: languageStorageKey)
@@ -114,6 +121,51 @@ public enum SnapshotStore: Sendable {
             return stored
         }
         return UserDefaults.standard.string(forKey: languageStorageKey)
+    }
+
+    public static func saveThemeModeRaw(
+        _ rawValue: String,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(rawValue, forKey: themeModeStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(rawValue, forKey: themeModeStorageKey)
+        }
+    }
+
+    public static func loadThemeModeRaw(
+        defaults: UserDefaults = .standard
+    ) -> String? {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let stored = sharedDefaults.string(forKey: themeModeStorageKey) {
+            return stored
+        }
+        return defaults.string(forKey: themeModeStorageKey)
+    }
+
+    public static func saveKzgSignatureEnabled(
+        _ enabled: Bool,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(enabled, forKey: kzgSignatureStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(enabled, forKey: kzgSignatureStorageKey)
+        }
+    }
+
+    public static func loadKzgSignatureEnabled(
+        defaults: UserDefaults = .standard
+    ) -> Bool {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           sharedDefaults.object(forKey: kzgSignatureStorageKey) != nil {
+            return sharedDefaults.bool(forKey: kzgSignatureStorageKey)
+        }
+        if defaults.object(forKey: kzgSignatureStorageKey) != nil {
+            return defaults.bool(forKey: kzgSignatureStorageKey)
+        }
+        return true
     }
 
     public static func savePinnedAssets(

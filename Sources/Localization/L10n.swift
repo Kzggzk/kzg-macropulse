@@ -132,7 +132,7 @@ public struct L10n: Hashable, Sendable {
     public var axisLiquidityTop: String { text("LIQUIDITY +", zh: "流动性宽松 +") }
     public var axisLiquidityBottom: String { text("TIGHTENING -", zh: "流动性收紧 -") }
     public var divergenceSectionTitle: String { text("CROSS-ASSET DIVERGENCE ALERTS", zh: "跨资产背离预警") }
-    public var livePulseGridTitle: String { text("10-BENCHMARK GLOBAL PULSE", zh: "全球十大核心资产脉搏") }
+    public var livePulseGridTitle: String { text("16-BENCHMARK GLOBAL PULSE", zh: "全球十六大核心资产脉搏") }
     public var pullToRefreshHint: String { text("Pull to sync live quotes", zh: "下拉同步实时行情") }
     public var refreshAccessibility: String { text("Refresh live market data", zh: "刷新实时行情数据") }
     public var updatedPrefix: String { text("Synced", zh: "更新于") }
@@ -175,7 +175,7 @@ public struct L10n: Hashable, Sendable {
     public var regimeTransitionTitle: String { text("PROJECTED REGIME SHIFT", zh: "模拟宏观象限迁移") }
     public var currentLabel: String { text("CURRENT", zh: "当前状态") }
     public var simulatedLabel: String { text("SIMULATED", zh: "冲击后状态") }
-    public var impulseChartTitle: String { text("PROJECTED 10-ASSET IMPULSE (%)", zh: "十大资产预期冲击幅度 (%)") }
+    public var impulseChartTitle: String { text("PROJECTED 16-ASSET IMPULSE (%)", zh: "十六大资产预期冲击幅度 (%)") }
     public var neutralImpulseHint: String { text("Move any fader or tap a scenario preset to simulate cross-asset beta transmission.", zh: "拖动上方推杆或点击情景预设，实时观测跨资产 Beta 传导冲击。") }
     public var correlationMatrixTitle: String { text("8×8 CROSS-ASSET CORRELATION MATRIX", zh: "8×8 跨资产相关性热力矩阵") }
     public var correlationTapHint: String { text("Tap cell to inspect", zh: "点击单元格查联动") }
@@ -228,15 +228,15 @@ public struct L10n: Hashable, Sendable {
     public var methodologyTitle: String { text("Quantitative Methodology", zh: "量化评估方法论") }
     public var methodologyBody: String {
         text(
-            "MacroPulse synthesizes 10 global benchmarks (US10Y, DXY, VIX, Gold, WTI, NDX, SOX, BTC, SPX, HSTECH) into three orthogonal scores: Global Liquidity (0–100), Growth Momentum (-100 to +100), and Cross-Asset Stress (0–100). Quadrant coordinates map Liquidity against Growth to classify Expansion, Reflation, Stagflation, or Deleveraging Stress.",
-            zh: "宏观脉搏综合 10 大全球基准资产（美债10年、美元指数、VIX、黄金、WTI原油、纳指100、费城半导体、比特币、标普500、恒生科技），计算全球流动性（0-100）、增长动能（-100至+100）与跨资产压力（0-100）三大正交指标，并将流动性与增长映射至四象限状态模型。"
+            "MacroPulse synthesizes 16 global benchmarks (US10Y, US3M, TLT, HYG, DXY, USDJPY, VIX, Gold, WTI, Copper, NDX, SOX, SPX, HSTECH, BTC, ETH) into three orthogonal scores: Global Liquidity (0–100), Growth Momentum (-100 to +100), and Cross-Asset Stress (0–100), enriched with 10Y–3M curve slope, credit breadth, Copper/Gold ratio, and yen carry tension.",
+            zh: "宏观脉搏综合 16 大全球基准资产（美债10年、3月短债、20年长债TLT、高收益信用债HYG、美元指数、美元日元、VIX、黄金、WTI原油、铜博士、纳指100、费城半导体、标普500、恒生科技、比特币、以太坊），计算全球流动性（0-100）、增长动能（-100至+100）与跨资产压力（0-100），并融合 10Y-3M 收益率曲线、信用利差、铜金比与日元套息张力。"
         )
     }
     public var dataSourcesTitle: String { text("Market Data Sources", zh: "公开数据源架构") }
     public var dataSourcesBody: String {
         text(
-            "Live quotes are retrieved directly from public Yahoo Finance v8 chart endpoints, with US-accessible Coinbase and Kraken spot fallbacks for BTC. Last-good snapshots persist locally for instant offline startup and Home Screen Widgets.",
-            zh: "实时行情直接从公开 Yahoo Finance v8 接口获取，比特币额外配置美区直连的 Coinbase 与 Kraken 现货备用源。最近有效快照自动本地持久化，保障离线零白屏启动与桌面小组件同步。"
+            "Live quotes are retrieved directly from public Yahoo Finance v8 chart endpoints, with US-accessible Coinbase and Kraken spot fallbacks for BTC and ETH. Last-good snapshots persist locally for instant offline startup and all 6 Home & Lock Screen Widgets.",
+            zh: "实时行情直接从公开 Yahoo Finance v8 接口获取，比特币与以太坊均额外配置美区直连的 Coinbase 与 Kraken 现货备用源。最近有效快照自动本地持久化，保障离线零白屏启动及全 6 种桌面与锁屏小组件同步。"
         )
     }
     public var privacyTitle: String { text("Zero-Tracking Privacy", zh: "零追踪隐私承诺") }
@@ -257,8 +257,8 @@ public struct L10n: Hashable, Sendable {
     public var widgetsTipTitle: String { text("Home & Lock Screen Widgets", zh: "桌面与锁屏小组件") }
     public var widgetsTipBody: String {
         text(
-            "Long-press your Home Screen or Lock Screen and add MacroPulse for glanceable regime compasses and live US10Y / VIX / SPX telemetry.",
-            zh: "长按主屏幕或锁屏界面添加“宏观脉搏”小组件，随时一眼掌握宏观象限与美债10年、VIX、标普实时脉搏。"
+            "Long-press your Home Screen or Lock Screen to add Small, Medium, Large, Circular, Rectangular, or Inline MacroPulse widgets with live regime compasses and curve telemetry.",
+            zh: "长按主屏幕或锁屏界面即可添加小号、中号、大号桌面组件及圆形、矩形、顶部单行锁屏组件，实时掌握宏观象限与利率曲线脉搏。"
         )
     }
 
@@ -362,6 +362,42 @@ public struct L10n: Hashable, Sendable {
 
     public var a11yAttributionToggleHint: String { text("Double tap to expand factor attribution breakdown and regime-flip triggers.", zh: "轻点两下展开量化因子归因拆解与象限切换阈值。") }
     public var a11ySimulateCatalystHint: String { text("Double tap to load this catalyst shock profile into Stress Lab.", zh: "轻点两下将该催化事件的冲击参数载入压力实验室。") }
+
+    // MARK: - v1.02 RPI Rounds 1–9 (Dual Light/Dark, 16 Benchmarks, 30D Scrubber, KZG Desk, Crises & 6-Size Widgets)
+
+    public var themeCycleAccessibility: String { text("Switch appearance theme between Dark Obsidian, Light Ivory, and System", zh: "在深邃黑曜、博物馆浅纸与跟随系统之间切换界面主题") }
+    public var themeSettingTitle: String { text("Appearance Theme", zh: "界面视觉主题") }
+    public var themeSettingSubtitle: String { text("Swiss Museum Ivory light mode & Carbon Obsidian dark mode", zh: "瑞士博物馆浅纸亮色与碳晶黑曜深色双主题") }
+    public var kzgSignatureSettingTitle: String { text("KZG Macro Desk Signature", zh: "KZG 口罩哥宏观视点印记") }
+    public var kzgSignatureSettingSubtitle: String { text("Show KZG editorial desk lens on Radar and Monograph Seal on Brief", zh: "在雷达页展示宏观 desk 研判视点，并在晨报卡片钤印 KZG 徽章") }
+    public var kzgLensHeader: String { text("KZG MACRO DESK LENS", zh: "口罩哥宏观视点") }
+    public var kzgMonographFooter: String { text("KZG MACRO DESK · MACROPULSE", zh: "口罩哥宏观实验室 · 宏观脉搏") }
+
+    public var trajectoryScrubberHint: String { text("Tap any checkpoint to replay historical regime scores", zh: "轻点任意时间节点回溯历史宏观象限与三项评分") }
+    public var trajectoryResetToday: String { text("Live Today", zh: "返回今日实时") }
+    public var macroBreadthTitle: String { text("CROSS-MARKET BREADTH & CURVE DEPTH", zh: "跨市场广度与利率曲线深度") }
+    public var assetCategoryAll: String { text("All (16)", zh: "全部 16 项") }
+    public var volatilityBandLabel: String { text("±1σ Band", zh: "±1σ 通道") }
+    public var regimePlaybookTitle: String { text("4-QUADRANT REGIME PLAYBOOK", zh: "四象限宏观情景表现手册") }
+    public var stressTestAssetDriverButton: String { text("Stress-Test Primary Macro Driver", zh: "一键压力测试主导宏观驱动") }
+    public var spotVsEmaLabel: String { text("SPOT VS 20D EMA", zh: "现价偏离 20日均线") }
+    public var rangePercentileLabel: String { text("RANGE PERCENTILE", zh: "区间所处分位") }
+
+    public var historicalCrisesTitle: String { text("HISTORICAL CRISIS REPLAY", zh: "历史极端危机情景回放") }
+    public var recentReleasesTitle: String { text("RECENT RELEASES (72H)", zh: "近72小时已公布催化") }
+    public var recentReleasesEmpty: String { text("No major macro releases elapsed in the last 72 hours.", zh: "过去 72 小时内暂无已公布的重磅宏观数据。") }
+    public var recentReleasesBadge: String { text("RELEASED", zh: "已公布") }
+
+    public var widgetSizeLarge: String { text("Large", zh: "大号桌面") }
+    public var widgetSizeLockCircular: String { text("Circular", zh: "锁屏圆形") }
+    public var widgetSizeLockRect: String { text("Lock Rect", zh: "锁屏矩形") }
+    public var widgetSizeLockInline: String { text("Inline", zh: "锁屏单行") }
+    public var posterKzgStampToggle: String { text("KZG Seal", zh: "KZG 印记") }
+
+    public var a11yThemeSwitchHint: String { text("Double tap to select this visual theme.", zh: "轻点两下切换至该视觉主题。") }
+    public var a11yKzgSignatureHint: String { text("Toggle KZG Macro Desk commentary and Monograph Seal watermark.", zh: "开关口罩哥宏观视点点评与晨报专属徽章印记。") }
+    public var a11yRecentReleasesHint: String { text("Double tap to expand or collapse recently released macro catalysts from the past 72 hours.", zh: "轻点两下展开或收起近 72 小时已公布的宏观催化列表。") }
 }
+
 
 

@@ -5,7 +5,7 @@
 
 ---
 
-## Shipped Baseline
+## Shipped & Completed Releases
 
 ### `v1.00` (Live on App Store · Build 15 · Approved 2026-12-09)
 - 4-Quadrant Macro Regime Compass (`Q1 Expansion / Q2 Stagflation / Q3 Deleveraging / Q4 Reflation`) with 30-day Champagne Gold trajectory spline.
@@ -14,40 +14,46 @@
 - 2026–2027 Tier-1/Tier-2 Macro Catalyst Calendar with live countdowns, 3-bullet institutional prep checklists, and local reminders.
 - Swiss Monograph 1080×1350 Morning Brief PNG Exporter (3 editions: Obsidian Gold, Editorial Ivory, Midnight Emerald) + Home & Lock Screen Widgets + Instant ZH/EN bilingual switch.
 
+### `v1.01` (RPI Cycle 1 · Verified on `macos-15` Xcode 26.3 CI · 79 Unit Tests)
+- **Explainable Regime Attribution & Flip Triggers (`RegimeAttributionEngine` + `RadarView`)**: Exact signed score breakdown across Liquidity, Growth, and Stress plus concrete quadrant-flip thresholds and 1-tap reversal stress simulation.
+- **1-Tap Catalyst → Stress Lab Bridge & Category Filter (`MacroCalendarView` + `MacroEvent`)**: Composable sector + tier filters and empirically calibrated `CatalystShockProfile` on every event.
+- **Educational Mix Persistence + Risk Driver / Best Hedge Attribution**: Local `SnapshotStore` persistence plus drawdown severity & hedge callouts.
+- **In-App Bilingual Evolution Log (`MacroPulseChangelogSheet`)** + **72-Hour Zero-Click ASC Release Gate (`scripts/auto_release_asc.py`)**.
+
 ---
 
-## Active Cycle — `v1.01` (Shipping Now · Zero-Click Auto-Release)
+## Active Mega Cycle — `v1.02` (Build 18 · 9-Round RPI Institutional Upgrade)
 
-### Theme: **Explainable Regime Attribution, Catalyst-to-Stress Workflow Bridge & Transparent Evolution Ledger**
-1. **Regime Factor Attribution & Regime-Flip Trigger Drawer (`RadarView` + `RegimeAttributionEngine`)**:
-   - Solves the #1 user comprehension gap in `v1.00`: tapping the 3-column KPI ledger (`Liquidity / Growth / Stress`) or the `Factor Breakdown / 驱动拆解` disclosure directly expands **exact quantitative factor attributions** (which benchmarks are pulling Liquidity, Growth, and Stress right now, in exact signed score points) AND **Regime-Flip Trigger Thresholds** (exact distance in points and concrete market trigger conditions required to flip from the current quadrant into neighboring quadrants).
-   - Includes 1-tap **"Stress-Test Relief / Reversal" (`推演反转情景`)** shortcut directly from the attribution drawer into Stress Lab.
-2. **1-Tap Catalyst → Stress Lab Simulation Bridge & Category Filter (`MacroCalendarView` + `MacroEvent`)**:
-   - Connects the previously siloed Calendar and Stress Lab into a cohesive institutional workflow: every macro event (`FOMC`, `US CPI`, `US NFP`, `BOJ`, `CORE PCE`, `ECB`, `NVDA`, `TSM`) now carries an empirically calibrated `suggestedShock` vector and bilingual `shockScenarioLabel`.
-   - Tapping **"Simulate Shock / 推演冲击"** on the Next Catalyst hero card or any event card loads that catalyst's shock vector straight into Stress Lab, activates a clear catalyst source banner (`Active Catalyst: US FOMC · +12bp / +1.2% DXY / +3.5 VIX`), and smoothly switches to the Stress Lab tab with haptic confirmation.
-   - Adds **Category Filter Pills** (`All / Central Bank / Inflation / Labor / Semi Earnings`) composable with Tier filters (`All / Tier 1 / Tier 2`).
-3. **Educational Mix Persistence Fix + Risk Driver & Best Hedge Attribution (`StressLabView` + `SnapshotStore` + `StressEngine`)**:
-   - Fixes a real `v1.00` UX bug where customized `EducationalAssetMix` weights silently reset to `40/20/30/10` on every app relaunch — now persisted reliably in `SnapshotStore` (App Group + standard `UserDefaults`).
-   - Adds **Risk Driver & Best Hedge Strip** (`最大回撤来源` / `最佳对冲资产`) directly inside the Educational Mix Sensitivity card so users immediately see *which* bucket hurts or protects their simulated mix under any shock or catalyst.
-4. **User-Visible In-App Evolution Changelog (`SettingsView` + `MacroPulseChangelog`)**:
-   - Replaces the static version footer with an interactive **Evolution Log (`更新日志 / What's New`)** trigger & luxury obsidian modal sheet displaying structured bilingual release notes (`v1.01`, `v1.00`) so returning App Store users clearly see every 72-hour craft upgrade.
-5. **Reusable 72-Hour Zero-Click App Store Continuous Delivery Pipeline (`scripts/auto_release_asc.py` + `.github/workflows/ios-ci.yml`)**:
-   - Enforces Apple-safe >=72-hour submission spacing, verifies prior version is `READY_FOR_DISTRIBUTION` (never interrupts active reviews), creates the next App Store version (`releaseType: AFTER_APPROVAL`), syncs bilingual `whatsNew` from `metadata/*/release_notes.txt`, attaches the freshly processed `VALID` build, runs `asc validate` as a hard gate, and submits cleanly via `asc review submit --confirm`.
+### Theme: **16-Benchmark Cross-Market Depth, Dual Swiss Light/Dark Craft, 6-Size Live Widgets & KZG Monograph Editorial Identity**
+
+1. **RPI Round 1 — 16-Benchmark Live Universe & Multi-Source Redundancy (`MacroAsset` + `MacroDataService` + `MacroFormatting`)**:
+   - Expanded from 10 to **16 live global benchmarks** by adding `US3M` (`^IRX`), `HYG` (High-Yield Credit), `Dr. Copper` (`HG=F`), `USD/JPY Carry` (`JPY=X`), `Ethereum` (`ETH-USD`), and `TLT` (20Y+ Treasury ETF), with US-safe Coinbase + Kraken spot fallbacks for both BTC and ETH.
+2. **RPI Round 2 — Curve, Credit, Copper & Yen Carry Regime Intelligence (`RegimeEngine` + `RegimeAttributionEngine`)**:
+   - Upgraded Liquidity, Growth, and Stress scoring to integrate 10Y–3M yield curve slope, HYG credit breadth, Copper/Gold industrial growth ratio, and USD/JPY carry tension — keeping `RegimeAttributionEngine` 1:1 exact with `RegimeEngine` and adding 4 new cross-market divergence detectors + data-grounded KZG Macro Desk tactical lens (`kzgLensEN` / `kzgLensZH`).
+3. **RPI Round 3 — 16-Asset Stress Engine, Historical Crises & Asset Driver Shocks (`StressEngine` + `MacroPulseTests`)**:
+   - Extended beta-transmission impulses across all 16 benchmarks (preserving the PSD 8×8 correlation matrix), added one-tap **Historical Crisis Replays** (`2020 COVID Liquidity Freeze`, `2022 Inflation Tightening`, `2024 Yen Carry Unwind`) and per-asset `driverShock(for:)`, backed by `>= 110` deterministic Swift unit tests.
+4. **RPI Round 4 — Dual Luxury Theme (Swiss Museum Ivory Light × Carbon Obsidian Dark) & Typography (`ObsidianTheme` + `PrecisionFaderControl` + `Info.plist`)**:
+   - Removed the forced dark `Info.plist` lock and built adaptive `ObsidianTheme` tokens pairing Carbon Obsidian (`#09090B` / `#DFB66A`) with Swiss Museum Ivory (`#F6F2EA` / `#FFFFFF` / `#9A7228`), `ObsidianTypography`, Light/Dark-sculpted `PrecisionFaderControl`, and the Swiss horological `KZGMonographSeal`.
+5. **RPI Round 5 — Full 6-Size Lock & Home Screen Widget Suite (`MacroPulseWidget` + `MacroPulseWidgetBundle`)**:
+   - Enriched WidgetKit coverage across all 6 families: `.accessoryCircular` (Regime + Stress ring), `.accessoryRectangular` (3-row triad + 10Y-3M spread), `.accessoryInline` (clock-top live ticker), `.systemSmall`, `.systemMedium` (compass + 4 benchmarks + 10Y-3M curve pill), and **NEW `.systemLarge`** Institutional Command Deck (6-benchmark matrix + breadth + top divergence).
+6. **RPI Round 6 — Interactive 30D Compass Replay Scrubber, KZG Lens & Macro Breadth Ribbon (`ContentView` + `RadarView`)**:
+   - Added Masthead quick theme cycle toggle (`Dark → Light → System`), 6-stop tactile 30-day regime replay scrubber (`T-28d → Today`), KZG Macro Desk editorial lens, 4-metric Cross-Market Breadth Ribbon (`10Y-3M`, `HYG`, `Copper/Gold`, `USD/JPY`) tapping straight into asset details, and Category Filter Pills across all 16 benchmarks.
+7. **RPI Round 7 — ±1σ Rolling Volatility Band, 4-Quadrant Regime Playbook & 1-Tap Driver Stress (`AssetDetailSheet`)**:
+   - Added `±1σ` rolling volatility envelope toggle around the 20D EMA curve with Spot-vs-EMA20 & percentile callouts, a 4-Quadrant Regime Playbook highlighting the live regime, and 1-tap **"Stress-Test Primary Macro Driver"** jumping straight into Stress Lab.
+8. **RPI Round 8 — Historical Crisis Strip, 16-Asset Impulse Chart, 72h Catalyst Archive & 6-Size Brief Studio (`StressLabView` + `MacroCalendarView` + `BriefPosterView` + `SettingsView`)**:
+   - Added Historical Crisis Replay Strip and dynamic-height 16-benchmark impulse bar chart in Stress Lab, collapsible **Recent Releases (72h)** post-event archive in Calendar (retaining just-released prints like Dec 10 US CPI for post-event stress replay), `KZGMonographSeal` toggle + 6-size live widget gallery in Brief, and Appearance Theme + KZG Desk Signature controls in Settings.
+9. **RPI Round 9 — Light Ivory XCUITest Suite, Singapore 365×24 Watchdog & Release Gate (`MacroPulseUITests` + `verify_project.py` + `sg_command_dispatch.py`)**:
+   - Preserved all 13 EN + 13 ZH captures and added deterministic Light Ivory XCUITest captures (`14_light_radar`, `15_light_detail`, `16_light_brief_widgets`), bumped `MARKETING_VERSION: "1.02"` (Build `18`), and deployed the isolated Singapore 365×24 ASC fleet watchdog & `@AppName` command bridge.
 
 ---
 
 ## Queued Evolution Waves (Next 72-Hour Cycles)
 
-### `v1.02` (T+72h — Queued from Red-Team Audit)
-- **Interactive 30-Day Regime Replay Scrubber on Compass**: Scrub backward across the 6 trajectory checkpoints (`T-28d → Today`) directly on the sapphire dial to watch Liquidity / Growth / Stress and the 10-asset pulse animate historically.
-- **Asset Detail Cross-Asset Beta & Regime Performance Matrix**: Show how the inspected asset historically behaves across `Q1 / Q2 / Q3 / Q4` regimes + 1-tap "Pin & Compare" against US10Y or SPX.
-- **Catalyst Post-Release Archive & Surprise Tracker**: Keep recently elapsed Tier-1 events visible for 72h under a "Recent Releases" collapsible strip so yesterday's CPI doesn't vanish abruptly.
+### `v1.03` (T+72h — Queued from v1.02 Architecture)
+- **Side-by-Side Scenario Comparison Mode in Stress Lab**: Pin Scenario A (e.g., *2022 Rate Shock*) against Scenario B (e.g., *2024 Yen Carry Unwind*) to compare 16-asset impulses and educational mix resilience side-by-side.
+- **iPad Pro Persistent Multi-Column Command Deck**: 2-pane split dashboard on iPad showing Radar Compass + Asset Detail simultaneously without modal cover.
+- **Interactive Widget Deep-Links to Specific Catalysts & Stress Presets**: Tap Large/Medium Home widgets straight into next FOMC/CPI countdown or active stress presets.
 
-### `v1.03` (T+144h)
-- **Side-by-Side Scenario Comparison Mode in Stress Lab**: Pin Scenario A (e.g., *Hawkish Repricing*) against Scenario B (e.g., *Oil Supply Shock*) to compare 10-asset impulses and portfolio mix resilience on a dual bar chart.
-- **iPad Pro Multi-Column Command Deck**: Persistent sidebar / 2-pane split dashboard on iPad showing Radar Compass + Asset Detail simultaneously without modal cover.
-- **Widget Deep-Link to Specific Catalyst & Stress Presets**: Lock Screen & Medium Home Widgets tapping straight into the next FOMC/CPI countdown or live regime breakdown.
-
-### `v1.04` (T+216h)
-- **Historical Stress Replay Library (2020 COVID Liquidity Shock, 2022 Aggressive Tightening, 2024 Yen Carry Unwind)** calibrated as one-tap benchmark shock profiles with narrative overlays.
-- **Morning Brief Executive PDF / High-DPI Dual-Slide Export** adding Regime Attribution + Next Catalyst Shock Summary to the Swiss Monograph poster studio.
+### `v1.04` (T+144h)
+- **Morning Brief Executive Dual-Slide / PDF Monograph Export**: Add Regime Attribution + Next Catalyst Shock Summary page to the Swiss Monograph poster studio.
+- **Custom Breadth Alert Thresholds**: Local opt-in alerts when `10Y–3M` crosses 0 bps, `VIX` breaches 25, or `USD/JPY` triggers carry-stress thresholds.

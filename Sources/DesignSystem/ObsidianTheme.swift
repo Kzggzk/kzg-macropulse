@@ -1,13 +1,50 @@
 import SwiftUI
+import UIKit
 
-public enum ObsidianTheme {
-    // MARK: - Wave 3 Private Bank Carbon Obsidian Surface Hierarchy
-    public static let carbonObsidian = Color(hex: 0x09090B)
-    public static let milledGraphite = Color(hex: 0x111216)
-    public static let anodizedSlate = Color(hex: 0x181A20)
-    public static let brushedTitanium = Color(hex: 0x232630)
+public enum ObsidianTheme: Sendable {
+    // MARK: - Dynamic Swiss Dual-Theme Color Engine (Carbon Obsidian Dark × Museum Ivory Light)
 
-    // Backward-compatible semantic surface aliases
+    public static func adaptiveColor(
+        darkHex: UInt,
+        lightHex: UInt,
+        darkAlpha: CGFloat = 1,
+        lightAlpha: CGFloat = 1
+    ) -> Color {
+        Color(uiColor: UIColor { traits in
+            let isLight = traits.userInterfaceStyle == .light
+            let hex = isLight ? lightHex : darkHex
+            let alpha = isLight ? lightAlpha : darkAlpha
+            return UIColor(
+                red: CGFloat((hex >> 16) & 0xFF) / 255.0,
+                green: CGFloat((hex >> 8) & 0xFF) / 255.0,
+                blue: CGFloat(hex & 0xFF) / 255.0,
+                alpha: alpha
+            )
+        })
+    }
+
+    // MARK: - Fixed Dark Reference Tokens (for PosterTheme isolation & invariant dark shadows)
+    public static let darkCarbonObsidian = Color(hex: 0x09090B)
+    public static let darkMilledGraphite = Color(hex: 0x111216)
+    public static let darkAnodizedSlate = Color(hex: 0x181A20)
+    public static let darkChampagne = Color(hex: 0xDFB66A)
+    public static let darkChampagneSoft = Color(hex: 0xC49C54)
+    public static let darkTextPrimary = Color(hex: 0xF5F5F7)
+    public static let darkTextSecondary = Color(hex: 0xA1A1AA)
+    public static let darkTextMuted = Color(hex: 0x63636E)
+    public static let darkEmerald = Color(hex: 0x2EC486)
+    public static let darkCrimson = Color(hex: 0xE55353)
+    public static let darkCyan = Color(hex: 0x5AB4D6)
+
+    // MARK: - Adaptive Surface Hierarchy
+    // Dark: Carbon Obsidian (#09090B) -> Milled Graphite (#111216) -> Anodized Slate (#181A20) -> Brushed Titanium (#24262E)
+    // Light: Swiss Museum Ivory (#F6F2EA) -> Alabaster Paper (#FFFFFF) -> Warm Parchment (#EFEAE0) -> Sandstone Trim (#E4DDD0)
+    public static let carbonObsidian = adaptiveColor(darkHex: 0x09090B, lightHex: 0xF6F2EA)
+    public static let milledGraphite = adaptiveColor(darkHex: 0x111216, lightHex: 0xFFFFFF)
+    public static let anodizedSlate = adaptiveColor(darkHex: 0x181A20, lightHex: 0xEFEAE0)
+    public static let brushedTitanium = adaptiveColor(darkHex: 0x24262E, lightHex: 0xE4DDD0)
+
+    // Backward-compatible semantic surface aliases (identical static instances for equality checks)
     public static let bgDeep = carbonObsidian
     public static let bgElevated = milledGraphite
     public static let bgPanel = anodizedSlate
@@ -18,35 +55,83 @@ public enum ObsidianTheme {
     public static let bg1 = bgElevated
     public static let bg2 = bgPanel
 
-    // MARK: - Satin Champagne Gold Primary Accent & Restrained Semantic Data Inks
-    public static let champagne = Color(hex: 0xDFB66A)
-    public static let champagneSoft = Color(hex: 0xC49C54)
-    public static let champagneInk = Color(hex: 0x09090B)
+    // MARK: - Primary Accent (Satin Champagne Gold in Dark × Deep Burnished Bronze-Gold in Light)
+    public static let champagne = adaptiveColor(darkHex: 0xDFB66A, lightHex: 0x9A7228)
+    public static let champagneSoft = adaptiveColor(darkHex: 0xC49C54, lightHex: 0x7E5B1E)
+    public static let champagneInk = adaptiveColor(darkHex: 0x0B0B0D, lightHex: 0xFCFBF8)
 
-    // Single primary accent (zero loud orange-yellow #F5A623 or neon chrome)
+    // Single primary accent aliases
     public static let gold = champagne
     public static let amber = champagne
 
-    // Restrained semantic data inks (strictly for market deltas & regimes)
-    public static let emerald = Color(hex: 0x2EC486)
-    public static let crimson = Color(hex: 0xE55353)
-    public static let cyan = Color(hex: 0x6BA3BE)
-    public static let violet = Color(hex: 0x9C8FB8)
+    // Calibrated semantic data inks (WCAG AA/AAA legibility on both Carbon Obsidian and Museum Ivory)
+    public static let emerald = adaptiveColor(darkHex: 0x2EC486, lightHex: 0x168356)
+    public static let crimson = adaptiveColor(darkHex: 0xE55353, lightHex: 0xC83333)
+    public static let cyan = adaptiveColor(darkHex: 0x5AB4D6, lightHex: 0x1D7599)
+    public static let violet = adaptiveColor(darkHex: 0x9C8FB8, lightHex: 0x6A5B8C)
 
     // MARK: - Editorial Typography Ink
-    public static let textPrimary = Color(hex: 0xF4F4F5)
-    public static let textSecondary = Color(hex: 0xA1A1AA)
-    public static let textMuted = Color(hex: 0x63636E)
+    public static let textPrimary = adaptiveColor(darkHex: 0xF5F5F7, lightHex: 0x14151A)
+    public static let textSecondary = adaptiveColor(darkHex: 0xA1A1AA, lightHex: 0x50535E)
+    public static let textMuted = adaptiveColor(darkHex: 0x63636E, lightHex: 0x858894)
 
-    // MARK: - Whisper Specular Hairlines & Top-Edge Rim Tokens
-    public static let hairline = Color.white.opacity(0.07)
-    public static let hairlineStrong = Color.white.opacity(0.11)
-    public static let champagneHairline = Color(hex: 0xDFB66A).opacity(0.28)
+    // MARK: - Whisper Specular Hairlines, Top-Edge Rim & Elevation Shadow Tokens
+    public static let hairline = adaptiveColor(
+        darkHex: 0xFFFFFF,
+        lightHex: 0x14151A,
+        darkAlpha: 0.07,
+        lightAlpha: 0.08
+    )
+    public static let hairlineStrong = adaptiveColor(
+        darkHex: 0xFFFFFF,
+        lightHex: 0x14151A,
+        darkAlpha: 0.12,
+        lightAlpha: 0.14
+    )
+    public static let champagneHairline = adaptiveColor(
+        darkHex: 0xDFB66A,
+        lightHex: 0x9A7228,
+        darkAlpha: 0.28,
+        lightAlpha: 0.30
+    )
     public static let amberHairline = champagneHairline
-    public static let specularTop = Color.white.opacity(0.13)
-    public static let specularMid = Color.white.opacity(0.06)
-    public static let specularBottom = Color.white.opacity(0.03)
-    public static let surfaceSheenTop = Color.white.opacity(0.025)
+
+    public static let specularTop = adaptiveColor(
+        darkHex: 0xFFFFFF,
+        lightHex: 0x14151A,
+        darkAlpha: 0.13,
+        lightAlpha: 0.10
+    )
+    public static let specularMid = adaptiveColor(
+        darkHex: 0xFFFFFF,
+        lightHex: 0x14151A,
+        darkAlpha: 0.06,
+        lightAlpha: 0.065
+    )
+    public static let specularBottom = adaptiveColor(
+        darkHex: 0xFFFFFF,
+        lightHex: 0x14151A,
+        darkAlpha: 0.03,
+        lightAlpha: 0.045
+    )
+    public static let surfaceSheenTop = adaptiveColor(
+        darkHex: 0xFFFFFF,
+        lightHex: 0xFFFFFF,
+        darkAlpha: 0.025,
+        lightAlpha: 0.55
+    )
+    public static let cardShadow = adaptiveColor(
+        darkHex: 0x09090B,
+        lightHex: 0x14151A,
+        darkAlpha: 0.42,
+        lightAlpha: 0.075
+    )
+    public static let chartGridline = adaptiveColor(
+        darkHex: 0xFFFFFF,
+        lightHex: 0x14151A,
+        darkAlpha: 0.08,
+        lightAlpha: 0.08
+    )
 
     // MARK: - Horology Spring Motion
     public static var horologySpring: Animation {
@@ -84,20 +169,36 @@ public enum ObsidianTheme {
         case .volatility: return crimson
         case .commodities: return champagneSoft
         case .equities: return emerald
-        case .crypto: return textSecondary
+        case .crypto: return cyan
         }
     }
 
+    /// Adaptive correlation cell wash calibrated for crisp tabular legibility in both Obsidian Dark and Museum Ivory Light.
     public static func correlationCellColor(_ r: Double) -> Color {
         let clamped = min(max(r, -1.0), 1.0)
         if abs(clamped) < 0.08 {
             return anodizedSlate
         }
-        let intensity = 0.11 + abs(clamped) * 0.34
-        return clamped > 0 ? emerald.opacity(intensity) : crimson.opacity(intensity)
+        let magnitude = CGFloat(abs(clamped))
+        let darkAlpha = 0.11 + magnitude * 0.34
+        let lightAlpha = 0.08 + magnitude * 0.22
+        if clamped > 0 {
+            return adaptiveColor(
+                darkHex: 0x2EC486,
+                lightHex: 0x168356,
+                darkAlpha: darkAlpha,
+                lightAlpha: lightAlpha
+            )
+        }
+        return adaptiveColor(
+            darkHex: 0xE55353,
+            lightHex: 0xC83333,
+            darkAlpha: darkAlpha,
+            lightAlpha: lightAlpha
+        )
     }
 
-    /// Refined dark-tinted translucent wash capped strictly in 14–26% opacity (never garish neon blocks).
+    /// Refined translucent wash capped strictly in 14–26% opacity across both themes (never garish neon blocks).
     public static func heatmapTileFill(changePercent: Double, isTightening: Bool = false) -> Color {
         let mag = min(abs(changePercent), 10.0) / 10.0
         if abs(changePercent) < 0.05 {
@@ -122,6 +223,228 @@ public enum ObsidianTheme {
         return changePercent > 0 ? emerald.opacity(alpha) : crimson.opacity(alpha)
     }
 }
+
+// MARK: - Next-Level Editorial Chart & Display Typography System
+
+public enum ObsidianTypography: Sendable {
+    /// Swiss Private-Bank × Financial Times serif masthead title.
+    public static var mastheadTitle: Font {
+        .system(size: 22, weight: .semibold, design: .serif)
+    }
+
+    /// Secondary editorial serif section heading.
+    public static var editorialSubhead: Font {
+        .system(size: 16, weight: .semibold, design: .serif)
+    }
+
+    /// Large tabular horological numeral for primary price / regime KPIs.
+    public static var heroMetric: Font {
+        .system(size: 30, weight: .semibold, design: .monospaced)
+    }
+
+    /// Crisp monospaced axis tick numerals for Swift Charts & Compass plots.
+    public static var chartAxis: Font {
+        .system(size: 9.5, weight: .medium, design: .monospaced)
+    }
+
+    /// High-contrast monospaced callout readout for scrubbers & ±1σ band overlays.
+    public static var chartCallout: Font {
+        .system(size: 11.5, weight: .semibold, design: .monospaced)
+    }
+
+    /// Tracked all-caps private-bank monograph eyebrow label.
+    public static var monographEyebrow: Font {
+        .system(size: 9.5, weight: .semibold, design: .monospaced)
+    }
+
+    /// Clean editorial prose contrasting crisp `.default` readability against `.serif` titles and `.monospaced` telemetry.
+    public static var editorialBody: Font {
+        .system(size: 13.5, weight: .regular, design: .default)
+    }
+}
+
+// MARK: - KZG / 口罩哥 Swiss Horological Monograph Seal
+
+private struct KZGMaskContourShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width
+        let h = rect.height
+        var p = Path()
+        // Architectural protective mask shield silhouette (clean chamfered bridge + tapered lower V)
+        p.move(to: CGPoint(x: w * 0.18, y: h * 0.36))
+        p.addLine(to: CGPoint(x: w * 0.50, y: h * 0.24))
+        p.addLine(to: CGPoint(x: w * 0.82, y: h * 0.36))
+        p.addLine(to: CGPoint(x: w * 0.78, y: h * 0.66))
+        p.addLine(to: CGPoint(x: w * 0.50, y: h * 0.82))
+        p.addLine(to: CGPoint(x: w * 0.22, y: h * 0.66))
+        p.closeSubpath()
+
+        // Delicate horological side tension straps
+        p.move(to: CGPoint(x: w * 0.05, y: h * 0.44))
+        p.addLine(to: CGPoint(x: w * 0.18, y: h * 0.40))
+        p.move(to: CGPoint(x: w * 0.07, y: h * 0.60))
+        p.addLine(to: CGPoint(x: w * 0.21, y: h * 0.62))
+
+        p.move(to: CGPoint(x: w * 0.95, y: h * 0.44))
+        p.addLine(to: CGPoint(x: w * 0.82, y: h * 0.40))
+        p.move(to: CGPoint(x: w * 0.93, y: h * 0.60))
+        p.addLine(to: CGPoint(x: w * 0.79, y: h * 0.62))
+
+        // Inner center nose-bridge seam & precision horizontal pleat
+        p.move(to: CGPoint(x: w * 0.50, y: h * 0.27))
+        p.addLine(to: CGPoint(x: w * 0.50, y: h * 0.79))
+        p.move(to: CGPoint(x: w * 0.29, y: h * 0.52))
+        p.addLine(to: CGPoint(x: w * 0.71, y: h * 0.52))
+        return p
+    }
+}
+
+/// Ultra-tasteful Swiss horological KZG / 口罩哥 private-bank signature seal.
+/// Renders either as a compact masthead hallmark or a full Geneva-seal editorial colophon.
+@MainActor
+public struct KZGMonographSeal: View {
+    public let compact: Bool
+    public let isChinese: Bool
+    private let accentOverride: Color?
+    private let inkOverride: Color?
+    private let surfaceOverride: Color?
+    private let hairlineOverride: Color?
+
+    public init(
+        compact: Bool = false,
+        isChinese: Bool = false,
+        accentColor: Color? = nil,
+        inkColor: Color? = nil,
+        surfaceColor: Color? = nil,
+        hairlineColor: Color? = nil
+    ) {
+        self.compact = compact
+        self.isChinese = isChinese
+        self.accentOverride = accentColor
+        self.inkOverride = inkColor
+        self.surfaceOverride = surfaceColor
+        self.hairlineOverride = hairlineColor
+    }
+
+    private var accent: Color { accentOverride ?? ObsidianTheme.champagne }
+    private var ink: Color { inkOverride ?? ObsidianTheme.textPrimary }
+    private var secondaryInk: Color { inkOverride?.opacity(0.68) ?? ObsidianTheme.textSecondary }
+    private var surface: Color { surfaceOverride ?? ObsidianTheme.anodizedSlate }
+    private var border: Color { hairlineOverride ?? ObsidianTheme.champagneHairline }
+
+    public var body: some View {
+        Group {
+            if compact {
+                compactBadge
+            } else {
+                fullMonographSeal
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(isChinese ? "KZG 口罩哥宏观实验室徽章" : "KZG Macro Desk Monograph Seal")
+    }
+
+    private var compactBadge: some View {
+        HStack(spacing: 5) {
+            ZStack {
+                Circle()
+                    .strokeBorder(accent.opacity(0.42), lineWidth: 0.6)
+                KZGMaskContourShape()
+                    .stroke(accent, style: StrokeStyle(lineWidth: 0.9, lineCap: .round, lineJoin: .round))
+                    .padding(2.6)
+            }
+            .frame(width: 15, height: 15)
+
+            Rectangle()
+                .fill(border)
+                .frame(width: 0.5, height: 9)
+
+            Text("KZG")
+                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                .tracking(1.1)
+                .foregroundStyle(accent)
+
+            Text(isChinese ? "宏观实验室" : "DESK")
+                .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                .tracking(isChinese ? 0.3 : 0.8)
+                .foregroundStyle(secondaryInk)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(
+            Capsule(style: .continuous)
+                .fill(surface.opacity(0.92))
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(border, lineWidth: 0.6)
+                )
+        )
+    }
+
+    private var fullMonographSeal: some View {
+        HStack(spacing: 10) {
+            // Engraved Swiss Geneva-style watchmaker medallion
+            ZStack {
+                Circle()
+                    .strokeBorder(accent.opacity(0.55), lineWidth: 0.75)
+                Circle()
+                    .stroke(
+                        accent.opacity(0.28),
+                        style: StrokeStyle(lineWidth: 0.5, dash: [1.5, 2.0])
+                    )
+                    .padding(2.5)
+                KZGMaskContourShape()
+                    .stroke(accent, style: StrokeStyle(lineWidth: 1.05, lineCap: .round, lineJoin: .round))
+                    .padding(5.5)
+            }
+            .frame(width: 28, height: 28)
+
+            Rectangle()
+                .fill(border)
+                .frame(width: 0.5, height: 22)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text("KZG")
+                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        .tracking(1.6)
+                        .foregroundStyle(accent)
+
+                    Text("·")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(accent.opacity(0.75))
+
+                    Text(isChinese ? "口罩哥宏观实验室" : "KZG MACRO DESK")
+                        .font(.system(size: 9.5, weight: .semibold, design: isChinese ? .default : .monospaced))
+                        .tracking(isChinese ? 0.6 : 1.0)
+                        .foregroundStyle(ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+
+                Text(isChinese ? "独立宏观量化研究 · 瑞士精工版式" : "SWISS MONOGRAPH TELEMETRY · EDITION 1.02")
+                    .font(.system(size: 7.5, weight: .medium, design: .monospaced))
+                    .tracking(isChinese ? 0.3 : 0.7)
+                    .foregroundStyle(secondaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(surface.opacity(0.88))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(border, lineWidth: 0.65)
+                )
+        )
+    }
+}
+
+// MARK: - Morning Brief Poster Themes (Fixed Invariant Editorial Papers)
 
 public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, Sendable {
     case obsidianGold
@@ -156,7 +479,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var canvasBackground: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.carbonObsidian
+        case .obsidianGold: return ObsidianTheme.darkCarbonObsidian
         case .editorialIvory: return Color(hex: 0xF6F2E9)
         case .midnightEmerald: return Color(hex: 0x071110)
         }
@@ -164,7 +487,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var cardBackground: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.milledGraphite
+        case .obsidianGold: return ObsidianTheme.darkMilledGraphite
         case .editorialIvory: return Color(hex: 0xEFE9DC)
         case .midnightEmerald: return Color(hex: 0x0D1B19)
         }
@@ -172,7 +495,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var panelBackground: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.anodizedSlate
+        case .obsidianGold: return ObsidianTheme.darkAnodizedSlate
         case .editorialIvory: return Color(hex: 0xE8E0CF)
         case .midnightEmerald: return Color(hex: 0x132623)
         }
@@ -180,7 +503,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var primaryInk: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.textPrimary
+        case .obsidianGold: return ObsidianTheme.darkTextPrimary
         case .editorialIvory: return Color(hex: 0x171614)
         case .midnightEmerald: return Color(hex: 0xF0F5F3)
         }
@@ -188,7 +511,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var secondaryInk: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.textSecondary
+        case .obsidianGold: return ObsidianTheme.darkTextSecondary
         case .editorialIvory: return Color(hex: 0x52504A)
         case .midnightEmerald: return Color(hex: 0x94ADA8)
         }
@@ -196,7 +519,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var mutedInk: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.textMuted
+        case .obsidianGold: return ObsidianTheme.darkTextMuted
         case .editorialIvory: return Color(hex: 0x7D7970)
         case .midnightEmerald: return Color(hex: 0x5C7671)
         }
@@ -204,7 +527,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var brandAccent: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.champagne
+        case .obsidianGold: return ObsidianTheme.darkChampagne
         case .editorialIvory: return Color(hex: 0x9A6B2F)
         case .midnightEmerald: return Color(hex: 0x3CD099)
         }
@@ -212,7 +535,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var secondaryAccent: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.champagneSoft
+        case .obsidianGold: return ObsidianTheme.darkChampagneSoft
         case .editorialIvory: return Color(hex: 0x7A5322)
         case .midnightEmerald: return Color(hex: 0xDFB66A)
         }
@@ -236,7 +559,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var positiveInk: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.emerald
+        case .obsidianGold: return ObsidianTheme.darkEmerald
         case .editorialIvory: return Color(hex: 0x1B7A56)
         case .midnightEmerald: return Color(hex: 0x3CD099)
         }
@@ -244,7 +567,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
 
     public var negativeInk: Color {
         switch self {
-        case .obsidianGold: return ObsidianTheme.crimson
+        case .obsidianGold: return ObsidianTheme.darkCrimson
         case .editorialIvory: return Color(hex: 0xB53838)
         case .midnightEmerald: return Color(hex: 0xE55353)
         }
@@ -267,7 +590,12 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
             case .panicFlush: return Color(hex: 0xB53838)
             }
         }
-        return ObsidianTheme.regimeColor(regime)
+        switch regime {
+        case .expansion: return ObsidianTheme.darkEmerald
+        case .reflation: return ObsidianTheme.darkChampagne
+        case .stagflation: return ObsidianTheme.darkCyan
+        case .panicFlush: return ObsidianTheme.darkCrimson
+        }
     }
 
     public func severityColor(_ severity: DivergenceSeverity) -> Color {
@@ -278,7 +606,11 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
             case .constructive: return Color(hex: 0x1B7A56)
             }
         }
-        return ObsidianTheme.severityColor(severity)
+        switch severity {
+        case .elevated: return ObsidianTheme.darkCrimson
+        case .watch: return ObsidianTheme.darkChampagne
+        case .constructive: return ObsidianTheme.darkEmerald
+        }
     }
 }
 
@@ -317,20 +649,25 @@ public struct HairlineDivider: View {
     }
 }
 
-// MARK: - Top-Lit Chamfered Specular Card Surface
+// MARK: - Top-Lit Chamfered Specular Card Surface (Dark Obsidian × Museum Alabaster Elevation)
 
 public struct ObsidianCardModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
     let padding: CGFloat
     let cornerRadius: CGFloat
     let accentBorder: Color?
     let background: Color
 
+    private var isLight: Bool {
+        colorScheme == .light
+    }
+
     private var borderGradient: LinearGradient {
         if let accentBorder {
             return LinearGradient(
                 colors: [
-                    accentBorder.opacity(0.62),
-                    accentBorder.opacity(0.22),
+                    accentBorder.opacity(isLight ? 0.54 : 0.62),
+                    accentBorder.opacity(isLight ? 0.22 : 0.22),
                     ObsidianTheme.specularBottom
                 ],
                 startPoint: .top,
@@ -366,10 +703,24 @@ public struct ObsidianCardModifier: ViewModifier {
                 }
                 .overlay(
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(borderGradient, lineWidth: accentBorder == nil ? 0.5 : 0.65)
+                        .strokeBorder(
+                            borderGradient,
+                            lineWidth: accentBorder == nil ? (isLight ? 0.65 : 0.5) : 0.7
+                        )
                 )
             )
-            .shadow(color: ObsidianTheme.carbonObsidian.opacity(0.42), radius: 10, x: 0, y: 5)
+            .shadow(
+                color: ObsidianTheme.cardShadow,
+                radius: isLight ? 14 : 10,
+                x: 0,
+                y: 5
+            )
+            .shadow(
+                color: isLight ? Color(hex: 0x14151A).opacity(0.03) : Color.clear,
+                radius: 2,
+                x: 0,
+                y: 1
+            )
     }
 }
 

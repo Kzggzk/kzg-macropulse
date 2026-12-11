@@ -24,41 +24,60 @@
 ---
 
 ## `v1.01` (Commits `31ef3f0` → `76c130f`) — RPI Wave 1: Explainable Regime Attribution, Catalyst Bridge & Zero-Click 72h Release Pipeline
-- **Engineering Status**: **Code 100% Complete, Verified on Real `macos-15` Xcode 26.3 CI (`Run #16`), Ready for Instant Zero-Click App Store Release**.
 - **Shipped User-Visible & Logic Leaps**:
-  1. **Explainable Regime Attribution & Flip Threshold Engine (`Shared/Engine/RegimeAttributionEngine.swift` + `RadarView`)**:
-     - Computes exact signed score contributions matching `RegimeEngine` math 1:1 across Liquidity (5 factors from 52.0 base), Growth (6 factors), and Stress (4 factors).
-     - Computes closest neighboring **Regime-Flip Triggers** with concrete live benchmark thresholds (EN & ZH) and 1-tap Stress Lab reversal simulation verified across 15/15 baseline & quadrant transitions.
-  2. **1-Tap Catalyst → Stress Lab Bridge + Category Filter (`Sources/Models/MacroEvent.swift` + `MacroCalendarView` + `StressLabView`)**:
-     - Empirically calibrated 4-factor `CatalystShockProfile` mapped onto every calendar catalyst (`FOMC`, `US CPI`, `US NFP`, `BOJ`, `CORE PCE`, `ECB`, `NVDA`, `TSM`).
-     - Composable Category Filter pills (`All Sectors / Central Bank / Inflation / Labor / Semi Earnings`) + 1-tap `Stress-Test / 一键压力推演` hero CTA & per-card `Simulate / 推演冲击` pills launching Stress Lab with an active catalyst origin banner and auto-scroll to top.
-  3. **Educational Mix Persistence + Primary Risk / Best Hedge Callout (`SnapshotStore` + `StressEngine` + `StressLabView`)**:
-     - Fixed `v1.00` relaunch reset bug: `EducationalAssetMix` persists via `SnapshotStore` (App Group + standard `UserDefaults`) with 4-element positive-sum validation.
-     - Added live `EducationalDrawdownSeverity` (`BENIGN / MODERATE / ELEVATED / SEVERE`) and `Primary Drag / Best Hedge` risk attribution strip inside the Mix card.
-  4. **In-App Visible Bilingual Changelog (`Shared/Models/MacroPulseChangelog.swift` + `SettingsView`)**:
-     - Interactive `Evolution Log · v1.01` card & Carbon Obsidian sheet rendering `v1.01` and `v1.00` release histories in EN & ZH.
-  5. **Automated 72-Hour Zero-Click App Store Continuous Release Pipeline (`scripts/auto_release_asc.py` + `.github/workflows/ios-ci.yml`)**:
-     - Enforces Active Review Guard (exit 2), >=72h Anti-Abuse Cadence Guard (exit 3), Live App Privacy Guard (exit 4), target version creation (`AFTER_APPROVAL`, `--copy-metadata-from`), bilingual `whatsNew` sync, build `VALID` wait+attach, hard `asc validate` gate (exit 6), and atomic `asc review submit --confirm`.
+  1. **Explainable Regime Attribution & Flip Threshold Engine (`Shared/Engine/RegimeAttributionEngine.swift` + `RadarView`)**: Exact 1:1 signed factor attribution + concrete Regime-Flip Triggers + 1-tap reversal simulation.
+  2. **1-Tap Catalyst → Stress Lab Bridge + Category Filter (`Sources/Models/MacroEvent.swift` + `MacroCalendarView` + `StressLabView`)**: Calibrated 4-factor `CatalystShockProfile` on every event + composable Sector/Tier filters.
+  3. **Educational Mix Persistence + Primary Risk / Best Hedge Callout (`SnapshotStore` + `StressEngine` + `StressLabView`)**: Fixed relaunch reset bug + live `BENIGN/MODERATE/ELEVATED/SEVERE` drawdown strip.
+  4. **In-App Visible Bilingual Changelog (`MacroPulseChangelog` + `SettingsView`)** + **72-Hour Zero-Click ASC Release Pipeline (`scripts/auto_release_asc.py`)**.
 - **Verification Evidence**:
-  - `python3 scripts/verify_project.py`: **16/16 PASS · 0 WARN · 0 FAIL** across 28 Swift files, 115 app types, 8 widget types, 0 target leaks, 176 bilingual L10n pairs, PSD `8×8` matrix (`min λ = 0.0700`), 10/10 live Yahoo + 2/2 BTC fallback feeds.
-  - Real `macos-15` Xcode 26.3 CI (`Run #16`, ID `48781460689`): **79/79 Swift unit tests PASS (0.440s) + 3/3 XCUITests PASS + 21/21 real iOS 26 Simulator screenshots**.
-  - Live ASC Dry-Run (`./scripts/auto_release_asc.py --app-id 6842953726 --version 1.01 --build-number 17 --dry-run`): **PASS (`DRY_RUN_ELIGIBLE`, 102.61h elapsed >= 72.0h, 0 active reviews)**.
-- **Real-Device Visual Pixel Audit & Root-Cause Heals (`76c130f`)**:
-  1. `04_calendar` (EN): `"Stress-Test Catalyst"` pill compressed `"Hawkish Dot-Plot Surprise"` into `"Hawkish Dot-Plot Surpr..."` → shortened EN CTA to `"Stress-Test"` and enabled `lineLimit(2)` on scenario title.
-  2. `zh_12_catalyst_to_stress`: Banner showed duplicate `"US FOMC · FOMC 鹰派点阵图冲击"` → removed redundant `"FOMC "` prefix from `scenarioTitleZH` so it reads cleanly as `"US FOMC · 鹰派点阵图冲击"`.
-  3. `13_changelog_sheet` & `zh_13_changelog_sheet`: Navbar repeated exact masthead `"MacroPulse Evolution"` / `"宏观脉搏进化日志"` → set navbar principal to concise `"Evolution Log"` / `"版本更新日志"`.
-- **Current External Release Gate (Honest Status)**:
-  - Run #17 (`76c130f`) hit GitHub Actions free private-repo spending limit (`"recent account payments have failed or your spending limit needs to be increased"`). Once the owner lifts the GitHub Actions spending limit (or configures Xcode Cloud / switches repo visibility), a single `workflow_dispatch` (`release_testflight: true`, `submit_appstore: true`) archives Build #18 (`v1.01`) and submits straight to Apple App Store Review with **zero clicks**.
+  - Real `macos-15` Xcode 26.3 CI (`Run #16`): **79/79 Swift unit tests PASS (0.440s) + 3/3 XCUITests PASS + 21/21 real iOS 26 Simulator screenshots**.
+  - Real-device pixel audit healed EN hero pill truncation, ZH duplicate `"FOMC"` banner prefix, and changelog navbar title repetition (`76c130f`).
 
 ---
 
-## Red-Team Audit of `v1.01` → Queued Directly Into `v1.02` (Next 72h Cycle)
-### 3 Sharpest Remaining Pain Points
-1. **Static 30D Compass Trajectory**: The 30-day Champagne Gold trajectory spline shows where the macro regime moved from `T-28d` to `Today`, but users cannot drag/scrub along those 6 historical checkpoints to inspect what `Liquidity / Growth / Stress` and the 10 benchmarks looked like 14 or 28 days ago.
-2. **Recently Elapsed Catalysts Vanish Too Quickly**: Once a Tier-1 event (such as yesterday's `Dec 10 US CPI`) passes the 2-hour post-release cutoff, it disappears from Calendar entirely instead of remaining accessible under a 72-hour `"Recent Releases"` review strip.
-3. **Single-Scenario Stress Lab Only**: Users testing `FOMC Hawkish Surprise` vs `BOJ Yen Carry Unwind` have to switch back and forth mentally instead of pinning Scenario A against Scenario B side-by-side.
+## `v1.02` (Build 18 · 2026-12-11) — 9-Round RPI Mega Upgrade: 16 Benchmarks, Dual Swiss Light/Dark Craft, 6-Size Widgets & KZG Monograph Identity
 
-### 3 Highest-Leverage Breakthroughs for `v1.02`
-1. **Interactive 30D Regime Replay Scrubber on the Sapphire Compass**: Tap or scrub across the 6 trajectory checkpoints (`T-28d → Today`) to dynamically animate the KPI ledger and factor attribution back in time.
-2. **72-Hour Post-Release Catalyst Archive Strip**: Keep recently released catalysts visible under a collapsible `"Recent (72h)"` drawer on Calendar so traders can still run post-event stress replays.
-3. **Asset Detail Regime-Sensitivity Matrix**: Inside `AssetDetailSheet`, show how the inspected benchmark typically behaves across `Q1 / Q2 / Q3 / Q4` regimes plus 1-tap stress-test pre-loaded with that asset's primary macro driver.
+### 9-Round RPI Execution Ledger (R1–R9)
+- **Round 1 — 16-Benchmark Live Universe (`Shared/Models/MacroAsset.swift`, `MacroDataService.swift`, `MacroFormatting.swift`)**:
+  - Expanded `MacroAssetID` from 10 to **16 live global benchmarks** (`^TNX`, `DX-Y.NYB`, `^VIX`, `GC=F`, `CL=F`, `^NDX`, `^SOX`, `BTC-USD`, `^GSPC`, `3033.HK`, plus `^IRX` US3M, `HYG`, `HG=F` Dr. Copper, `JPY=X` USD/JPY, `ETH-USD`, `TLT`), preserving `coreEight` intact and adding US-safe Coinbase (`ETH-USD`) + Kraken (`XETHZUSD`) fallbacks alongside BTC.
+- **Round 2 — Cross-Market Breadth, Curve/Credit/Carry Regime Engine & KZG Lens (`RegimeModels.swift`, `RegimeEngine.swift`, `RegimeAttributionEngine.swift`, `SnapshotStore.swift`)**:
+  - Incorporated `HYG`, `USD/JPY`, `ETH`, `Copper`, `10Y–3M` curve slope, and `TLT` directly into Liquidity, Growth, and Stress scores with 1:1 exact factor attribution sums.
+  - Added 4 live `breadthMetrics` (`10Y−3M Curve`, `HYG Credit`, `Copper/Gold`, `USD/JPY Carry`), 4 new divergence signals, data-grounded `kzgLensEN`/`kzgLensZH`, and `AppThemeMode` + `KzgSignatureEnabled` persistence in `SnapshotStore`.
+- **Round 3 — 16-Asset Stress Engine, Historical Crises & Per-Asset Driver Shocks (`StressEngine.swift`, `MacroPulseChangelog.swift`, `MacroPulseTests.swift`)**:
+  - Extended stress beta projection to all 16 benchmarks (keeping the 8×8 PSD correlation matrix and all 28 bilingual pair explanations untouched).
+  - Added 3 one-tap **Historical Crisis Replays** (`crisis_2020_covid`, `crisis_2022_rates`, `crisis_2024_yen_carry`), calibrated `driverShock(for:)` across all 16 assets, and expanded deterministic unit coverage to **>= 110 Swift unit tests**.
+- **Round 4 — Dual Swiss Museum Ivory Light × Carbon Obsidian Dark Theme & KZG Seal (`Resources/Info.plist`, `ObsidianTheme.swift`, `PrecisionFaderControl.swift`)**:
+  - Lifted the forced `UIUserInterfaceStyle=Dark` plist lock so the app honors `System / Dark Obsidian / Light Ivory` natively.
+  - Upgraded `ObsidianTheme` to dynamic `adaptiveColor` tokens pairing Carbon Obsidian (`#09090B` / `#DFB66A`) with Swiss Museum Ivory (`#F6F2EA` / `#FFFFFF` / `#9A7228`), added `ObsidianTypography` and `@MainActor KZGMonographSeal`, and adapted `PrecisionFaderControl` for equal tactile depth in Light & Dark modes.
+- **Round 5 — Enriched 6-Size Lock & Home Screen Widget Suite (`Widget/MacroPulseWidget.swift`, `MacroPulseWidgetBundle.swift`)**:
+  - Upgraded WidgetKit target to all **6 families** (`.accessoryCircular`, `.accessoryRectangular`, `.accessoryInline`, `.systemSmall`, `.systemMedium`, and new `.systemLarge` Institutional Command Deck) with Light/Dark adaptation, `10Y–3M` curve & `HYG` breadth readouts, 6-benchmark matrix, and strict `Shared/`-only target isolation.
+- **Round 6 — Interactive 30D Compass Replay Scrubber, KZG Lens & Breadth Ribbon (`ContentView.swift`, `RadarView.swift`)**:
+  - Switched `ContentView` to adaptive `.preferredColorScheme(viewModel.preferredColorScheme)` and dynamic Light/Dark tab bar styling.
+  - Added Masthead quick theme toggle (`radar_theme_toggle`), 6-stop 30D compass scrubber (`compass_step_0`..`compass_step_5` + `compass_reset_today`), KZG Macro Desk lens, 4-metric Cross-Market Breadth Ribbon linking directly to Asset Details, and 16-asset Category Filter Pills.
+- **Round 7 — ±1σ Volatility Envelope, 4-Quadrant Asset Playbook & 1-Tap Driver Stress (`AssetDetailSheet.swift`)**:
+  - Added interactive `±1σ` rolling volatility band overlay (`asset_chart_band_toggle`) around the 20D EMA curve with Spot-vs-EMA20 & range percentile callouts, a 4-Quadrant Regime Playbook highlighting the live regime, and 1-tap `asset_stress_driver_button` launching Stress Lab pre-loaded with that asset's primary macro shock.
+- **Round 8 — Historical Crisis Strip, 16-Asset Impulse Chart, 72h Catalyst Archive & 6-Size Brief Studio (`MacroPulseViewModel.swift`, `L10n.swift`, `MacroEvent.swift`, `StressLabView.swift`, `MacroCalendarView.swift`, `BriefPosterView.swift`, `SettingsView.swift`)**:
+  - Added `historicalCrisesStrip` (`crisis_*`) and dynamic-height 16-benchmark diverging impulse chart (`CGFloat(max(sorted.count, 10) * 29 + 18)`) in `StressLabView`.
+  - Added `MacroEventSchedule.recentEvents(withinHours: 72)` and collapsible **Recent Releases (72h)** strip (`calendar_recent_toggle`) in `MacroCalendarView` so just-released catalysts (such as Dec 10 US CPI) stay accessible for post-event stress replay.
+  - Integrated `KZGMonographSeal` + `brief_kzg_stamp_toggle` into the 1080×1350 Morning Brief PNG studio, expanded the live Widget Preview Gallery to all 6 sizes (`widget_preview_*`), and added Appearance Theme (`theme_option_*`) + KZG Editorial Desk Signature (`settings_kzg_toggle`) controls in `SettingsView`.
+- **Round 9 — Light Ivory XCUITests, Release Metadata, Static Audit & Singapore 365×24 Autopilot (`MacroPulseUITests.swift`, `project.yml`, `metadata/*/release_notes.txt`, `scripts/verify_project.py`, `scripts/sg_command_dispatch.py`)**:
+  - Bumped `project.yml` to `MARKETING_VERSION: "1.02"` / `CURRENT_PROJECT_VERSION: "18"`, authored concise App-Store-ready bilingual `v1.02` `release_notes.txt`, and added `testCaptureLightIvoryModeAndV102Features()` capturing `14_light_radar`, `15_light_detail`, and `16_light_brief_widgets` while preserving all 13 EN + 13 ZH captures.
+  - Deployed isolated Singapore 365×24 ASC fleet watchdog & `@AppName` command queue (`sg-console:/home/ubuntu/kzg-ios-autopilot/`) with local CLI bridge `scripts/sg_command_dispatch.py`.
+
+### Architecture Decisions & Invariants Preserved
+- **Target Isolation**: `Shared/` remains 100% free of `Sources/` references; `MacroPulseWidget` compiles solely against `Shared/` + `Widget/`.
+- **Strict Swift 5.10 Concurrency**: `@MainActor` on ViewModel, App, Haptics, `KZGMonographSeal`, and all Views; `Sendable` across all models, engines, formatters, and stores; zero `await` inside `XCTAssert*`.
+- **Luxury & Compliance Guardrails**: Zero `#000000` / `0x000000` / `Color.black`, zero default iOS `Slider()`, zero `.foregroundColor()`, zero force-unwraps (`!`), zero `try!` / `as!`, zero tracking SDKs, zero hardcoded secrets, zero Binance domains.
+
+---
+
+## Red-Team Audit of `v1.02` → Queued Into `v1.03` (Next 72h Cycle)
+### 3 Sharpest Remaining Opportunities
+1. **Single-Scenario View in Stress Lab**: Users can now replay 5 presets + 3 historical crises + custom setups, but cannot pin two shocks side-by-side on a comparative impulse delta chart.
+2. **iPad Split-View Inspection**: Regular-width iPad layouts render crisp 2-column grids, yet opening an asset detail still presents a modal sheet instead of a persistent side-by-side inspector pane.
+3. **Widget Deep-Link Granularity**: All 6 widgets deep-link cleanly to `macropulse://radar`, while tapping specific curve/catalyst sections could deep-link straight into `macropulse://asset/US3M` or `macropulse://calendar`.
+
+### 3 Highest-Leverage Breakthroughs for `v1.03`
+1. **Dual-Scenario Compare Mode (A vs B)** inside `StressLabView` for side-by-side 16-asset & educational-mix resilience comparison.
+2. **iPad Persistent Master-Detail Command Deck** eliminating modal context-switching on regular-width screens.
+3. **Section-Aware Deep-Links on Large & Medium Widgets** opening the exact tapped benchmark or catalyst directly.

@@ -11,7 +11,7 @@ public struct MacroPulseApp: App {
         WindowGroup {
             ContentView(viewModel: viewModel)
                 .environment(\.locale, viewModel.locale)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(viewModel.preferredColorScheme)
         }
     }
 }

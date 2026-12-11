@@ -9,7 +9,7 @@ final class MacroPulseUITests: XCTestCase {
     @MainActor
     func testFullFlowAndCaptureAppStoreScreenshots() throws {
         try runFullScreenshotFlow(
-            launchArguments: ["-UITestMode", "-UITestEnglish"],
+            launchArguments: ["-UITestMode", "-UITestEnglish", "-UITestDark"],
             screenshotPrefix: "",
             stressTabLabel: "Stress Lab",
             calendarTabLabel: "Calendar",
@@ -21,7 +21,7 @@ final class MacroPulseUITests: XCTestCase {
     @MainActor
     func testCaptureChineseAppStoreScreenshots() throws {
         try runFullScreenshotFlow(
-            launchArguments: ["-UITestMode", "-appLanguage", "zh-Hans"],
+            launchArguments: ["-UITestMode", "-appLanguage", "zh-Hans", "-UITestDark"],
             screenshotPrefix: "zh_",
             stressTabLabel: "压力测试",
             calendarTabLabel: "日历",
@@ -41,7 +41,7 @@ final class MacroPulseUITests: XCTestCase {
         briefTab.tap()
 
         let zhButton = app.buttons["lang_option_zh-Hans"]
-        scrollUntilVisible(element: zhButton, in: app, maxSwipes: 8)
+        scrollUntilVisible(element: zhButton, in: app, maxSwipes: 12)
         XCTAssertTrue(zhButton.waitForExistence(timeout: 5.0))
         zhButton.tap()
 
@@ -49,6 +49,72 @@ final class MacroPulseUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["压力测试"].exists)
         XCTAssertTrue(app.tabBars.buttons["日历"].exists)
         XCTAssertTrue(app.tabBars.buttons["简报"].exists)
+    }
+
+    @MainActor
+    func testCaptureLightIvoryModeAndV102Features() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestMode", "-UITestChinese", "-UITestLight"]
+        app.launch()
+
+        // 14 (v1.02): Light Ivory Radar + KZG Lens + 30D Scrubber + 16-Asset Breadth
+        let compass = app.descendants(matching: .any)["radar_regime_compass"].firstMatch
+        XCTAssertTrue(compass.waitForExistence(timeout: 8.0), "Light Ivory Radar regime compass should render immediately.")
+        let themeToggle = app.buttons["radar_theme_toggle"]
+        XCTAssertTrue(themeToggle.waitForExistence(timeout: 5.0), "Masthead quick theme toggle should exist on Radar.")
+        Thread.sleep(forTimeInterval: 0.30)
+        attachScreenshot(app: app, named: "14_light_radar")
+
+        // Verify 30D trajectory scrubber checkpoint & reset
+        let step1 = app.buttons["compass_step_1"]
+        scrollUntilVisible(element: step1, in: app, maxSwipes: 3)
+        if step1.waitForExistence(timeout: 4.0) && step1.isHittable {
+            step1.tap()
+            Thread.sleep(forTimeInterval: 0.20)
+            let resetToday = app.buttons["compass_reset_today"]
+            if resetToday.waitForExistence(timeout: 3.0) && resetToday.isHittable {
+                resetToday.tap()
+                Thread.sleep(forTimeInterval: 0.20)
+            }
+        }
+
+        // 15 (v1.02): Light Ivory Asset Detail + ±1σ Volatility Band + 4-Quadrant Playbook
+        let us10yTile = app.buttons["asset_tile_US10Y"]
+        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 9)
+        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 16-benchmark pulse grid.")
+        us10yTile.tap()
+
+        let closeDetail = app.buttons["asset_detail_close"]
+        XCTAssertTrue(closeDetail.waitForExistence(timeout: 5.0), "Light Ivory AssetDetailSheet should present cleanly.")
+        let volBandToggle = app.buttons["asset_chart_band_toggle"]
+        XCTAssertTrue(volBandToggle.waitForExistence(timeout: 4.0), "±1σ Volatility Band toggle should exist on AssetDetailSheet.")
+        Thread.sleep(forTimeInterval: 0.30)
+        attachScreenshot(app: app, named: "15_light_detail")
+
+        let playbook = app.descendants(matching: .any)["asset_regime_playbook"].firstMatch
+        scrollUntilVisible(element: playbook, in: app, maxSwipes: 6)
+        XCTAssertTrue(playbook.waitForExistence(timeout: 4.0), "4-Quadrant Regime Playbook should render inside AssetDetailSheet.")
+        closeDetail.tap()
+
+        // 16 (v1.02): Light Ivory Brief + 6-Size Widget Gallery + Theme & KZG Settings
+        let briefTab = app.tabBars.buttons["简报"]
+        XCTAssertTrue(briefTab.waitForExistence(timeout: 6.0))
+        briefTab.tap()
+
+        let largeWidgetBtn = app.buttons["widget_preview_large"]
+        scrollUntilVisible(element: largeWidgetBtn, in: app, maxSwipes: 8)
+        XCTAssertTrue(largeWidgetBtn.waitForExistence(timeout: 5.0), "6-size widget gallery should expose Large widget preview.")
+        largeWidgetBtn.tap()
+        Thread.sleep(forTimeInterval: 0.35)
+        attachScreenshot(app: app, named: "16_light_brief_widgets")
+
+        let lightThemeOption = app.buttons["theme_option_light"]
+        scrollUntilVisible(element: lightThemeOption, in: app, maxSwipes: 8)
+        XCTAssertTrue(lightThemeOption.waitForExistence(timeout: 5.0), "Appearance Theme Card should expose Light Ivory option in Settings.")
+
+        let kzgToggle = app.descendants(matching: .any)["settings_kzg_toggle"].firstMatch
+        scrollUntilVisible(element: kzgToggle, in: app, maxSwipes: 5)
+        XCTAssertTrue(kzgToggle.waitForExistence(timeout: 5.0), "KZG Editorial Desk Signature toggle should exist in Settings.")
     }
 
     @MainActor
@@ -71,17 +137,17 @@ final class MacroPulseUITests: XCTestCase {
 
         // 11 (v1.01): Radar Factor Attribution Drawer & Regime-Flip Triggers (EN + ZH)
         let attributionToggle = app.buttons["radar_attribution_toggle"]
-        scrollUntilVisible(element: attributionToggle, in: app, maxSwipes: 3)
+        scrollUntilVisible(element: attributionToggle, in: app, maxSwipes: 5)
         XCTAssertTrue(attributionToggle.waitForExistence(timeout: 5.0), "Radar attribution toggle should appear inside the KPI ledger card.")
         attributionToggle.tap()
 
         let simulateFlipButton = app.buttons["radar_simulate_flip_button"]
-        scrollUntilVisible(element: simulateFlipButton, in: app, maxSwipes: 3)
+        scrollUntilVisible(element: simulateFlipButton, in: app, maxSwipes: 5)
         XCTAssertTrue(simulateFlipButton.waitForExistence(timeout: 5.0), "Regime-flip trigger simulate button should appear when attribution drawer is expanded.")
         Thread.sleep(forTimeInterval: 0.30)
         attachScreenshot(app: app, named: "\(screenshotPrefix)11_radar_attribution")
 
-        scrollDownUntilVisible(element: attributionToggle, in: app, maxSwipes: 3)
+        scrollDownUntilVisible(element: attributionToggle, in: app, maxSwipes: 5)
         if attributionToggle.exists && attributionToggle.isHittable {
             attributionToggle.tap()
             Thread.sleep(forTimeInterval: 0.25)
@@ -89,8 +155,8 @@ final class MacroPulseUITests: XCTestCase {
 
         // 02: Asset Detail Sheet (scroll to US10Y tile and open)
         let us10yTile = app.buttons["asset_tile_US10Y"]
-        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 6)
-        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 10-asset pulse grid.")
+        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 9)
+        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 16-benchmark pulse grid.")
         us10yTile.tap()
 
         let closeDetail = app.buttons["asset_detail_close"]
@@ -101,7 +167,7 @@ final class MacroPulseUITests: XCTestCase {
         // 06 (Wave 2A/2B): Radar Bloomberg Heatmap Mode + 30D Metric Toggle
         if captureExtendedWaveScreens {
             let heatmapButton = app.buttons["radar_mode_heatmap"]
-            scrollUntilVisible(element: heatmapButton, in: app, maxSwipes: 3)
+            scrollUntilVisible(element: heatmapButton, in: app, maxSwipes: 4)
             XCTAssertTrue(heatmapButton.waitForExistence(timeout: 5.0), "Radar Heatmap mode toggle should exist.")
             heatmapButton.tap()
 
@@ -139,7 +205,7 @@ final class MacroPulseUITests: XCTestCase {
         // 09 (Wave 2B/3): Stress Lab Impulse Chart + Mix Sensitivity + 8x8 Crosshair Correlation Matrix
         if captureExtendedWaveScreens {
             let matrixCard = app.descendants(matching: .any)["stress_correlation_matrix"].firstMatch
-            scrollUntilVisible(element: matrixCard, in: app, maxSwipes: 8)
+            scrollUntilVisible(element: matrixCard, in: app, maxSwipes: 12)
             XCTAssertTrue(
                 matrixCard.waitForExistence(timeout: 4.0) && matrixCard.isHittable,
                 "Stress Lab ScrollView should scroll smoothly past PrecisionFaderControls to reveal 8x8 Correlation Matrix."
@@ -168,7 +234,7 @@ final class MacroPulseUITests: XCTestCase {
             let firstChecklistToggle = app.buttons.matching(
                 NSPredicate(format: "identifier BEGINSWITH 'event_brief_toggle_'")
             ).firstMatch
-            scrollUntilVisible(element: firstChecklistToggle, in: app, maxSwipes: 3)
+            scrollUntilVisible(element: firstChecklistToggle, in: app, maxSwipes: 4)
             if firstChecklistToggle.waitForExistence(timeout: 4.0) {
                 firstChecklistToggle.tap()
                 Thread.sleep(forTimeInterval: 0.35)
@@ -178,12 +244,12 @@ final class MacroPulseUITests: XCTestCase {
 
         // 12 (v1.01): 1-Tap Catalyst Hero -> Stress Lab Simulation Banner (EN + ZH)
         let heroSimulate = app.buttons["calendar_hero_simulate_button"]
-        scrollDownUntilVisible(element: heroSimulate, in: app, maxSwipes: 4)
+        scrollDownUntilVisible(element: heroSimulate, in: app, maxSwipes: 5)
         XCTAssertTrue(heroSimulate.waitForExistence(timeout: 5.0), "Next catalyst hero card should expose 1-tap Stress-Test Catalyst button.")
         heroSimulate.tap()
 
         let catalystBanner = app.descendants(matching: .any)["stress_catalyst_banner"].firstMatch
-        scrollDownUntilVisible(element: catalystBanner, in: app, maxSwipes: 4)
+        scrollDownUntilVisible(element: catalystBanner, in: app, maxSwipes: 5)
         XCTAssertTrue(catalystBanner.waitForExistence(timeout: 6.0), "Tapping Stress-Test Catalyst should activate Stress Lab with active catalyst banner.")
         Thread.sleep(forTimeInterval: 0.30)
         attachScreenshot(app: app, named: "\(screenshotPrefix)12_catalyst_to_stress")
@@ -194,7 +260,7 @@ final class MacroPulseUITests: XCTestCase {
         briefTab.tap()
 
         let previewButton = app.buttons["brief_preview_button"]
-        scrollUntilVisible(element: previewButton, in: app, maxSwipes: 3)
+        scrollUntilVisible(element: previewButton, in: app, maxSwipes: 4)
         XCTAssertTrue(previewButton.waitForExistence(timeout: 5.0))
         previewButton.tap()
 
@@ -227,7 +293,7 @@ final class MacroPulseUITests: XCTestCase {
 
         // 13 (v1.01): Evolution Log / Changelog Sheet in Settings (EN + ZH)
         let changelogButton = app.buttons["settings_changelog_button"]
-        scrollUntilVisible(element: changelogButton, in: app, maxSwipes: 12)
+        scrollUntilVisible(element: changelogButton, in: app, maxSwipes: 16)
         XCTAssertTrue(changelogButton.waitForExistence(timeout: 5.0), "Settings Evolution Log button should render at bottom of Brief tab.")
         changelogButton.tap()
 

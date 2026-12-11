@@ -4,15 +4,17 @@ public enum MacroFormatting: Sendable {
     public static func price(_ value: Double, asset: MacroAssetID, compact: Bool = false) -> String {
         guard value.isFinite else { return "--" }
         switch asset {
-        case .us10y:
+        case .us10y, .us3m:
             return String(format: "%.2f%%", value)
         case .dxy, .vix:
             return String(format: "%.2f", value)
-        case .wti:
+        case .usdjpy:
+            return "¥" + grouped(value, decimals: compact ? 1 : 2)
+        case .wti, .hyg, .copper, .tlt:
             return "$" + grouped(value, decimals: 2)
         case .gold:
             return "$" + grouped(value, decimals: compact ? 0 : 1)
-        case .btc:
+        case .btc, .eth:
             return "$" + grouped(value, decimals: compact ? 0 : 2)
         case .ndx, .sox, .spx:
             return grouped(value, decimals: compact ? 0 : 2)
@@ -35,9 +37,9 @@ public enum MacroFormatting: Sendable {
         return "\(sign)\(String(format: "%.\(decimals)f", rounded)) bps"
     }
 
-    /// Uses bps for Treasury yields (`^TNX`) and percentage for all other asset classes.
+    /// Uses bps for Treasury yields (`^TNX`, `^IRX`) and percentage for all other asset classes.
     public static func primaryDelta(for quote: AssetQuote) -> String {
-        if quote.asset == .us10y {
+        if quote.asset == .us10y || quote.asset == .us3m {
             return signedBps(quote.change1DBps, decimals: 1)
         }
         return signedPercent(quote.change1DPercent, decimals: 2)

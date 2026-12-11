@@ -28,6 +28,7 @@ public struct StressLabView: View {
                             .id("stress_lab_top")
                         headerRow
                         scenarioPresetsStrip
+                        historicalCrisesStrip
                         if !viewModel.savedScenarios.isEmpty {
                             savedScenariosStrip
                         }
@@ -238,6 +239,74 @@ public struct StressLabView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("preset_\(preset.id)")
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    // MARK: - Historical Crisis Replay Strip (2020 COVID / 2022 Rate Shock / 2024 Yen Carry Unwind)
+
+    private var historicalCrisesStrip: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Image(systemName: "clock.arrow.2.circlepath")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.crimson)
+                Text(l10n.historicalCrisesTitle)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                Spacer(minLength: 4)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(StressEngine.historicalCrises) { preset in
+                        let isSelected = viewModel.activePresetID == preset.id
+                        Button {
+                            viewModel.applyPreset(preset)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5.5) {
+                                HStack(spacing: 6) {
+                                    Circle()
+                                        .fill(isSelected ? ObsidianTheme.crimson : ObsidianTheme.crimson.opacity(0.65))
+                                        .frame(width: 5, height: 5)
+                                    Text(preset.tag(isChinese: l10n.isChinese))
+                                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                        .tracking(0.3)
+                                        .foregroundStyle(isSelected ? ObsidianTheme.crimson : ObsidianTheme.textSecondary)
+                                        .lineLimit(1)
+                                    Spacer(minLength: 2)
+                                }
+
+                                Text(preset.title(isChinese: l10n.isChinese))
+                                    .font(.system(size: 13.5, weight: .semibold, design: .default))
+                                    .tracking(-0.2)
+                                    .foregroundStyle(ObsidianTheme.textPrimary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.84)
+
+                                Text(preset.subtitle(isChinese: l10n.isChinese))
+                                    .font(.system(size: 11, weight: .regular))
+                                    .lineSpacing(1.8)
+                                    .foregroundStyle(ObsidianTheme.textSecondary)
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(minWidth: 212, maxWidth: 212, minHeight: 78, alignment: .topLeading)
+                            .obsidianCard(
+                                padding: 13,
+                                cornerRadius: 16,
+                                accentBorder: isSelected ? ObsidianTheme.crimson : ObsidianTheme.crimson.opacity(0.24),
+                                background: isSelected ? ObsidianTheme.anodizedSlate : ObsidianTheme.milledGraphite
+                            )
+                        }
+                        .buttonStyle(NoDimPillButtonStyle())
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityIdentifier(preset.id.hasPrefix("crisis_") ? preset.id : "crisis_\(preset.id)")
                     }
                 }
                 .padding(.vertical, 2)
@@ -684,18 +753,26 @@ public struct StressLabView: View {
         .padding(.horizontal, 8)
     }
 
-    // MARK: - Diverging Horizontal BarMark Impulse Chart
+    // MARK: - Diverging Horizontal BarMark Impulse Chart (16 Benchmarks, Zero Overlap)
 
     private var impulseBarChartCard: some View {
         let sorted = sim.impulsesSortedByReturn
         let maxAbs = sorted.map { abs($0.projectedReturnPercent) }.max() ?? 0.0
-        let axisBound = max(8.0, ceil(maxAbs * 1.48))
+        let axisBound = max(8.0, ceil(maxAbs * 1.52))
+        let chartHeight = CGFloat(max(sorted.count, 10) * 29 + 18)
 
         return VStack(alignment: .leading, spacing: 12) {
-            Text(l10n.impulseChartTitle)
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .tracking(1.0)
-                .foregroundStyle(ObsidianTheme.textMuted)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(l10n.impulseChartTitle)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                Spacer(minLength: 4)
+                Text("\(sorted.count) \(l10n.benchmarksLabel)")
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.champagne)
+            }
 
             if let headline = sim.impactHeadline(isChinese: l10n.isChinese) {
                 HStack(spacing: 7) {
@@ -739,6 +816,8 @@ public struct StressLabView: View {
                             .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                             .monospacedDigit()
                             .foregroundStyle(ObsidianTheme.textPrimary)
+                            .lineLimit(1)
+                            .fixedSize()
                     }
                 }
             }
@@ -750,7 +829,8 @@ public struct StressLabView: View {
                     AxisValueLabel {
                         if let v = value.as(Double.self) {
                             Text(String(format: "%+.0f%%", v))
-                                .font(.system(size: 9, design: .monospaced))
+                                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                .monospacedDigit()
                                 .foregroundStyle(ObsidianTheme.textMuted)
                         }
                     }
@@ -759,11 +839,11 @@ public struct StressLabView: View {
             .chartYAxis {
                 AxisMarks(position: .leading) { _ in
                     AxisValueLabel()
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.textPrimary)
                 }
             }
-            .frame(height: 296)
+            .frame(height: chartHeight)
             .accessibilityIdentifier("stress_impulse_chart")
         }
         .obsidianCard(padding: 18, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
