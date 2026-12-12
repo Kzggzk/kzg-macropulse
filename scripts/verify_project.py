@@ -394,6 +394,12 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "ShockParameters",
         "PrecisionFaderMath",
         "MacroPulseChangelog",
+        "MacroAlertEngine",
+        "MacroAlertStore",
+        "MacroAlertMetric",
+        "MacroAlertDirection",
+        "ScenarioComparisonEngine",
+        "BriefPosterPage",
     ]
     swift_builtins = {"self", "Self", "Type", "allCases", "init"}
     unresolved_count = 0
@@ -469,6 +475,8 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "crisis_",
         "theme_option_",
         "widget_preview_",
+        "compare_a_",
+        "compare_b_",
     )
     # Tab labels are localized visible strings, not accessibilityIdentifiers
     tab_labels = {"Brief", "Stress Lab", "Calendar", "Radar"}
@@ -495,11 +503,13 @@ def verify_concurrency_and_localization(groups: Dict[str, List[Path]], report: V
         ROOT / "Shared/Models/MacroAsset.swift",
         ROOT / "Shared/Models/RegimeModels.swift",
         ROOT / "Shared/Engine/RegimeEngine.swift",
+        ROOT / "Shared/Engine/MacroAlertEngine.swift",
         ROOT / "Shared/Engine/TechnicalIndicators.swift",
         ROOT / "Shared/Persistence/SnapshotStore.swift",
         ROOT / "Shared/Utilities/MacroFormatting.swift",
         ROOT / "Sources/Localization/L10n.swift",
         ROOT / "Sources/Engine/StressEngine.swift",
+        ROOT / "Sources/Engine/ScenarioComparisonEngine.swift",
         ROOT / "Sources/Models/MacroEvent.swift",
     ]
     for path in sendable_required_files:
@@ -515,6 +525,7 @@ def verify_concurrency_and_localization(groups: Dict[str, List[Path]], report: V
         "Sources/Views/ContentView.swift",
         "Sources/Views/RadarView.swift",
         "Sources/Views/AssetDetailSheet.swift",
+        "Sources/Views/MacroAlertsSheet.swift",
         "Sources/Views/StressLabView.swift",
         "Sources/Views/MacroCalendarView.swift",
         "Sources/Views/BriefPosterView.swift",
@@ -792,7 +803,7 @@ def verify_live_yahoo_schema(report: VerificationReport) -> None:
     )
     for url in crypto_fallback_urls:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "MacroPulse/1.02", "Accept": "application/json"})
+            req = urllib.request.Request(url, headers={"User-Agent": "MacroPulse/1.03", "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=7) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
             if "data" in payload or ("result" in payload and not payload.get("error")):
@@ -1031,7 +1042,9 @@ def verify_v101_rpi_invariants(groups: Dict[str, List[Path]], report: Verificati
     evolution_path = ROOT / "EVOLUTION_LOG.md"
 
     checks = [
-        ('MARKETING_VERSION: "1.01"' in proj_src or 'MARKETING_VERSION: "1.02"' in proj_src,
+        ('MARKETING_VERSION: "1.01"' in proj_src
+         or 'MARKETING_VERSION: "1.02"' in proj_src
+         or 'MARKETING_VERSION: "1.03"' in proj_src,
          'v1.01 RPI: project.yml must set MARKETING_VERSION >= "1.01"'),
         (attr_path.exists() and "RegimeAttributionEngine" in attr_path.read_text(encoding="utf-8") and "Sendable" in attr_path.read_text(encoding="utf-8"),
          "v1.01 RPI: Shared/Engine/RegimeAttributionEngine.swift missing or lacks Sendable RegimeAttributionEngine"),
@@ -1114,10 +1127,14 @@ def verify_v102_9round_rpi_invariants(groups: Dict[str, List[Path]], report: Ver
         ".systemLarge",
     ]
 
+    build_match = re.search(r'CURRENT_PROJECT_VERSION:\s*"(\d+)"', proj_src)
+    build_num = int(build_match.group(1)) if build_match else 0
+
     checks = [
-        ('MARKETING_VERSION: "1.02"' in proj_src and 'CURRENT_PROJECT_VERSION: "18"' in proj_src
-         and 'currentVersion: String = "1.02"' in changelog_src,
-         'v1.02 RPI: project.yml must set MARKETING_VERSION: "1.02", CURRENT_PROJECT_VERSION: "18", and MacroPulseChangelog.currentVersion == "1.02"'),
+        (('MARKETING_VERSION: "1.02"' in proj_src or 'MARKETING_VERSION: "1.03"' in proj_src)
+         and build_num >= 18
+         and 'id: "release_1_02"' in changelog_src,
+         'v1.02 RPI: project.yml must set MARKETING_VERSION >= "1.02", CURRENT_PROJECT_VERSION >= 18, and preserve release_1_02 in MacroPulseChangelog'),
         (all(c in asset_src for c in required_16_cases) and "func regimePlaybook(" in asset_src,
          "v1.02 RPI: MacroAsset.swift must declare all 16 MacroAssetID cases and regimePlaybook(for:isChinese:)"),
         ("ETH-USD" in data_src and "XETHZUSD" in data_src and "BTC-USD" in data_src and "XBTUSD" in data_src,
@@ -1196,10 +1213,127 @@ def verify_v102_9round_rpi_invariants(groups: Dict[str, List[Path]], report: Ver
 
     if not failed_any:
         report.ok(
-            f"v1.02 (9-Round RPI) invariants verified: MARKETING_VERSION 1.02 (Build 18), 16 benchmarks + playbooks, "
+            f"v1.02 (9-Round RPI) invariants preserved: Build {build_num} (>=18), 16 benchmarks + playbooks, "
             f"dual Light Ivory (#F6F2EA) / Dark Obsidian (#09090B) theme (0 dark locks), KZGMonographSeal + kzgLens, "
             f"6 Widget families, historicalCrises + 72h recentEvents + ±1σ band + 30D scrubber, "
             f"Light UITests 14-16, 0 Sliders, 0 pure black, 0 confidence-scale bugs, and {len(test_methods)} unit tests"
+        )
+
+
+def verify_v103_institutional_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
+    """Verifies MacroPulse v1.03 invariants: MacroAlertEngine, ScenarioComparisonEngine, MacroAlertsSheet, BriefPosterPage, Widget deep-links & >=146 unit tests."""
+    proj_src = (ROOT / "project.yml").read_text(encoding="utf-8")
+    changelog_src = (ROOT / "Shared/Models/MacroPulseChangelog.swift").read_text(encoding="utf-8")
+    snapshot_store_src = (ROOT / "Shared/Persistence/SnapshotStore.swift").read_text(encoding="utf-8")
+    vm_src = (ROOT / "Sources/ViewModels/MacroPulseViewModel.swift").read_text(encoding="utf-8")
+    brief_view_src = (ROOT / "Sources/Views/BriefPosterView.swift").read_text(encoding="utf-8")
+    stress_view_src = (ROOT / "Sources/Views/StressLabView.swift").read_text(encoding="utf-8")
+    widget_src = (ROOT / "Widget/MacroPulseWidget.swift").read_text(encoding="utf-8")
+    tests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["Tests"])
+
+    alert_engine_path = ROOT / "Shared/Engine/MacroAlertEngine.swift"
+    comparison_engine_path = ROOT / "Sources/Engine/ScenarioComparisonEngine.swift"
+    alerts_sheet_path = ROOT / "Sources/Views/MacroAlertsSheet.swift"
+
+    failed_any = False
+
+    if not alert_engine_path.exists():
+        report.fail("v1.03: missing Shared/Engine/MacroAlertEngine.swift")
+        failed_any = True
+    if not comparison_engine_path.exists():
+        report.fail("v1.03: missing Sources/Engine/ScenarioComparisonEngine.swift")
+        failed_any = True
+    if not alerts_sheet_path.exists():
+        report.fail("v1.03: missing Sources/Views/MacroAlertsSheet.swift")
+        failed_any = True
+    if failed_any:
+        return
+
+    alert_engine_src = alert_engine_path.read_text(encoding="utf-8")
+    comparison_engine_src = comparison_engine_path.read_text(encoding="utf-8")
+    alerts_sheet_src = alerts_sheet_path.read_text(encoding="utf-8")
+
+    alert_imports = re.findall(r"^\s*import\s+(\w+)", alert_engine_src, flags=re.MULTILINE)
+    build_match = re.search(r'CURRENT_PROJECT_VERSION:\s*"(\d+)"', proj_src)
+    build_num = int(build_match.group(1)) if build_match else 0
+
+    checks = [
+        ('MARKETING_VERSION: "1.03"' in proj_src
+         and build_num >= 19
+         and 'currentVersion: String = "1.03"' in changelog_src
+         and 'id: "release_1_03"' in changelog_src,
+         'v1.03: project.yml must set MARKETING_VERSION: "1.03", CURRENT_PROJECT_VERSION >= 19, and MacroPulseChangelog must expose currentVersion "1.03" + release_1_03'),
+        (alert_imports == ["Foundation"]
+         and all(tok in alert_engine_src for tok in (
+             "enum MacroAlertMetric",
+             "enum MacroAlertDirection",
+             "struct MacroAlertRule",
+             "struct MacroAlertEvaluation",
+             "enum MacroAlertEngine",
+             "enum MacroAlertStore",
+             "Sendable",
+             "case yieldCurve10Y3M",
+             "case macroStressScore",
+         )),
+         "v1.03: Shared/Engine/MacroAlertEngine.swift must be Foundation-only and declare all 6 Sendable alert types + derived metrics"),
+        ("func saveAlertRulesData(" in snapshot_store_src and "func loadAlertRulesData(" in snapshot_store_src,
+         "v1.03: SnapshotStore.swift missing saveAlertRulesData/loadAlertRulesData persistence hooks"),
+        (all(tok in comparison_engine_src for tok in (
+            "struct ComparisonScenarioOption",
+            "struct AssetComparisonDelta",
+            "struct ScenarioComparisonResult",
+            "enum ScenarioComparisonEngine",
+            "Sendable",
+            "func defaultPairIDs()",
+            "func compare(",
+            "currentFadersOptionID",
+        )),
+         "v1.03: Sources/Engine/ScenarioComparisonEngine.swift missing required Sendable comparison types or methods"),
+        ("@MainActor" in alerts_sheet_src
+         and "struct MacroAlertsSheet: View" in alerts_sheet_src
+         and '"alerts_sheet_close"' in alerts_sheet_src
+         and "MacroAlertEngine" in alerts_sheet_src,
+         "v1.03: Sources/Views/MacroAlertsSheet.swift missing @MainActor MacroAlertsSheet view or MacroAlertEngine binding"),
+        ("enum BriefPosterPage" in vm_src
+         and "case executivePulse" in vm_src
+         and "case attributionScorecard" in vm_src
+         and "briefPosterPage" in vm_src
+         and ("BriefPosterPage" in brief_view_src or "briefPosterPage" in brief_view_src),
+         "v1.03: BriefPosterPage (.executivePulse / .attributionScorecard) missing from MacroPulseViewModel or BriefPosterView"),
+        ("ScenarioComparisonEngine" in vm_src
+         and "func pinCurrentShocksToCompareA()" in vm_src
+         and '"alerts"' in vm_src
+         and '"compare"' in vm_src
+         and '"scorecard"' in vm_src
+         and "stress_comparison_deck" in stress_view_src,
+         "v1.03: MacroPulseViewModel or StressLabView missing A-vs-B comparison wiring or v1.03 deep-link routes"),
+        ("MacroAlertEngine.triggeredAlerts" in widget_src
+         and "MacroAlertStore.load()" in widget_src
+         and "macropulse://" in widget_src,
+         "v1.03: Widget/MacroPulseWidget.swift missing live MacroAlertEngine integration or macropulse:// deep-links"),
+        ("testMacroAlertEngineBaselineEvaluationThreeTriggeredTwoArmed" in tests_src
+         and "testScenarioComparisonDefaultCrises2022Vs2024DivergenceSortingAndMetrics" in tests_src
+         and "testMacroPulseChangelogV103CurrentVersionAndFiveHighlights" in tests_src
+         and "testViewModelDeepLinkBriefScorecardAndPulseSwitchPosterPage" in tests_src,
+         "v1.03: MacroPulseTests.swift missing required v1.03 engine, changelog, or deep-link unit tests"),
+    ]
+
+    for ok_flag, err_msg in checks:
+        if not ok_flag:
+            report.fail(err_msg)
+            failed_any = True
+
+    test_methods = re.findall(r"\bfunc\s+(test[A-Za-z0-9_]+)\s*\(", tests_src)
+    if len(test_methods) < 146:
+        report.fail(f"Expected >=146 deterministic unit tests for v1.03, found {len(test_methods)}")
+        failed_any = True
+
+    if not failed_any:
+        report.ok(
+            f"v1.03 Institutional Command invariants verified: MARKETING_VERSION 1.03 (Build {build_num}), "
+            f"Foundation-only MacroAlertEngine + SnapshotStore sync, ScenarioComparisonEngine A vs B, "
+            f"@MainActor MacroAlertsSheet, BriefPosterPage dual-page scorecard, Widget deep-links, "
+            f"and {len(test_methods)} deterministic unit tests"
         )
 
 
@@ -1230,6 +1364,7 @@ def main() -> int:
     verify_wave3_luxury_invariants(groups, report)
     verify_v101_rpi_invariants(groups, report)
     verify_v102_9round_rpi_invariants(groups, report)
+    verify_v103_institutional_invariants(groups, report)
     verify_live_yahoo_schema(report)
 
     print("=" * 72)

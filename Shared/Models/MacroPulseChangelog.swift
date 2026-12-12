@@ -70,9 +70,63 @@ public struct ChangelogRelease: Codable, Identifiable, Hashable, Sendable {
 }
 
 public enum MacroPulseChangelog: Sendable {
-    public static let currentVersion: String = "1.02"
+    public static let currentVersion: String = "1.03"
 
     public static let releases: [ChangelogRelease] = [
+        ChangelogRelease(
+            id: "release_1_03",
+            version: "1.03",
+            releaseDate: "2026-12-12",
+            summaryEN: "Institutional Command Upgrade: Side-by-Side Scenario Comparison (A vs B), Macro Threshold Watch & Live Alerts, Interactive Widget Deep-Links, iPad Pro Dual-Pane Command Deck, and Dual-Page Executive Brief Scorecard.",
+            summaryZH: "机构级指挥台演进：上线 A/B 情景双栏对比、自定义宏观阈值预警中心、桌面小组件一键直达深链、iPad Pro 双栏终端布局以及双页高管级晨报评分卡。",
+            highlights: [
+                ChangelogBullet(
+                    id: "v103_scenario_comparison",
+                    tagEN: "COMPARE A/B",
+                    tagZH: "情景对比",
+                    titleEN: "Side-by-Side Scenario Comparison (A vs B)",
+                    titleZH: "压力测试 A vs B 双情景并列对比",
+                    detailEN: "Pit any two historical crises, institutional presets, custom saved scenarios, or live faders head-to-head across all 16 benchmarks with spread divergence ranking and cross-scenario hedge attribution.",
+                    detailZH: "支持将任意历史危机、机构剧本、自定义存档或当前推子两两对决，同步对比全 16 大资产冲击差值、象限分值迁移与跨情景最优防御缓冲。"
+                ),
+                ChangelogBullet(
+                    id: "v103_threshold_alerts",
+                    tagEN: "ALERT WATCH",
+                    tagZH: "阈值预警",
+                    titleEN: "Macro Threshold Watch & Live Alerts",
+                    titleZH: "宏观阈值监测与实时异动预警",
+                    detailEN: "Monitor custom threshold rules across all 16 instruments, the 10Y–3M yield curve slope, and Macro Stress Score with instant live status evaluation and App Group widget synchronization.",
+                    detailZH: "覆盖全部 16 大资产、10Y-3M 收益率曲线利差与跨资产压力分值的可定制阈值规则，支持实时触发研判与 App Group 小组件跨端同步。"
+                ),
+                ChangelogBullet(
+                    id: "v103_widget_deeplinks",
+                    tagEN: "DEEP LINKS",
+                    tagZH: "组件直达",
+                    titleEN: "Interactive Widget Deep-Links",
+                    titleZH: "桌面与锁屏小组件交互深链直达",
+                    detailEN: "Tap directly from Home or Lock Screen widgets straight into the Radar Quadrant, Stress Lab, Alert Watchlist, or a specific benchmark chart with zero extra navigation steps.",
+                    detailZH: "点击主屏或锁屏小组件任意模块即可一键直达宏观雷达、压力测试舱、预警列表或指定资产详情图表，实现毫秒级决策闭环。"
+                ),
+                ChangelogBullet(
+                    id: "v103_ipad_command_deck",
+                    tagEN: "IPAD PRO",
+                    tagZH: "IPAD 终端",
+                    titleEN: "iPad Pro Dual-Pane Command Deck",
+                    titleZH: "iPad Pro 双栏宽屏指挥台布局",
+                    detailEN: "Unlocks an adaptive wide-canvas two-column institutional layout on iPad so the Regime Compass, 16-asset tape, Stress Lab comparator, and detail analytics remain simultaneously visible.",
+                    detailZH: "专为 iPad 宽屏打造自适应双栏机构级终端工作台，让宏观象限罗盘、16 资产矩阵、双情景对比与深度图表同屏并行呈现。"
+                ),
+                ChangelogBullet(
+                    id: "v103_dual_page_brief",
+                    tagEN: "BRIEF STUDIO",
+                    tagZH: "双页晨报",
+                    titleEN: "Dual-Page Executive Brief Scorecard",
+                    titleZH: "双页高管级晨报评分卡工坊",
+                    detailEN: "Extends Morning Brief Studio with a second Executive Scorecard poster page pairing full-regime breadth, active threshold alerts, and cross-asset attribution for crisp 1080×1350 sharing.",
+                    detailZH: "晨报工坊新增第二页高管级评分卡海报，集中呈现宏观广度指标、触发预警与跨资产因子拆解，支持 1080×1350 高清双页联出分享。"
+                )
+            ]
+        ),
         ChangelogRelease(
             id: "release_1_02",
             version: "1.02",

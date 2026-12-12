@@ -397,7 +397,48 @@ public struct L10n: Hashable, Sendable {
     public var a11yThemeSwitchHint: String { text("Double tap to select this visual theme.", zh: "轻点两下切换至该视觉主题。") }
     public var a11yKzgSignatureHint: String { text("Toggle KZG Macro Desk commentary and Monograph Seal watermark.", zh: "开关口罩哥宏观视点点评与晨报专属徽章印记。") }
     public var a11yRecentReleasesHint: String { text("Double tap to expand or collapse recently released macro catalysts from the past 72 hours.", zh: "轻点两下展开或收起近 72 小时已公布的宏观催化列表。") }
+
+    // MARK: - v1.03
+
+    public var briefPagePulseTitle: String { text("Page 1 · Pulse", zh: "第1页 · 宏观总览") }
+    public var briefPageScorecardTitle: String { text("Page 2 · Scorecard", zh: "第2页 · 归因与预警") }
+    public var briefScorecardHeader: String { text("REGIME ATTRIBUTION & RISK SCORECARD", zh: "象限归因与风控记分卡") }
+    public var briefFlipTriggersHeader: String { text("CLOSEST REGIME-FLIP TRIGGERS", zh: "临界象限反转条件") }
+    public var briefAlertsSummaryHeader: String { text("MACRO THRESHOLD WATCH", zh: "宏观阈值实时盯盘") }
+    public var briefNoActiveAlertsText: String { text("All threshold watch rules within normal bands", zh: "当前全部宏观监控阈值均处于常态区间") }
+
+    public var stressModeSingle: String { text("Single Shock", zh: "单情景推演") }
+    public var stressModeCompare: String { text("Compare A vs B", zh: "双情景对比 A/B") }
+    public var compareHeaderTitle: String { text("DUAL-SCENARIO DIVERGENCE MATRIX", zh: "双情景跨资产分化对比") }
+    public var compareScenarioALabel: String { text("SCENARIO A", zh: "情景 A") }
+    public var compareScenarioBLabel: String { text("SCENARIO B", zh: "情景 B") }
+    public var comparePinLiveToA: String { text("Use Live Faders as A", zh: "当前推杆设为 A") }
+    public var comparePortfolioSpread: String { text("PORTFOLIO SPREAD (B − A)", zh: "组合差值 (B − A)") }
+    public var compareAsymmetricHedge: String { text("ASYMMETRIC HEDGE", zh: "非对称对冲标的") }
+    public var compareDivergenceChartTitle: String { text("16-ASSET DUAL-SCENARIO DIVERGENCE", zh: "十六大资产双情景冲击分化") }
+    public var compareDivergenceSubtitle: String { text("Sorted by largest absolute spread |B − A|", zh: "按绝对差值 |B − A| 由大到小排序") }
+
+    public var alertsTitle: String { text("Macro Watch Alerts", zh: "宏观阈值预警") }
+    public var alertsSubtitle: String { text("INSTITUTIONAL THRESHOLD & REGIME SENTINEL", zh: "机构级核心指标阈值与象限盯盘") }
+    public var alertsActiveBannerPrefix: String { text("WATCH TRIGGERED", zh: "阈值触发") }
+    public var alertsTriggeredBadge: String { text("TRIGGERED", zh: "已触发") }
+    public var alertsArmedBadge: String { text("ARMED", zh: "监控中") }
+    public var alertsPausedBadge: String { text("PAUSED", zh: "已暂停") }
+    public var alertsAddRuleButton: String { text("Add Watch Rule", zh: "新增监控规则") }
+    public var alertsSaveRuleButton: String { text("Save Rule", zh: "保存规则") }
+    public var alertsResetDefaults: String { text("Reset Institutional Defaults", zh: "恢复机构默认阈值") }
+    public var alertsMetricLabel: String { text("METRIC", zh: "监控指标") }
+    public var alertsConditionLabel: String { text("CONDITION", zh: "触发条件") }
+    public var alertsThresholdLabel: String { text("THRESHOLD", zh: "目标阈值") }
+    public var alertsCurrentValueLabel: String { text("LIVE READING", zh: "当前读数") }
+    public var alertsEmptyTitle: String { text("No watch rules configured. Add a threshold rule or restore institutional defaults.", zh: "尚未配置任何宏观监控规则，可新增规则或恢复机构默认阈值。") }
+    public var alertsManageButton: String { text("Manage", zh: "管理") }
+    public var alertsOptionalTitleLabel: String { text("LABEL (OPTIONAL)", zh: "自定义备注（可选）") }
+    public var alertsOptionalTitlePlaceholder: String { text("e.g. 10Y Restrictive Ceiling", zh: "例如：10年美债紧缩警戒线") }
+    public var alertsInspectAssetLabel: String { text("Inspect", zh: "查看") }
+    public var a11yAlertsButtonLabel: String { text("Macro threshold watch alerts", zh: "宏观阈值预警监控") }
 }
+
 
 
 

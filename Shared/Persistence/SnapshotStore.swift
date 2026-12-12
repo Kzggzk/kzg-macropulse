@@ -107,6 +107,7 @@ public enum SnapshotStore: Sendable {
     private static let educationalMixStorageKey = "com.kzg.macropulse.educationalMix.v1"
     private static let themeModeStorageKey = "com.kzg.macropulse.themeMode.v1"
     private static let kzgSignatureStorageKey = "com.kzg.macropulse.kzgSignature.v1"
+    private static let alertRulesStorageKey = "com.kzg.macropulse.alertRules.v1"
 
     public static func saveLanguageRaw(_ rawValue: String) {
         UserDefaults.standard.set(rawValue, forKey: languageStorageKey)
@@ -231,6 +232,27 @@ public enum SnapshotStore: Sendable {
             return nil
         }
         return weights
+    }
+
+    public static func saveAlertRulesData(
+        _ data: Data,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(data, forKey: alertRulesStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(data, forKey: alertRulesStorageKey)
+        }
+    }
+
+    public static func loadAlertRulesData(
+        defaults: UserDefaults = .standard
+    ) -> Data? {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let shared = sharedDefaults.data(forKey: alertRulesStorageKey) {
+            return shared
+        }
+        return defaults.data(forKey: alertRulesStorageKey)
     }
 
     /// Only accesses the App Group suite when the provisioning container actually exists on this build.

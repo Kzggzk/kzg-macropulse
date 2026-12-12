@@ -25,6 +25,23 @@ public enum RadarMetricPeriod: String, CaseIterable, Identifiable, Hashable, Sen
     public var id: String { rawValue }
 }
 
+public enum BriefPosterPage: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case executivePulse
+    case attributionScorecard
+
+    public var id: String { rawValue }
+
+    public func title(isChinese: Bool) -> String {
+        let l10n = L10n(isChinese: isChinese)
+        switch self {
+        case .executivePulse:
+            return l10n.briefPagePulseTitle
+        case .attributionScorecard:
+            return l10n.briefPageScorecardTitle
+        }
+    }
+}
+
 @MainActor
 public final class MacroPulseViewModel: ObservableObject {
     @Published public var selectedTab: AppTab = .radar
@@ -60,7 +77,11 @@ public final class MacroPulseViewModel: ObservableObject {
     @Published public var isAttributionExpanded: Bool = false
     @Published public var selectedTrajectoryIndex: Int? = nil
 
-    // Stress Lab v2 state (4-factor + Custom Scenarios + Educational Mix + Catalyst Simulation)
+    // v1.03 Macro Threshold Alerts
+    @Published public var alertRules: [MacroAlertRule] = []
+    @Published public var showAlertsSheet: Bool = false
+
+    // Stress Lab v2 state (4-factor + Custom Scenarios + Educational Mix + Catalyst Simulation + v1.03 Compare A vs B)
     @Published public var shocks: ShockParameters = .neutral
     @Published public var activePresetID: String? = nil
     @Published public var activeCustomScenarioID: String? = nil
@@ -70,6 +91,9 @@ public final class MacroPulseViewModel: ObservableObject {
     @Published public var educationalMix: EducationalAssetMix = .balancedDefault
     @Published public var selectedCorrRow: MacroAssetID = .us10y
     @Published public var selectedCorrCol: MacroAssetID = .gold
+    @Published public var isCompareModeEnabled: Bool = false
+    @Published public var compareScenarioAID: String
+    @Published public var compareScenarioBID: String
 
     // Calendar state
     @Published public var eventTierFilter: EventTier? = nil
@@ -77,10 +101,11 @@ public final class MacroPulseViewModel: ObservableObject {
     @Published public var scheduledEventIDs: Set<String> = []
     @Published public var notificationBanner: String? = nil
 
-    // Brief Poster Studio v2 & Evolution Log
+    // Brief Poster Studio v2, v1.03 2-Page Edition & Evolution Log
     @Published public var showBriefPosterPreview: Bool = false
     @Published public var showChangelogSheet: Bool = false
     @Published public var posterTheme: PosterTheme = .obsidianGold
+    @Published public var briefPosterPage: BriefPosterPage = .executivePulse
 
     private let dataService: MacroDataService
     private let isUITestMode: Bool
@@ -108,6 +133,10 @@ public final class MacroPulseViewModel: ObservableObject {
         self.pinnedAssets = SnapshotStore.loadPinnedAssets()
         self.savedScenarios = CustomScenarioStore.load()
         self.educationalMix = EducationalAssetMix.loadPersisted()
+        self.alertRules = MacroAlertStore.load()
+        let defaultPair = ScenarioComparisonEngine.defaultPairIDs()
+        self.compareScenarioAID = defaultPair.0
+        self.compareScenarioBID = defaultPair.1
     }
 
     public static func resolveInitialLanguage(arguments: [String], storedRaw: String?) -> AppLanguage {
@@ -241,12 +270,48 @@ public final class MacroPulseViewModel: ObservableObject {
         RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
     }
 
+    public var alertEvaluations: [MacroAlertEvaluation] {
+        MacroAlertEngine.evaluate(rules: alertRules, snapshot: snapshot, assessment: assessment)
+    }
+
+    public var triggeredAlerts: [MacroAlertEvaluation] {
+        MacroAlertEngine.triggeredAlerts(rules: alertRules, snapshot: snapshot, assessment: assessment)
+    }
+
     public var simulation: StressSimulationResult {
         StressEngine.simulate(snapshot: snapshot, shocks: shocks)
     }
 
     public var educationalMixResult: EducationalMixSensitivityResult {
         StressEngine.simulateEducationalMix(mix: educationalMix, simulation: simulation)
+    }
+
+    public var comparisonOptions: [ComparisonScenarioOption] {
+        ScenarioComparisonEngine.allOptions(currentShocks: shocks, savedScenarios: savedScenarios)
+    }
+
+    public var scenarioComparison: ScenarioComparisonResult {
+        let options = comparisonOptions
+        let fallbackOption = ComparisonScenarioOption(
+            id: ScenarioComparisonEngine.currentFadersOptionID,
+            titleEN: "Live Faders",
+            titleZH: "当前推杆",
+            shortCode: "LIVE",
+            shocks: shocks,
+            isCustom: true
+        )
+        let optionA = options.first(where: { $0.id == compareScenarioAID })
+            ?? options.first
+            ?? fallbackOption
+        let optionB = options.first(where: { $0.id == compareScenarioBID })
+            ?? options.first(where: { $0.id != optionA.id })
+            ?? optionA
+        return ScenarioComparisonEngine.compare(
+            snapshot: snapshot,
+            mix: educationalMix,
+            optionA: optionA,
+            optionB: optionB
+        )
     }
 
     public var selectedCorrelationInsight: CorrelationInsight {
@@ -364,6 +429,7 @@ public final class MacroPulseViewModel: ObservableObject {
             activeCustomScenarioID = nil
             activeCatalystTitle = "\(event.eyebrowTag) · \(profile.scenarioTitle(isChinese: l10n.isChinese))"
             activeCatalystRationale = profile.rationale(isChinese: l10n.isChinese)
+            isCompareModeEnabled = false
             selectedTab = .stress
         }
     }
@@ -378,6 +444,7 @@ public final class MacroPulseViewModel: ObservableObject {
             activeCatalystTitle = "\(asset.shortTicker) · \(l10n.isChinese ? "\(asset.chineseName)主导冲击" : "\(asset.englishName) Driver Shock")"
             activeCatalystRationale = l10n.driverSummary(asset)
             selectedAsset = nil
+            isCompareModeEnabled = false
             selectedTab = .stress
         }
     }
@@ -395,6 +462,7 @@ public final class MacroPulseViewModel: ObservableObject {
             activeCustomScenarioID = nil
             activeCatalystTitle = trigger.headline(isChinese: l10n.isChinese)
             activeCatalystRationale = trigger.condition(isChinese: l10n.isChinese)
+            isCompareModeEnabled = false
             selectedTab = .stress
         }
     }
@@ -440,10 +508,17 @@ public final class MacroPulseViewModel: ObservableObject {
 
     public func deleteSavedScenario(id: String) {
         HapticsManager.shared.playSelection()
+        let defaultPair = ScenarioComparisonEngine.defaultPairIDs()
         withAnimation(.easeInOut(duration: 0.20)) {
             savedScenarios = CustomScenarioStore.delete(id: id, existing: savedScenarios)
             if activeCustomScenarioID == id {
                 activeCustomScenarioID = nil
+            }
+            if compareScenarioAID == id {
+                compareScenarioAID = defaultPair.0
+            }
+            if compareScenarioBID == id {
+                compareScenarioBID = defaultPair.1
             }
         }
     }
@@ -561,20 +636,141 @@ public final class MacroPulseViewModel: ObservableObject {
         }
     }
 
+    // MARK: - v1.03 Macro Threshold Alert Controls
+
+    public func toggleAlertRule(id: String) {
+        HapticsManager.shared.playSelection()
+        withAnimation(.easeInOut(duration: 0.20)) {
+            alertRules = MacroAlertStore.toggle(id: id, existing: alertRules)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    public func addCustomAlertRule(
+        metric: MacroAlertMetric,
+        direction: MacroAlertDirection,
+        threshold: Double,
+        title: String = ""
+    ) {
+        guard threshold.isFinite else { return }
+        HapticsManager.shared.playPresetSnap()
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let formattedThreshold = metric.formatValue(threshold)
+        let titleEN = trimmed.isEmpty
+            ? "\(metric.shortCode) \(direction.symbol) \(formattedThreshold)"
+            : String(trimmed.prefix(40))
+        let titleZH = trimmed.isEmpty
+            ? "\(metric.displayName(isChinese: true)) \(direction.symbol) \(formattedThreshold)"
+            : String(trimmed.prefix(40))
+
+        let rule = MacroAlertRule(
+            id: "custom_\(UUID().uuidString)",
+            metric: metric,
+            direction: direction,
+            threshold: threshold,
+            isEnabled: true,
+            titleEN: titleEN,
+            titleZH: titleZH
+        )
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.85)) {
+            alertRules = MacroAlertStore.upsert(rule, existing: alertRules)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    public func deleteAlertRule(id: String) {
+        HapticsManager.shared.playSelection()
+        withAnimation(.easeInOut(duration: 0.20)) {
+            alertRules = MacroAlertStore.delete(id: id, existing: alertRules)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    public func resetAlertRules() {
+        HapticsManager.shared.playPresetSnap()
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.85)) {
+            alertRules = MacroAlertStore.resetDefaults()
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    // MARK: - v1.03 Stress Lab Scenario Comparison Controls
+
+    public func setCompareMode(_ enabled: Bool) {
+        guard isCompareModeEnabled != enabled else { return }
+        HapticsManager.shared.playSelection()
+        withAnimation(ObsidianTheme.horologySpring) {
+            isCompareModeEnabled = enabled
+        }
+    }
+
+    public func selectCompareScenarioA(_ id: String) {
+        guard compareScenarioAID != id else { return }
+        HapticsManager.shared.playSelection()
+        withAnimation(.easeInOut(duration: 0.20)) {
+            compareScenarioAID = id
+        }
+    }
+
+    public func selectCompareScenarioB(_ id: String) {
+        guard compareScenarioBID != id else { return }
+        HapticsManager.shared.playSelection()
+        withAnimation(.easeInOut(duration: 0.20)) {
+            compareScenarioBID = id
+        }
+    }
+
+    public func pinCurrentShocksToCompareA() {
+        HapticsManager.shared.playPresetSnap()
+        withAnimation(.easeInOut(duration: 0.20)) {
+            compareScenarioAID = ScenarioComparisonEngine.currentFadersOptionID
+            if compareScenarioBID == ScenarioComparisonEngine.currentFadersOptionID {
+                let fallbackB = comparisonOptions
+                    .first(where: { $0.id != ScenarioComparisonEngine.currentFadersOptionID })?.id
+                    ?? ScenarioComparisonEngine.defaultPairIDs().1
+                compareScenarioBID = fallbackB
+            }
+        }
+    }
+
     public func handleDeepLink(_ url: URL) {
         guard url.scheme?.lowercased() == "macropulse" else { return }
         let host = url.host?.lowercased() ?? ""
-        let pathComponent = url.pathComponents.dropFirst().first?.uppercased() ?? ""
+        let pathSegments = url.pathComponents.filter { $0 != "/" && !$0.isEmpty }
+        let firstSegment = pathSegments.first?.lowercased() ?? ""
+        let pathComponent = firstSegment.uppercased()
 
         switch host {
         case "radar":
             selectedTab = .radar
+        case "alerts":
+            selectedTab = .radar
+            showAlertsSheet = true
         case "stress":
             selectedTab = .stress
+            if firstSegment == "compare" {
+                isCompareModeEnabled = true
+            } else if firstSegment == "crisis", pathSegments.count >= 2 {
+                isCompareModeEnabled = false
+                let targetID = pathSegments[1].lowercased()
+                let matched = StressEngine.historicalCrises.first(where: { $0.id.lowercased() == targetID })
+                    ?? StressEngine.historicalCrises.first(where: { $0.id.lowercased() == "crisis_\(targetID)" })
+                    ?? StressEngine.historicalCrises.first(where: { $0.id.lowercased().contains(targetID) })
+                if let matched {
+                    applyPreset(matched)
+                }
+            }
         case "calendar":
             selectedTab = .calendar
         case "brief", "settings":
             selectedTab = .brief
+            if host == "brief" {
+                if firstSegment == "scorecard" {
+                    briefPosterPage = .attributionScorecard
+                } else if firstSegment == "pulse" {
+                    briefPosterPage = .executivePulse
+                }
+            }
         case "asset":
             selectedTab = .radar
             if let matched = MacroAssetID.allCases.first(where: {

@@ -102,6 +102,12 @@ public struct BriefPosterView: View {
             .onChange(of: viewModel.kzgSignatureEnabled) { _, _ in
                 regeneratePoster()
             }
+            .onChange(of: viewModel.briefPosterPage) { _, _ in
+                regeneratePoster()
+            }
+            .onChange(of: viewModel.alertRules) { _, _ in
+                regeneratePoster()
+            }
         }
     }
 
@@ -121,12 +127,16 @@ public struct BriefPosterView: View {
         }
     }
 
-    // MARK: - Morning Brief Swiss Monograph Poster Studio (3 Museum Editions + KZG Seal)
+    // MARK: - Morning Brief Swiss Monograph Poster Studio (2-Page × 3 Museum Editions + KZG Seal)
 
     private var posterShowcaseCard: some View {
         let theme = viewModel.posterTheme
+        let activePage = viewModel.briefPosterPage
+        let shareTitle = activePage == .executivePulse
+            ? "MacroPulse · \(l10n.posterMasthead)"
+            : "MacroPulse · \(l10n.briefScorecardHeader)"
 
-        return VStack(spacing: 15) {
+        return VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 8) {
                     Text(l10n.posterThemeTitle)
@@ -175,6 +185,21 @@ public struct BriefPosterView: View {
                         .fixedSize()
                 }
 
+                // Dual-Page Executive Brief Switcher (Page 1 · Pulse / Page 2 · Scorecard)
+                BriefPosterPagePicker(
+                    selectedPage: activePage,
+                    l10n: l10n,
+                    pulseIdentifier: "brief_page_pulse",
+                    scorecardIdentifier: "brief_page_scorecard",
+                    containerBackground: ObsidianTheme.bgDeep
+                ) { chosen in
+                    guard viewModel.briefPosterPage != chosen else { return }
+                    HapticsManager.shared.playSelection()
+                    withAnimation(.easeInOut(duration: 0.20)) {
+                        viewModel.briefPosterPage = chosen
+                    }
+                }
+
                 HStack(spacing: 8) {
                     ForEach(PosterTheme.allCases) { option in
                         let selected = option == theme
@@ -218,10 +243,13 @@ public struct BriefPosterView: View {
                     previewImage: renderedPreviewImage,
                     snapshot: viewModel.snapshot,
                     assessment: viewModel.assessment,
+                    attribution: viewModel.regimeAttribution,
                     nextEvent: viewModel.nextMajorEvent,
+                    triggeredAlerts: viewModel.triggeredAlerts,
                     l10n: l10n,
                     theme: theme,
-                    includeKzgSeal: viewModel.kzgSignatureEnabled
+                    includeKzgSeal: viewModel.kzgSignatureEnabled,
+                    page: activePage
                 )
                 .frame(maxWidth: 360)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -269,7 +297,7 @@ public struct BriefPosterView: View {
                     ShareLink(
                         item: MacroBriefPNG(pngData: pngData),
                         preview: SharePreview(
-                            "MacroPulse · \(l10n.posterMasthead)",
+                            shareTitle,
                             image: Image(uiImage: previewImg)
                         )
                     ) {
@@ -438,13 +466,16 @@ public struct BriefPosterView: View {
             nextEvent: viewModel.nextMajorEvent,
             l10n: l10n,
             theme: viewModel.posterTheme,
-            includeKzgSeal: viewModel.kzgSignatureEnabled
+            includeKzgSeal: viewModel.kzgSignatureEnabled,
+            page: viewModel.briefPosterPage,
+            attribution: viewModel.regimeAttribution,
+            triggeredAlerts: viewModel.triggeredAlerts
         )
         renderedPreviewImage = result.image
         renderedPNGData = result.pngData
     }
 
-    /// Renders the executive Morning Brief monograph card at scale 3.0 -> exact 1080×1350 px PNG.
+    /// Renders either Page 1 (Executive Pulse) or Page 2 (Attribution Scorecard) at scale 3.0 -> exact 1080×1350 px PNG.
     @MainActor
     public static func renderPoster(
         snapshot: MarketSnapshot,
@@ -452,12 +483,60 @@ public struct BriefPosterView: View {
         nextEvent: MacroEvent?,
         l10n: L10n,
         theme: PosterTheme = .obsidianGold,
+        includeKzgSeal: Bool = true,
+        page: BriefPosterPage = .executivePulse,
+        attribution: RegimeAttributionReport? = nil,
+        triggeredAlerts: [MacroAlertEvaluation] = []
+    ) -> (image: UIImage?, pngData: Data?) {
+        switch page {
+        case .executivePulse:
+            let content = MorningBriefPosterCanvas(
+                snapshot: snapshot,
+                assessment: assessment,
+                nextEvent: nextEvent,
+                l10n: l10n,
+                theme: theme,
+                includeKzgSeal: includeKzgSeal
+            )
+            let renderer = ImageRenderer(content: content)
+            renderer.scale = 3.0
+            renderer.proposedSize = ProposedViewSize(width: 360, height: 450)
+            let image = renderer.uiImage
+            return (image, image?.pngData())
+
+        case .attributionScorecard:
+            let report = attribution ?? RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
+            return renderScorecard(
+                snapshot: snapshot,
+                assessment: assessment,
+                attribution: report,
+                nextEvent: nextEvent,
+                triggeredAlerts: triggeredAlerts,
+                l10n: l10n,
+                theme: theme,
+                includeKzgSeal: includeKzgSeal
+            )
+        }
+    }
+
+    /// Renders Page 2 (Regime Attribution & Risk Scorecard) at scale 3.0 -> exact 1080×1350 px PNG.
+    @MainActor
+    public static func renderScorecard(
+        snapshot: MarketSnapshot,
+        assessment: RegimeAssessment,
+        attribution: RegimeAttributionReport,
+        nextEvent: MacroEvent?,
+        triggeredAlerts: [MacroAlertEvaluation],
+        l10n: L10n,
+        theme: PosterTheme = .obsidianGold,
         includeKzgSeal: Bool = true
     ) -> (image: UIImage?, pngData: Data?) {
-        let content = MorningBriefPosterCanvas(
+        let content = MacroBriefScorecardCanvas(
             snapshot: snapshot,
             assessment: assessment,
+            attribution: attribution,
             nextEvent: nextEvent,
+            triggeredAlerts: triggeredAlerts,
             l10n: l10n,
             theme: theme,
             includeKzgSeal: includeKzgSeal
@@ -470,16 +549,75 @@ public struct BriefPosterView: View {
     }
 }
 
+/// Sleek 2-pill horological page switcher shared between BriefPosterView and FullPosterPreviewSheet.
+@MainActor
+private struct BriefPosterPagePicker: View {
+    let selectedPage: BriefPosterPage
+    let l10n: L10n
+    let pulseIdentifier: String
+    let scorecardIdentifier: String
+    let containerBackground: Color
+    let onSelect: (BriefPosterPage) -> Void
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(BriefPosterPage.allCases) { page in
+                let isSelected = page == selectedPage
+                let iconName = page == .executivePulse ? "doc.richtext" : "chart.bar.doc.horizontal"
+                let identifier = page == .executivePulse ? pulseIdentifier : scorecardIdentifier
+                let label = page == .executivePulse ? l10n.briefPagePulseTitle : l10n.briefPageScorecardTitle
+
+                Button {
+                    onSelect(page)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: iconName)
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text(label)
+                            .font(.system(size: 10.2, weight: .semibold, design: .monospaced))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.76)
+                    }
+                    .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 7.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                            .fill(isSelected ? ObsidianTheme.champagne : Color.clear)
+                    )
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityLabel(label)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier(identifier)
+            }
+        }
+        .padding(3)
+        .background(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(containerBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+                )
+        )
+    }
+}
+
 /// Displays the crisp 3× rendered poster image fitted smoothly to any iPhone/iPad width without clipping.
 @MainActor
 private struct ResponsivePosterDisplay: View {
     let previewImage: UIImage?
     let snapshot: MarketSnapshot
     let assessment: RegimeAssessment
+    let attribution: RegimeAttributionReport
     let nextEvent: MacroEvent?
+    let triggeredAlerts: [MacroAlertEvaluation]
     let l10n: L10n
     let theme: PosterTheme
     let includeKzgSeal: Bool
+    let page: BriefPosterPage
 
     var body: some View {
         Group {
@@ -491,14 +629,30 @@ private struct ResponsivePosterDisplay: View {
             } else {
                 GeometryReader { geo in
                     let scale = min(1.0, geo.size.width / 360.0)
-                    MorningBriefPosterCanvas(
-                        snapshot: snapshot,
-                        assessment: assessment,
-                        nextEvent: nextEvent,
-                        l10n: l10n,
-                        theme: theme,
-                        includeKzgSeal: includeKzgSeal
-                    )
+                    Group {
+                        switch page {
+                        case .executivePulse:
+                            MorningBriefPosterCanvas(
+                                snapshot: snapshot,
+                                assessment: assessment,
+                                nextEvent: nextEvent,
+                                l10n: l10n,
+                                theme: theme,
+                                includeKzgSeal: includeKzgSeal
+                            )
+                        case .attributionScorecard:
+                            MacroBriefScorecardCanvas(
+                                snapshot: snapshot,
+                                assessment: assessment,
+                                attribution: attribution,
+                                nextEvent: nextEvent,
+                                triggeredAlerts: triggeredAlerts,
+                                l10n: l10n,
+                                theme: theme,
+                                includeKzgSeal: includeKzgSeal
+                            )
+                        }
+                    }
                     .scaleEffect(scale, anchor: .topLeading)
                 }
                 .aspectRatio(360.0 / 450.0, contentMode: .fit)
@@ -520,6 +674,7 @@ private struct FullPosterPreviewSheet: View {
 
     private var l10n: L10n { viewModel.l10n }
     private var theme: PosterTheme { viewModel.posterTheme }
+    private var activePage: BriefPosterPage { viewModel.briefPosterPage }
 
     private var sheetPosterShadow: Color {
         colorScheme == .light
@@ -528,21 +683,41 @@ private struct FullPosterPreviewSheet: View {
     }
 
     var body: some View {
+        let mastheadLabel = activePage == .executivePulse ? l10n.posterMasthead : l10n.briefScorecardHeader
+        let shareTitle = "MacroPulse · \(mastheadLabel)"
+
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 14) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(l10n.posterMasthead)
-                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                            .tracking(1.1)
+                        Text(mastheadLabel)
+                            .font(.system(size: 11.2, weight: .semibold, design: .monospaced))
+                            .tracking(1.0)
                             .foregroundStyle(ObsidianTheme.textPrimary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.74)
                         Spacer(minLength: 6)
                         Text("1080 × 1350 · 3× PNG")
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.champagne)
                             .lineLimit(1)
                             .fixedSize()
+                    }
+                    .frame(maxWidth: 360)
+
+                    // In-Sheet Dual-Page Switcher (Page 1 · Pulse / Page 2 · Scorecard)
+                    BriefPosterPagePicker(
+                        selectedPage: activePage,
+                        l10n: l10n,
+                        pulseIdentifier: "sheet_brief_page_pulse",
+                        scorecardIdentifier: "sheet_brief_page_scorecard",
+                        containerBackground: ObsidianTheme.milledGraphite
+                    ) { chosen in
+                        guard viewModel.briefPosterPage != chosen else { return }
+                        HapticsManager.shared.playSelection()
+                        withAnimation(.easeInOut(duration: 0.20)) {
+                            viewModel.briefPosterPage = chosen
+                        }
                     }
                     .frame(maxWidth: 360)
 
@@ -586,10 +761,13 @@ private struct FullPosterPreviewSheet: View {
                         previewImage: previewImage,
                         snapshot: viewModel.snapshot,
                         assessment: viewModel.assessment,
+                        attribution: viewModel.regimeAttribution,
                         nextEvent: viewModel.nextMajorEvent,
+                        triggeredAlerts: viewModel.triggeredAlerts,
                         l10n: l10n,
                         theme: theme,
-                        includeKzgSeal: viewModel.kzgSignatureEnabled
+                        includeKzgSeal: viewModel.kzgSignatureEnabled,
+                        page: activePage
                     )
                     .frame(maxWidth: 360)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -611,7 +789,7 @@ private struct FullPosterPreviewSheet: View {
                         ShareLink(
                             item: MacroBriefPNG(pngData: pngData),
                             preview: SharePreview(
-                                "MacroPulse · \(l10n.posterMasthead)",
+                                shareTitle,
                                 image: Image(uiImage: previewImage)
                             )
                         ) {
@@ -1111,6 +1289,709 @@ public struct MorningBriefPosterCanvas: View {
                 .monospacedDigit()
                 .foregroundStyle(color)
         }
+    }
+}
+
+// MARK: - Page 2: 360×450 pt (1080×1350 px @3x) Regime Attribution & Risk Scorecard Canvas
+
+@MainActor
+public struct MacroBriefScorecardCanvas: View {
+    let snapshot: MarketSnapshot
+    let assessment: RegimeAssessment
+    let attribution: RegimeAttributionReport
+    let nextEvent: MacroEvent?
+    let triggeredAlerts: [MacroAlertEvaluation]
+    let l10n: L10n
+    let theme: PosterTheme
+    let includeKzgSeal: Bool
+
+    public init(
+        snapshot: MarketSnapshot,
+        assessment: RegimeAssessment,
+        attribution: RegimeAttributionReport,
+        nextEvent: MacroEvent?,
+        triggeredAlerts: [MacroAlertEvaluation],
+        l10n: L10n,
+        theme: PosterTheme = .obsidianGold,
+        includeKzgSeal: Bool = true
+    ) {
+        self.snapshot = snapshot
+        self.assessment = assessment
+        self.attribution = attribution
+        self.nextEvent = nextEvent
+        self.triggeredAlerts = triggeredAlerts
+        self.l10n = l10n
+        self.theme = theme
+        self.includeKzgSeal = includeKzgSeal
+    }
+
+    private var regimeColor: Color {
+        theme.regimeColor(assessment.regime)
+    }
+
+    private var topFactorDrivers: [RegimeFactorContribution] {
+        let combined = (
+            attribution.liquidityFactors
+            + attribution.growthFactors
+            + attribution.stressFactors
+        )
+        .filter { abs($0.pointsDelta) >= 0.1 }
+        .sorted { lhs, rhs in
+            if abs(abs(lhs.pointsDelta) - abs(rhs.pointsDelta)) > 1e-6 {
+                return abs(lhs.pointsDelta) > abs(rhs.pointsDelta)
+            }
+            return lhs.id < rhs.id
+        }
+
+        var selected: [RegimeFactorContribution] = []
+        var seenAssets: Set<MacroAssetID> = []
+        for factor in combined {
+            if !seenAssets.contains(factor.asset) {
+                selected.append(factor)
+                seenAssets.insert(factor.asset)
+                if selected.count == 4 { break }
+            }
+        }
+        if selected.count < 4 {
+            let selectedIDs = Set(selected.map(\.id))
+            for factor in combined where !selectedIDs.contains(factor.id) {
+                selected.append(factor)
+                if selected.count == 4 { break }
+            }
+        }
+        return selected
+    }
+
+    private var maxDriverMagnitude: Double {
+        max(topFactorDrivers.map { abs($0.pointsDelta) }.max() ?? 10.0, 1.0)
+    }
+
+    public var body: some View {
+        ZStack(alignment: .top) {
+            theme.canvasBackground
+
+            // Subtle museum atmospheric corner sheen matching Page 1
+            RadialGradient(
+                colors: [
+                    theme.brandAccent.opacity(theme.isLightPaper ? 0.06 : 0.09),
+                    Color.clear
+                ],
+                center: .topTrailing,
+                startRadius: 8,
+                endRadius: 230
+            )
+
+            VStack(alignment: .leading, spacing: 0) {
+                doubleRuleMasthead
+                headerSection
+                sectionHairline
+                factorDriversSection
+                sectionHairline
+                flipTriggersSection
+
+                if let nextEvent {
+                    sectionHairline
+                    catalystSection(nextEvent)
+                }
+
+                sectionHairline
+                alertsWatchSection
+
+                Spacer(minLength: 3)
+
+                footerSection
+            }
+            .padding(.horizontal, 19)
+            .padding(.vertical, 14)
+        }
+        .frame(width: 360, height: 450)
+    }
+
+    // MARK: - Scorecard Sections
+
+    private var doubleRuleMasthead: some View {
+        VStack(spacing: 2) {
+            Rectangle()
+                .fill(theme.brandAccent)
+                .frame(height: 1.5)
+            Rectangle()
+                .fill(theme.brandAccent.opacity(0.45))
+                .frame(height: 0.5)
+        }
+    }
+
+    private var sectionHairline: some View {
+        Rectangle()
+            .fill(theme.hairline)
+            .frame(height: 0.5)
+    }
+
+    private var headerSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 5) {
+                Text(includeKzgSeal ? "MACROPULSE · KZG DESK" : "MACROPULSE")
+                    .font(.system(size: 10.8, weight: .bold, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundStyle(theme.brandAccent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.80)
+
+                Spacer(minLength: 4)
+
+                Text(MacroFormatting.localizedFullDate(snapshot.updatedAt, isChinese: l10n.isChinese))
+                    .font(.system(size: 8.2, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(theme.primaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.80)
+
+                Text("P2/2")
+                    .font(.system(size: 7.0, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.brandAccent)
+                    .padding(.horizontal, 4.5)
+                    .padding(.vertical, 1.5)
+                    .background(
+                        theme.brandAccent.opacity(theme.isLightPaper ? 0.12 : 0.16),
+                        in: Capsule(style: .continuous)
+                    )
+                    .fixedSize()
+            }
+
+            HStack(alignment: .center, spacing: 6) {
+                Text(l10n.briefScorecardHeader)
+                    .font(.system(size: 7.3, weight: .semibold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(theme.secondaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+
+                Spacer(minLength: 4)
+
+                if includeKzgSeal {
+                    KZGMonographSeal(
+                        compact: true,
+                        isChinese: l10n.isChinese,
+                        accentColor: theme.brandAccent,
+                        inkColor: theme.primaryInk,
+                        surfaceColor: theme.cardBackground,
+                        hairlineColor: theme.strongBorder
+                    )
+                    .scaleEffect(0.66, anchor: .trailing)
+                    .frame(height: 13)
+                }
+            }
+
+            HStack(alignment: .center, spacing: 6) {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(regimeColor)
+                        .frame(width: 4.5, height: 4.5)
+                    Text("\(String(assessment.regime.code.prefix(2))) · \(l10n.regimeShortTag(assessment.regime))")
+                        .font(.system(size: 8.0, weight: .bold, design: .monospaced))
+                        .foregroundStyle(regimeColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                }
+                .padding(.horizontal, 6.5)
+                .padding(.vertical, 2.5)
+                .background(
+                    regimeColor.opacity(theme.isLightPaper ? 0.12 : 0.15),
+                    in: Capsule(style: .continuous)
+                )
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 6) {
+                    scorecardTriadChip(
+                        label: "L",
+                        value: "\(Int(assessment.liquidityScore.rounded()))",
+                        color: theme.primaryInk
+                    )
+                    Rectangle()
+                        .fill(theme.hairline)
+                        .frame(width: 0.5, height: 8.5)
+                    scorecardTriadChip(
+                        label: "G",
+                        value: formattedSignedInt(assessment.growthScore, suffix: ""),
+                        color: theme.primaryInk
+                    )
+                    Rectangle()
+                        .fill(theme.hairline)
+                        .frame(width: 0.5, height: 8.5)
+                    scorecardTriadChip(
+                        label: "S",
+                        value: "\(Int(assessment.stressScore.rounded()))",
+                        color: regimeColor
+                    )
+                }
+            }
+        }
+        .padding(.top, 7)
+        .padding(.bottom, 7)
+    }
+
+    private var factorDriversSection: some View {
+        let drivers = topFactorDrivers
+        let maxMag = maxDriverMagnitude
+
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text(l10n.isChinese ? "核心量化因子驱动 (TOP 4)" : "TOP QUANTITATIVE FACTOR DRIVERS")
+                    .font(.system(size: 7.1, weight: .semibold, design: .monospaced))
+                    .tracking(1.1)
+                    .foregroundStyle(theme.mutedInk)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(l10n.isChinese ? "分值贡献" : "PTS IMPACT")
+                    .font(.system(size: 6.7, weight: .semibold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(theme.mutedInk)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+
+            VStack(spacing: 3.5) {
+                ForEach(drivers) { factor in
+                    factorDriverRow(factor: factor, maxMagnitude: maxMag)
+                }
+            }
+        }
+        .padding(.vertical, 6.5)
+    }
+
+    private func factorDriverRow(factor: RegimeFactorContribution, maxMagnitude: Double) -> some View {
+        let tint = factorTint(factor)
+        let dimColor = dimensionTint(factor.dimension)
+
+        return HStack(spacing: 5) {
+            Text(dimensionCode(factor.dimension))
+                .font(.system(size: 6.8, weight: .bold, design: .monospaced))
+                .foregroundStyle(dimColor)
+                .frame(width: 22, alignment: .center)
+                .padding(.vertical, 1.5)
+                .background(
+                    dimColor.opacity(theme.isLightPaper ? 0.11 : 0.15),
+                    in: RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                )
+
+            Text(factor.label(isChinese: l10n.isChinese))
+                .font(.system(size: 8.4, weight: .medium))
+                .foregroundStyle(theme.primaryInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+
+            Text(factor.observedTag)
+                .font(.system(size: 7.4, weight: .regular, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(theme.mutedInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+
+            Spacer(minLength: 3)
+
+            signedPointBar(
+                points: factor.pointsDelta,
+                maxMagnitude: maxMagnitude,
+                tint: tint
+            )
+
+            Text(formattedSignedOneDecimal(factor.pointsDelta, suffix: ""))
+                .font(.system(size: 8.0, weight: .bold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(tint)
+                .frame(width: 31, alignment: .trailing)
+                .lineLimit(1)
+        }
+        .frame(height: 15.5)
+    }
+
+    private var flipTriggersSection: some View {
+        let topTriggers = Array(attribution.flipTriggers.prefix(2))
+
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(l10n.briefFlipTriggersHeader)
+                .font(.system(size: 7.1, weight: .semibold, design: .monospaced))
+                .tracking(1.1)
+                .foregroundStyle(theme.mutedInk)
+                .lineLimit(1)
+
+            VStack(alignment: .leading, spacing: 4.5) {
+                ForEach(topTriggers) { trigger in
+                    let targetColor = theme.regimeColor(trigger.targetRegime)
+                    VStack(alignment: .leading, spacing: 1.5) {
+                        HStack(spacing: 4.5) {
+                            Circle()
+                                .fill(targetColor)
+                                .frame(width: 4.0, height: 4.0)
+                            Text("\(String(trigger.targetRegime.code.prefix(2))) · \(l10n.regimeTitle(trigger.targetRegime))")
+                                .font(.system(size: 8.0, weight: .bold, design: .monospaced))
+                                .foregroundStyle(targetColor)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.80)
+                            Spacer(minLength: 4)
+                            Text(flipGapSummary(trigger))
+                                .font(.system(size: 7.1, weight: .semibold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(theme.mutedInk)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+
+                        Text(trigger.condition(isChinese: l10n.isChinese))
+                            .font(.system(size: 7.5, weight: .regular))
+                            .foregroundStyle(theme.secondaryInk)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.80)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 6.5)
+    }
+
+    private func catalystSection(_ event: MacroEvent) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text(l10n.posterNextEvent)
+                    .font(.system(size: 7.0, weight: .semibold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(theme.brandAccent)
+                    .lineLimit(1)
+                    .fixedSize()
+                Text("·")
+                    .font(.system(size: 7.2, weight: .semibold))
+                    .foregroundStyle(theme.mutedInk)
+                Text(event.eyebrowTag)
+                    .font(.system(size: 7.4, weight: .bold, design: .monospaced))
+                    .foregroundStyle(theme.primaryInk)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(MacroFormatting.localizedDateTime(event.date, isChinese: l10n.isChinese))
+                    .font(.system(size: 7.4, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.secondaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+            }
+
+            Text(event.title(isChinese: l10n.isChinese))
+                .font(.system(size: 8.6, weight: .semibold))
+                .foregroundStyle(theme.primaryInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+
+            fourFactorShockRow(event.shockProfile.shocks)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private var alertsWatchSection: some View {
+        let activeAlerts = Array(triggeredAlerts.prefix(2))
+
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text(l10n.briefAlertsSummaryHeader)
+                    .font(.system(size: 7.1, weight: .semibold, design: .monospaced))
+                    .tracking(1.1)
+                    .foregroundStyle(theme.mutedInk)
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                if !triggeredAlerts.isEmpty {
+                    Text(
+                        l10n.isChinese
+                            ? "\(triggeredAlerts.count) 项触发"
+                            : "\(triggeredAlerts.count) TRIGGERED"
+                    )
+                    .font(.system(size: 6.9, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.negativeInk)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(
+                        theme.negativeInk.opacity(theme.isLightPaper ? 0.11 : 0.16),
+                        in: Capsule(style: .continuous)
+                    )
+                    .fixedSize()
+                } else {
+                    Text(l10n.isChinese ? "常态区间" : "ALL NORMAL")
+                        .font(.system(size: 6.9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(theme.positiveInk)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(
+                            theme.positiveInk.opacity(theme.isLightPaper ? 0.11 : 0.15),
+                            in: Capsule(style: .continuous)
+                        )
+                        .fixedSize()
+                }
+            }
+
+            if !activeAlerts.isEmpty {
+                VStack(spacing: 3.5) {
+                    ForEach(Array(activeAlerts.enumerated()), id: \.offset) { idx, alert in
+                        let rowTint = idx == 0 ? theme.negativeInk : theme.brandAccent
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(rowTint)
+                                .frame(width: 4.5, height: 4.5)
+
+                            Text(alert.rule.metric.shortCode)
+                                .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(rowTint)
+                                .lineLimit(1)
+                                .fixedSize()
+
+                            Text(alert.rule.title(isChinese: l10n.isChinese))
+                                .font(.system(size: 8.1, weight: .medium))
+                                .foregroundStyle(theme.primaryInk)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.76)
+
+                            Spacer(minLength: 4)
+
+                            Text("\(alert.formattedCurrent) \(alert.rule.direction.symbol) \(alert.formattedThreshold)")
+                                .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(rowTint)
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(rowTint.opacity(theme.isLightPaper ? 0.08 : 0.11))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .strokeBorder(rowTint.opacity(0.24), lineWidth: 0.5)
+                                )
+                        )
+                    }
+                }
+            } else {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.shield.fill")
+                        .font(.system(size: 9.0, weight: .semibold))
+                        .foregroundStyle(theme.positiveInk)
+                    Text(l10n.briefNoActiveAlertsText)
+                        .font(.system(size: 8.2, weight: .medium))
+                        .foregroundStyle(theme.secondaryInk)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.80)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(theme.cardBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(theme.positiveInk.opacity(0.26), lineWidth: 0.5)
+                        )
+                )
+            }
+        }
+        .padding(.top, 6)
+        .padding(.bottom, 4)
+    }
+
+    private var footerSection: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(theme.brandAccent.opacity(0.42))
+                .frame(height: 0.5)
+                .padding(.bottom, 5.5)
+
+            HStack {
+                Text(l10n.posterDisclaimer)
+                    .font(.system(size: 7.0, weight: .regular))
+                    .foregroundStyle(theme.mutedInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 6)
+                Text(includeKzgSeal ? l10n.kzgMonographFooter : "MACROPULSE iOS")
+                    .font(.system(size: 7.0, weight: .semibold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(theme.brandAccent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+                    .fixedSize()
+            }
+        }
+    }
+
+    // MARK: - Scorecard Subcomponents
+
+    private func scorecardTriadChip(label: String, value: String, color: Color) -> some View {
+        HStack(spacing: 2.5) {
+            Text(label)
+                .font(.system(size: 7.4, weight: .semibold, design: .monospaced))
+                .foregroundStyle(theme.mutedInk)
+            Text(value)
+                .font(.system(size: 8.8, weight: .bold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(color)
+        }
+    }
+
+    private func dimensionCode(_ dim: RegimeScoreDimension) -> String {
+        switch dim {
+        case .liquidity: return l10n.isChinese ? "流" : "LIQ"
+        case .growth: return l10n.isChinese ? "增" : "GRW"
+        case .stress: return l10n.isChinese ? "压" : "STR"
+        }
+    }
+
+    private func dimensionTint(_ dim: RegimeScoreDimension) -> Color {
+        switch dim {
+        case .liquidity: return theme.brandAccent
+        case .growth: return theme.positiveInk
+        case .stress: return theme.negativeInk
+        }
+    }
+
+    private func factorTint(_ factor: RegimeFactorContribution) -> Color {
+        switch factor.dimension {
+        case .stress:
+            return factor.pointsDelta >= 0 ? theme.negativeInk : theme.positiveInk
+        case .liquidity, .growth:
+            return factor.pointsDelta >= 0 ? theme.positiveInk : theme.negativeInk
+        }
+    }
+
+    private func signedPointBar(
+        points: Double,
+        maxMagnitude: Double,
+        tint: Color
+    ) -> some View {
+        let safeMax = max(maxMagnitude, 1.0)
+        let ratio = min(max(abs(points) / safeMax, 0.08), 1.0)
+        let halfWidth: CGFloat = 25.0
+        let fillWidth = max(halfWidth * CGFloat(ratio), 2.5)
+        let isPositive = points >= 0.0
+
+        return ZStack(alignment: .center) {
+            Capsule(style: .continuous)
+                .fill(theme.panelBackground)
+                .frame(width: halfWidth * 2.0, height: 4.0)
+
+            HStack(spacing: 0) {
+                if isPositive {
+                    Color.clear
+                        .frame(width: halfWidth, height: 1.0)
+                    Capsule(style: .continuous)
+                        .fill(tint)
+                        .frame(width: fillWidth, height: 4.0)
+                    Spacer(minLength: 0)
+                } else {
+                    Spacer(minLength: 0)
+                    Capsule(style: .continuous)
+                        .fill(tint)
+                        .frame(width: fillWidth, height: 4.0)
+                    Color.clear
+                        .frame(width: halfWidth, height: 1.0)
+                }
+            }
+            .frame(width: halfWidth * 2.0, height: 4.0)
+
+            Rectangle()
+                .fill(theme.strongBorder)
+                .frame(width: 0.6, height: 7.0)
+        }
+        .frame(width: halfWidth * 2.0, height: 7.0)
+    }
+
+    private func flipGapSummary(_ trigger: RegimeFlipTrigger) -> String {
+        var parts: [String] = []
+        if abs(trigger.liquidityGap) >= 0.5 {
+            parts.append("L \(formattedSignedInt(trigger.liquidityGap, suffix: ""))")
+        }
+        if abs(trigger.growthGap) >= 0.5 {
+            parts.append("G \(formattedSignedInt(trigger.growthGap, suffix: ""))")
+        }
+        if parts.isEmpty {
+            return "→ \(String(trigger.targetRegime.code.prefix(2)))"
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func fourFactorShockRow(_ shocks: ShockParameters) -> some View {
+        HStack(spacing: 4) {
+            shockBadgePill(
+                label: "10Y",
+                valueText: formattedSignedInt(shocks.rateShockBps, suffix: "bp"),
+                value: shocks.rateShockBps
+            )
+            shockBadgePill(
+                label: "WTI",
+                valueText: formattedSignedInt(shocks.oilShockPercent, suffix: "%"),
+                value: shocks.oilShockPercent
+            )
+            shockBadgePill(
+                label: "VIX",
+                valueText: formattedSignedInt(shocks.vixShockPoints, suffix: ""),
+                value: shocks.vixShockPoints
+            )
+            shockBadgePill(
+                label: "DXY",
+                valueText: formattedSignedOneDecimal(shocks.dxyShockPercent, suffix: "%"),
+                value: shocks.dxyShockPercent
+            )
+        }
+    }
+
+    private func shockBadgePill(label: String, valueText: String, value: Double) -> some View {
+        let valueColor: Color
+        if abs(value) < 0.05 {
+            valueColor = theme.mutedInk
+        } else if value > 0 {
+            valueColor = theme.brandAccent
+        } else {
+            valueColor = theme.positiveInk
+        }
+
+        return HStack(spacing: 2.5) {
+            Text(label)
+                .font(.system(size: 6.9, weight: .semibold, design: .monospaced))
+                .foregroundStyle(theme.mutedInk)
+                .lineLimit(1)
+            Text(valueText)
+                .font(.system(size: 7.3, weight: .bold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(valueColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 3)
+        .background(
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(theme.panelBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .strokeBorder(theme.hairline, lineWidth: 0.5)
+                )
+        )
+    }
+
+    private func formattedSignedInt(_ value: Double, suffix: String) -> String {
+        guard value.isFinite else { return "--" }
+        let rounded = Int(value.rounded())
+        if rounded == 0 { return "0\(suffix)" }
+        return rounded > 0 ? "+\(rounded)\(suffix)" : "\(rounded)\(suffix)"
+    }
+
+    private func formattedSignedOneDecimal(_ value: Double, suffix: String) -> String {
+        guard value.isFinite else { return "--" }
+        let clean = abs(value) < 0.05 ? 0.0 : value
+        if clean == 0.0 { return "0.0\(suffix)" }
+        let sign = clean > 0 ? "+" : ""
+        return "\(sign)\(String(format: "%.1f", clean))\(suffix)"
     }
 }
 

@@ -55,32 +55,54 @@ public struct RadarView: View {
     }
 
     private var gridColumns: [GridItem] {
-        let count = horizontalSizeClass == .regular ? 4 : 2
-        return Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
+        Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
     }
 
     private var heatmapColumns: [GridItem] {
-        let count = horizontalSizeClass == .regular ? 4 : 2
-        return Array(repeating: GridItem(.flexible(), spacing: 10), count: count)
+        Array(repeating: GridItem(.flexible(), spacing: 10), count: 2)
     }
 
     public var body: some View {
+        let triggeredAlerts = viewModel.triggeredAlerts
         NavigationStack {
             ScrollView {
-                VStack(spacing: 22) {
+                VStack(spacing: horizontalSizeClass == .regular ? 18 : 20) {
                     terminalHeader
-                    regimeCompassCard
-                    triadMetricsRow
-                    if !assessment.breadthMetrics.isEmpty {
-                        macroBreadthSection
+                    if let topTriggered = triggeredAlerts.first {
+                        activeMacroWatchStrip(
+                            top: topTriggered,
+                            totalCount: triggeredAlerts.count
+                        )
                     }
-                    divergencesSection
-                    assetPulseGridSection
+                    if horizontalSizeClass == .regular {
+                        HStack(alignment: .top, spacing: 20) {
+                            VStack(spacing: 20) {
+                                regimeCompassCard
+                                triadMetricsRow
+                                if !assessment.breadthMetrics.isEmpty {
+                                    macroBreadthSection
+                                }
+                                divergencesSection
+                            }
+                            .frame(maxWidth: .infinity)
+
+                            assetPulseGridSection
+                                .frame(maxWidth: .infinity)
+                        }
+                    } else {
+                        regimeCompassCard
+                        triadMetricsRow
+                        if !assessment.breadthMetrics.isEmpty {
+                            macroBreadthSection
+                        }
+                        divergencesSection
+                        assetPulseGridSection
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
                 .padding(.bottom, 44)
-                .frame(maxWidth: horizontalSizeClass == .regular ? 1040 : .infinity)
+                .frame(maxWidth: horizontalSizeClass == .regular ? 1240 : .infinity)
                 .frame(maxWidth: .infinity)
             }
             .background(ObsidianTheme.bgDeep.ignoresSafeArea())
@@ -88,13 +110,87 @@ public struct RadarView: View {
                 await viewModel.refreshLiveMarketData(userInitiated: true)
             }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $viewModel.showAlertsSheet) {
+                MacroAlertsSheet(viewModel: viewModel)
+                    .environment(\.locale, viewModel.locale)
+                    .preferredColorScheme(viewModel.preferredColorScheme)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(ObsidianTheme.bgDeep)
+            }
         }
+    }
+
+    // MARK: - Active Macro Watch Strip (Ultra-Compact <= 44pt Hairline Bar)
+
+    private func activeMacroWatchStrip(top: MacroAlertEvaluation, totalCount: Int) -> some View {
+        Button {
+            HapticsManager.shared.playSelection()
+            viewModel.showAlertsSheet = true
+        } label: {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(ObsidianTheme.crimson)
+                    .frame(width: 6, height: 6)
+
+                Text(top.rule.metric.shortCode)
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.crimson)
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 2)
+                    .background(ObsidianTheme.crimson.opacity(0.12), in: Capsule(style: .continuous))
+                    .fixedSize(horizontal: true, vertical: false)
+
+                Text("\(top.formattedCurrent) \(top.rule.direction.symbol) \(top.formattedThreshold)")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.76)
+
+                Spacer(minLength: 4)
+
+                if totalCount > 1 {
+                    Text(l10n.isChinese ? "+\(totalCount - 1) 项" : "+\(totalCount - 1) more")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.crimson)
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 2)
+                        .background(ObsidianTheme.crimson.opacity(0.12), in: Capsule(style: .continuous))
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.textMuted)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8.5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(ObsidianTheme.milledGraphite)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(ObsidianTheme.crimson.opacity(0.32), lineWidth: 0.6)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(l10n.alertsActiveBannerPrefix): \(top.rule.metric.shortCode) \(top.formattedCurrent) \(top.rule.direction.symbol) \(top.formattedThreshold)")
+        .accessibilityIdentifier("radar_triggered_alerts_banner")
     }
 
     // MARK: - Minimal Institutional Masthead
 
     private var terminalHeader: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let buttonSize: CGFloat = horizontalSizeClass == .regular ? 34 : 32
+        let triggeredCount = viewModel.triggeredAlerts.count
+
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(l10n.appBrandName)
@@ -102,20 +198,58 @@ public struct RadarView: View {
                         .tracking(-0.35)
                         .foregroundStyle(ObsidianTheme.textPrimary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+                        .minimumScaleFactor(0.76)
                     Text(l10n.appBrandSubtitle)
                         .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                         .tracking(0.45)
                         .foregroundStyle(ObsidianTheme.textMuted)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.76)
+                        .minimumScaleFactor(0.72)
                 }
                 .layoutPriority(0)
 
                 Spacer(minLength: 4)
 
-                HStack(spacing: 6) {
+                HStack(spacing: 5.5) {
                     freshnessPill
+
+                    Button {
+                        HapticsManager.shared.playSelection()
+                        viewModel.showAlertsSheet = true
+                    } label: {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: triggeredCount > 0 ? "bell.badge" : "bell")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(triggeredCount > 0 ? ObsidianTheme.crimson : ObsidianTheme.champagne)
+                                .frame(width: buttonSize, height: buttonSize)
+                                .background(
+                                    Circle()
+                                        .fill(ObsidianTheme.milledGraphite)
+                                        .overlay(
+                                            Circle()
+                                                .strokeBorder(
+                                                    triggeredCount > 0 ? ObsidianTheme.crimson.opacity(0.42) : ObsidianTheme.hairline,
+                                                    lineWidth: 0.55
+                                                )
+                                        )
+                                )
+
+                            if triggeredCount > 0 {
+                                Text("\(min(triggeredCount, 99))")
+                                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Color.white)
+                                    .padding(.horizontal, 4.5)
+                                    .padding(.vertical, 1.5)
+                                    .background(ObsidianTheme.crimson, in: Capsule(style: .continuous))
+                                    .offset(x: 4, y: -4)
+                            }
+                        }
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityLabel(l10n.a11yAlertsButtonLabel)
+                    .accessibilityValue(triggeredCount > 0 ? "\(triggeredCount) \(l10n.alertsTriggeredBadge)" : l10n.alertsArmedBadge)
+                    .accessibilityIdentifier("radar_alerts_button")
 
                     Button {
                         viewModel.cycleThemeMode()
@@ -123,7 +257,7 @@ public struct RadarView: View {
                         Image(systemName: themeToggleIconName)
                             .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(ObsidianTheme.champagne)
-                            .frame(width: 34, height: 34)
+                            .frame(width: buttonSize, height: buttonSize)
                             .background(
                                 Circle()
                                     .fill(ObsidianTheme.milledGraphite)
@@ -151,7 +285,7 @@ public struct RadarView: View {
                                     .foregroundStyle(ObsidianTheme.champagne)
                             }
                         }
-                        .frame(width: 34, height: 34)
+                        .frame(width: buttonSize, height: buttonSize)
                         .background(
                             Circle()
                                 .fill(ObsidianTheme.milledGraphite)
@@ -920,39 +1054,24 @@ public struct RadarView: View {
                     .foregroundStyle(ObsidianTheme.champagne)
             }
 
-            Group {
-                if horizontalSizeClass == .regular {
+            let rowStarts = Array(stride(from: 0, to: metrics.count, by: 2))
+            VStack(spacing: 0) {
+                ForEach(Array(rowStarts.enumerated()), id: \.offset) { rowIdx, start in
+                    if rowIdx > 0 {
+                        HairlineDivider()
+                    }
                     HStack(spacing: 0) {
-                        ForEach(Array(metrics.enumerated()), id: \.element.id) { idx, metric in
-                            if idx > 0 {
-                                HairlineDivider(axis: .vertical)
-                                    .padding(.vertical, 6)
-                            }
-                            breadthMetricCell(metric)
+                        breadthMetricCell(metrics[start])
+                        if start + 1 < metrics.count {
+                            HairlineDivider(axis: .vertical)
+                                .padding(.vertical, 6)
+                            breadthMetricCell(metrics[start + 1])
+                        } else {
+                            Color.clear
+                                .frame(maxWidth: .infinity)
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    let rowStarts = Array(stride(from: 0, to: metrics.count, by: 2))
-                    VStack(spacing: 0) {
-                        ForEach(Array(rowStarts.enumerated()), id: \.offset) { rowIdx, start in
-                            if rowIdx > 0 {
-                                HairlineDivider()
-                            }
-                            HStack(spacing: 0) {
-                                breadthMetricCell(metrics[start])
-                                if start + 1 < metrics.count {
-                                    HairlineDivider(axis: .vertical)
-                                        .padding(.vertical, 6)
-                                    breadthMetricCell(metrics[start + 1])
-                                } else {
-                                    Color.clear
-                                        .frame(maxWidth: .infinity)
-                                }
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
                 }
             }
             .obsidianCard(padding: 0, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
@@ -1039,23 +1158,10 @@ public struct RadarView: View {
                     .foregroundStyle(ObsidianTheme.champagne)
             }
 
-            if horizontalSizeClass == .regular {
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3),
-                    spacing: 12
-                ) {
-                    ForEach(assessment.divergences.prefix(3)) { signal in
-                        DivergenceSignalCard(signal: signal, l10n: l10n) {
-                            viewModel.selectAsset(signal.primaryAsset)
-                        }
-                    }
-                }
-            } else {
-                VStack(spacing: 10) {
-                    ForEach(assessment.divergences.prefix(3)) { signal in
-                        DivergenceSignalCard(signal: signal, l10n: l10n) {
-                            viewModel.selectAsset(signal.primaryAsset)
-                        }
+            VStack(spacing: 10) {
+                ForEach(assessment.divergences.prefix(3)) { signal in
+                    DivergenceSignalCard(signal: signal, l10n: l10n) {
+                        viewModel.selectAsset(signal.primaryAsset)
                     }
                 }
             }

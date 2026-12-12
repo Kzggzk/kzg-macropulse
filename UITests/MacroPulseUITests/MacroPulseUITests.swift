@@ -115,6 +115,64 @@ final class MacroPulseUITests: XCTestCase {
         let kzgToggle = app.descendants(matching: .any)["settings_kzg_toggle"].firstMatch
         scrollUntilVisible(element: kzgToggle, in: app, maxSwipes: 5)
         XCTAssertTrue(kzgToggle.waitForExistence(timeout: 5.0), "KZG Editorial Desk Signature toggle should exist in Settings.")
+
+        // 17 (v1.03): Light Ivory Macro Threshold Watch & Live Alerts Sheet
+        let radarTab = app.tabBars.buttons["雷达"]
+        XCTAssertTrue(radarTab.waitForExistence(timeout: 5.0))
+        radarTab.tap()
+
+        let alertsButton = app.buttons["radar_alerts_button"]
+        XCTAssertTrue(alertsButton.waitForExistence(timeout: 5.0), "Masthead Macro Alerts button should exist on Radar.")
+        alertsButton.tap()
+
+        let closeAlerts = app.buttons["alerts_sheet_close"]
+        XCTAssertTrue(closeAlerts.waitForExistence(timeout: 5.0), "MacroAlertsSheet should present cleanly in Light Ivory mode.")
+        Thread.sleep(forTimeInterval: 0.30)
+        attachScreenshot(app: app, named: "17_v103_alerts_light")
+        closeAlerts.tap()
+    }
+
+    @MainActor
+    func testCaptureV103CompareAndScorecardDark() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestMode", "-UITestChinese", "-UITestDark"]
+        app.launch()
+
+        // 18 (v1.03): Stress Lab Side-by-Side Scenario Comparison (A vs B)
+        let stressTab = app.tabBars.buttons["压力测试"]
+        XCTAssertTrue(stressTab.waitForExistence(timeout: 8.0))
+        stressTab.tap()
+
+        let compareModeButton = app.buttons["stress_mode_compare"]
+        XCTAssertTrue(compareModeButton.waitForExistence(timeout: 5.0), "Stress Lab Compare A vs B mode toggle should exist.")
+        compareModeButton.tap()
+
+        let comparisonDeck = app.descendants(matching: .any)["stress_comparison_deck"].firstMatch
+        XCTAssertTrue(comparisonDeck.waitForExistence(timeout: 5.0), "Scenario Comparison Deck should render immediately in Compare mode.")
+        Thread.sleep(forTimeInterval: 0.35)
+        attachScreenshot(app: app, named: "18_v103_stress_compare_dark")
+
+        // 19 (v1.03): Dual-Page Morning Brief Studio (Page 2 · Attribution & Risk Scorecard)
+        let briefTab = app.tabBars.buttons["简报"]
+        XCTAssertTrue(briefTab.waitForExistence(timeout: 5.0))
+        briefTab.tap()
+
+        let scorecardPageBtn = app.buttons["brief_page_scorecard"]
+        scrollUntilVisible(element: scorecardPageBtn, in: app, maxSwipes: 4)
+        XCTAssertTrue(scorecardPageBtn.waitForExistence(timeout: 5.0), "Brief Studio should expose Page 2 Attribution & Risk Scorecard toggle.")
+        scorecardPageBtn.tap()
+        Thread.sleep(forTimeInterval: 0.35)
+
+        let previewButton = app.buttons["brief_preview_button"]
+        scrollUntilVisible(element: previewButton, in: app, maxSwipes: 5)
+        XCTAssertTrue(previewButton.waitForExistence(timeout: 5.0))
+        previewButton.tap()
+
+        let closePoster = app.buttons["brief_preview_close"]
+        XCTAssertTrue(closePoster.waitForExistence(timeout: 5.0), "Full Poster Preview sheet should render Page 2 Scorecard cleanly.")
+        Thread.sleep(forTimeInterval: 0.35)
+        attachScreenshot(app: app, named: "19_v103_brief_scorecard_dark")
+        closePoster.tap()
     }
 
     @MainActor

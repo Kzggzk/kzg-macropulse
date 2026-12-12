@@ -1,6 +1,6 @@
-MacroPulse 1.02 — Institutional Upgrade:
+MacroPulse 1.03 — Institutional Terminal Evolution:
 
-• 16 Global Benchmarks: Added US3M, TLT, HYG, Dr. Copper, USD/JPY & ETH with 10Y–3M curve slope, credit breadth & yen carry signals.
-• Dual Swiss Themes: Switch between Carbon Obsidian Dark and Museum Ivory Light with one tap.
-• 6-Size Widgets: Enriched Home (Small/Medium/Large) & Lock Screen (Circular/Rect/Inline) live widgets.
-• Interactive 30D Compass & ±1σ Bands: Scrub historical regime checkpoints, view 4-quadrant asset playbooks, replay historical crises & toggle KZG Monograph Briefs.
+• Side-by-Side Scenario Comparison (A vs B): Compare any two macro crises, presets, or live fader shocks head-to-head with portfolio spread deltas, asymmetric hedge callouts & a 16-asset divergence chart.
+• Macro Threshold Watch & Live Alerts: Monitor 5 institutional triggers (VIX, US10Y, 10Y–3M Curve Inversion, USD/JPY, Macro Stress) or add custom watches across all 16 benchmarks.
+• Interactive Widget Deep-Links: Tap Home Screen Medium & Large widget benchmarks, stress badges, or alerts to jump directly into the exact screen.
+• Dual-Page Morning Brief & iPad Command Deck: Export Page 2 Attribution & Risk Scorecards (1080×1350) and enjoy a persistent 2-column iPad workspace.

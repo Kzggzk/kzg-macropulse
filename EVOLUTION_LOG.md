@@ -81,3 +81,18 @@
 1. **Dual-Scenario Compare Mode (A vs B)** inside `StressLabView` for side-by-side 16-asset & educational-mix resilience comparison.
 2. **iPad Persistent Master-Detail Command Deck** eliminating modal context-switching on regular-width screens.
 3. **Section-Aware Deep-Links on Large & Medium Widgets** opening the exact tapped benchmark or catalyst directly.
+
+---
+
+## `v1.03` (Build `#22` · 2026-12-12) — RPI Cycle 3: Scenario Comparison (A vs B), Macro Threshold Watch, Widget Deep-Links, Dual-Page Brief & iPad Command Deck
+- **Prior Release Proof**: `v1.02` (`Build #21`, Submission `cb6df67d-dd92-48f2-a145-cec34034366f`) passed Apple Review on the **first try in <12 hours** (`READY_FOR_DISTRIBUTION`, 0 clicks, \$0 Public-Repo `macos-15` CI).
+- **Shipped User-Visible & Logic Leaps (`v1.03`)**:
+  1. **Side-by-Side Scenario Comparison (`Sources/Engine/ScenarioComparisonEngine.swift` + `StressLabView`)**: Compare any 2 crises, presets, saved scenarios, or live faders head-to-head with Portfolio Mix spread `Δ`, Asymmetric Hedge callout, and 16-asset divergence bars sorted by spread magnitude.
+  2. **Macro Threshold Watch & Live Alerts (`Shared/Engine/MacroAlertEngine.swift` + `Sources/Views/MacroAlertsSheet.swift` + `RadarView`)**: 5 institutional default triggers (`VIX ≥ 22`, `US10Y ≥ 5.00%`, `10Y–3M ≤ 0 bps`, `USD/JPY ≥ 160`, `Stress ≥ 75`) + custom user watches across all 16 benchmarks, local persistence, Masthead bell badge, and compact triggered watch strip.
+  3. **Interactive Widget Deep-Links (`Widget/MacroPulseWidget.swift` + `MacroPulseViewModel`)**: Section-aware `Link(destination:)` targets inside `.systemMedium` and `.systemLarge` widgets routing directly to `macropulse://asset/<ticker>`, `macropulse://stress/compare`, `macropulse://alerts`, and `macropulse://brief/scorecard`.
+  4. **Dual-Page Executive Morning Brief Studio (`BriefPosterView`)**: Adds Page 2 (**Regime Attribution & Risk Scorecard**, `1080×1350`, all 3 museum themes + optional KZG Seal) showing factor drivers, closest flip triggers, next catalyst shock, and active threshold watch status.
+  5. **iPad Adaptive 2-Column Command Deck (`RadarView`)**: Regular-width iPad layouts display the Compass + Triad + Breadth + Divergences on the left alongside the 16-benchmark grid/heatmap on the right.
+- **Zero-Cost Continuous Auto-Release Architecture**:
+  - Public `Kzggzk/kzg-macropulse` repo delivers \$0 unlimited `macos-15` Xcode 26.3 testing + TestFlight signing with zero credentials in source (all signing assets isolated in GitHub Secrets).
+  - Pre-staged `v1.03` `VALID` Build `#22` in Apple TestFlight paired with Singapore 365×24 Watchdog (`auto_release_enabled: true`) automatically triggers `auto_release_asc.py --confirm` the exact minute the 72-hour anti-abuse window opens (`2026-12-15 01:30 CST`).
+

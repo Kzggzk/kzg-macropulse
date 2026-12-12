@@ -27,40 +27,46 @@ public struct StressLabView: View {
                             .frame(height: 0)
                             .id("stress_lab_top")
                         headerRow
-                        scenarioPresetsStrip
-                        historicalCrisesStrip
-                        if !viewModel.savedScenarios.isEmpty {
-                            savedScenariosStrip
-                        }
-                        if let catalystTitle = viewModel.activeCatalystTitle {
-                            activeCatalystBanner(
-                                title: catalystTitle,
-                                rationale: viewModel.activeCatalystRationale
-                            )
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                        }
-                        if horizontalSizeClass == .regular {
-                            HStack(alignment: .top, spacing: 16) {
-                                shockSlidersCard
-                                    .frame(maxWidth: .infinity)
-                                VStack(spacing: 16) {
-                                    regimeTransitionCard
-                                    educationalMixSimulatorCard
-                                }
-                                .frame(maxWidth: .infinity)
-                            }
-                            HStack(alignment: .top, spacing: 16) {
-                                impulseBarChartCard
-                                    .frame(maxWidth: .infinity)
-                                correlationMatrixCard
-                                    .frame(maxWidth: .infinity)
-                            }
+                        stressModeSegmentedBar
+                        if viewModel.isCompareModeEnabled {
+                            scenarioComparisonDeck
+                                .transition(.opacity)
                         } else {
-                            shockSlidersCard
-                            regimeTransitionCard
-                            impulseBarChartCard
-                            educationalMixSimulatorCard
-                            correlationMatrixCard
+                            scenarioPresetsStrip
+                            historicalCrisesStrip
+                            if !viewModel.savedScenarios.isEmpty {
+                                savedScenariosStrip
+                            }
+                            if let catalystTitle = viewModel.activeCatalystTitle {
+                                activeCatalystBanner(
+                                    title: catalystTitle,
+                                    rationale: viewModel.activeCatalystRationale
+                                )
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
+                            if horizontalSizeClass == .regular {
+                                HStack(alignment: .top, spacing: 16) {
+                                    shockSlidersCard
+                                        .frame(maxWidth: .infinity)
+                                    VStack(spacing: 16) {
+                                        regimeTransitionCard
+                                        educationalMixSimulatorCard
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                }
+                                HStack(alignment: .top, spacing: 16) {
+                                    impulseBarChartCard
+                                        .frame(maxWidth: .infinity)
+                                    correlationMatrixCard
+                                        .frame(maxWidth: .infinity)
+                                }
+                            } else {
+                                shockSlidersCard
+                                regimeTransitionCard
+                                impulseBarChartCard
+                                educationalMixSimulatorCard
+                                correlationMatrixCard
+                            }
                         }
                         educationalDisclaimerCard
                     }
@@ -182,6 +188,590 @@ public struct StressLabView: View {
             .buttonStyle(NoDimPillButtonStyle())
             .disabled(viewModel.shocks.isNeutral)
             .accessibilityIdentifier("stress_reset_button")
+        }
+    }
+
+    // MARK: - v1.03 Stress Mode Segmented Bar (Single Shock ⇄ Compare A vs B)
+
+    private var stressModeSegmentedBar: some View {
+        HStack(spacing: 4) {
+            stressModeButton(
+                title: l10n.stressModeSingle,
+                icon: "slider.horizontal.3",
+                isSelected: !viewModel.isCompareModeEnabled,
+                identifier: "stress_mode_single"
+            ) {
+                viewModel.setCompareMode(false)
+            }
+
+            stressModeButton(
+                title: l10n.stressModeCompare,
+                icon: "arrow.left.arrow.right",
+                isSelected: viewModel.isCompareModeEnabled,
+                identifier: "stress_mode_compare"
+            ) {
+                viewModel.setCompareMode(true)
+            }
+        }
+        .padding(3.5)
+        .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.55)
+        )
+    }
+
+    private func stressModeButton(
+        title: String,
+        icon: String,
+        isSelected: Bool,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5.5) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
+            }
+            .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(isSelected ? ObsidianTheme.champagne : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: - v1.03 Scenario Comparison Deck (A vs B)
+
+    private var scenarioComparisonDeck: some View {
+        let comparison = viewModel.scenarioComparison
+        let options = viewModel.comparisonOptions
+
+        return Group {
+            if horizontalSizeClass == .regular {
+                HStack(alignment: .top, spacing: 18) {
+                    VStack(spacing: 16) {
+                        comparisonSelectorsCard(options: options)
+                        comparisonRegimeResilienceCard(comparison: comparison)
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    comparisonDivergenceChartCard(comparison: comparison)
+                        .frame(maxWidth: .infinity)
+                }
+            } else {
+                VStack(spacing: 16) {
+                    comparisonSelectorsCard(options: options)
+                    comparisonRegimeResilienceCard(comparison: comparison)
+                    comparisonDivergenceChartCard(comparison: comparison)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stress_comparison_deck")
+    }
+
+    private func comparisonSelectorsCard(options: [ComparisonScenarioOption]) -> some View {
+        let isLivePinnedA = viewModel.compareScenarioAID == ScenarioComparisonEngine.currentFadersOptionID
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(l10n.compareHeaderTitle)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(0.95)
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+
+                Spacer(minLength: 4)
+
+                Button {
+                    viewModel.pinCurrentShocksToCompareA()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "pin.fill")
+                            .font(.system(size: 8.5, weight: .semibold))
+                        Text(l10n.comparePinLiveToA)
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(isLivePinnedA ? ObsidianTheme.champagneInk : ObsidianTheme.champagne)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4.5)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(isLivePinnedA ? ObsidianTheme.champagne : ObsidianTheme.champagne.opacity(0.10))
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
+                    )
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityIdentifier("stress_compare_pin_a")
+            }
+
+            // Scenario A (Champagne Gold)
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 5.5) {
+                    Circle()
+                        .fill(ObsidianTheme.champagne)
+                        .frame(width: 6, height: 6)
+                    Text(l10n.compareScenarioALabel)
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .tracking(0.85)
+                        .foregroundStyle(ObsidianTheme.champagne)
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        ForEach(options) { option in
+                            let isSelected = viewModel.compareScenarioAID == option.id
+                            comparisonOptionPill(
+                                option: option,
+                                accent: ObsidianTheme.champagne,
+                                isSelected: isSelected,
+                                identifier: "compare_a_\(option.id)"
+                            ) {
+                                viewModel.selectCompareScenarioA(option.id)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 1)
+                }
+            }
+
+            HairlineDivider()
+
+            // Scenario B (Ice Cyan)
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 5.5) {
+                    Circle()
+                        .fill(ObsidianTheme.cyan)
+                        .frame(width: 6, height: 6)
+                    Text(l10n.compareScenarioBLabel)
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .tracking(0.85)
+                        .foregroundStyle(ObsidianTheme.cyan)
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        ForEach(options) { option in
+                            let isSelected = viewModel.compareScenarioBID == option.id
+                            comparisonOptionPill(
+                                option: option,
+                                accent: ObsidianTheme.cyan,
+                                isSelected: isSelected,
+                                identifier: "compare_b_\(option.id)"
+                            ) {
+                                viewModel.selectCompareScenarioB(option.id)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 1)
+                }
+            }
+        }
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    private func comparisonOptionPill(
+        option: ComparisonScenarioOption,
+        accent: Color,
+        isSelected: Bool,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(option.shortCode)
+                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(isSelected ? ObsidianTheme.champagneInk.opacity(0.82) : accent)
+                Text(option.title(isChinese: l10n.isChinese))
+                    .font(.system(size: 11, weight: .semibold, design: .default))
+                    .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 10.5)
+            .padding(.vertical, 6.5)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(isSelected ? accent : ObsidianTheme.anodizedSlate)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(isSelected ? accent : ObsidianTheme.hairline, lineWidth: 0.55)
+            )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func comparisonRegimeResilienceCard(comparison: ScenarioComparisonResult) -> some View {
+        let spreadColor = ObsidianTheme.deltaColor(comparison.portfolioDeltaBMinusA)
+        let stressDelta = comparison.stressDeltaBMinusA
+        let liqDelta = comparison.liquidityDeltaBMinusA
+
+        return VStack(alignment: .leading, spacing: 14) {
+            // Side-by-side Scenario A vs Scenario B columns
+            HStack(alignment: .top, spacing: 0) {
+                comparisonSideColumn(
+                    tag: "A",
+                    accent: ObsidianTheme.champagne,
+                    option: comparison.scenarioA,
+                    simulation: comparison.simA,
+                    mix: comparison.mixA
+                )
+
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 4)
+
+                comparisonSideColumn(
+                    tag: "B",
+                    accent: ObsidianTheme.cyan,
+                    option: comparison.scenarioB,
+                    simulation: comparison.simB,
+                    mix: comparison.mixB
+                )
+            }
+            .fixedSize(horizontal: false, vertical: true)
+
+            HairlineDivider()
+
+            // Portfolio Spread Δ & Macro Score Deltas
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(l10n.comparePortfolioSpread)
+                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                        .tracking(0.65)
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+
+                    Text(MacroFormatting.signedPercent(comparison.portfolioDeltaBMinusA, decimals: 1))
+                        .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(spreadColor)
+                        .contentTransition(.numericText())
+                }
+
+                Spacer(minLength: 6)
+
+                VStack(alignment: .trailing, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(l10n.isChinese ? "压力 Δ \(String(format: "%+d", stressDelta))" : "STR Δ \(String(format: "%+d", stressDelta))")
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(stressDelta == 0 ? ObsidianTheme.textSecondary : (stressDelta > 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+
+                        Text(l10n.isChinese ? "流动 Δ \(String(format: "%+d", liqDelta))" : "LIQ Δ \(String(format: "%+d", liqDelta))")
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(liqDelta == 0 ? ObsidianTheme.textSecondary : (liqDelta > 0 ? ObsidianTheme.emerald : ObsidianTheme.champagne))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+                    }
+
+                    if let hedge = comparison.asymmetricHedgeAsset {
+                        Button {
+                            viewModel.selectAsset(hedge)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "shield.checkered")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                Text("\(l10n.compareAsymmetricHedge): \(hedge.shortTicker)")
+                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .lineLimit(1)
+                                Image(systemName: "arrow.up.right")
+                                    .font(.system(size: 8, weight: .semibold))
+                            }
+                            .foregroundStyle(ObsidianTheme.emerald)
+                            .padding(.horizontal, 8.5)
+                            .padding(.vertical, 4)
+                            .background(ObsidianTheme.emerald.opacity(0.11), in: Capsule(style: .continuous))
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(ObsidianTheme.emerald.opacity(0.28), lineWidth: 0.5)
+                            )
+                        }
+                        .buttonStyle(NoDimPillButtonStyle())
+                    }
+                }
+            }
+
+            HairlineDivider()
+
+            // Bilingual Editorial Takeaway
+            Text(comparison.summary(isChinese: l10n.isChinese))
+                .font(ObsidianTypography.editorialBody)
+                .lineSpacing(3.2)
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .obsidianCard(
+            padding: 16,
+            cornerRadius: 20,
+            accentBorder: ObsidianTheme.champagneHairline,
+            background: ObsidianTheme.milledGraphite
+        )
+    }
+
+    private func comparisonSideColumn(
+        tag: String,
+        accent: Color,
+        option: ComparisonScenarioOption,
+        simulation: StressSimulationResult,
+        mix: EducationalMixSensitivityResult
+    ) -> some View {
+        let regime = simulation.projectedRegime.regime
+        let regimeColor = ObsidianTheme.regimeColor(regime)
+        let stressVal = Int(simulation.projectedRegime.stressScore.rounded())
+        let liqVal = Int(simulation.projectedRegime.liquidityScore.rounded())
+        let growthVal = Int(simulation.projectedRegime.growthScore.rounded())
+        let mixPct = mix.totalImpactPercent
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Text(tag)
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.champagneInk)
+                    .frame(width: 17, height: 17)
+                    .background(accent, in: Circle())
+                Text(option.title(isChinese: l10n.isChinese))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.76)
+            }
+
+            // Regime pill
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(regimeColor)
+                    .frame(width: 5, height: 5)
+                Text(l10n.regimeShortTag(regime))
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(regimeColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.76)
+            }
+            .padding(.horizontal, 7.5)
+            .padding(.vertical, 3.5)
+            .background(regimeColor.opacity(0.11), in: Capsule(style: .continuous))
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(regimeColor.opacity(0.24), lineWidth: 0.5)
+            )
+
+            // Mix Impact KPI
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text(l10n.mixEstimatedImpactLabel)
+                    .font(.system(size: 8, weight: .medium, design: .monospaced))
+                    .tracking(0.5)
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                Text(MacroFormatting.signedPercent(mixPct, decimals: 1))
+                    .font(.system(size: 18, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.deltaColor(mixPct))
+                    .contentTransition(.numericText())
+            }
+
+            // Compact score telemetry
+            HStack(spacing: 8) {
+                Text("\(l10n.isChinese ? "压力" : "STR") \(stressVal)")
+                    .foregroundStyle(stressVal >= 58 ? ObsidianTheme.crimson : ObsidianTheme.textSecondary)
+                Text("\(l10n.isChinese ? "流动" : "LIQ") \(liqVal)")
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                Text("\(l10n.isChinese ? "增长" : "GRW") \(String(format: "%+d", growthVal))")
+                    .foregroundStyle(ObsidianTheme.textMuted)
+            }
+            .font(.system(size: 9, weight: .medium, design: .monospaced))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.74)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+    }
+
+    private func comparisonDivergenceChartCard(comparison: ScenarioComparisonResult) -> some View {
+        let deltas = comparison.assetDeltas
+        let maxAbsImpact = max(
+            deltas.flatMap { [abs($0.impactA), abs($0.impactB)] }.max() ?? 1.0,
+            2.5
+        )
+
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(l10n.compareDivergenceChartTitle)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(0.95)
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 4)
+                    Text("\(deltas.count) \(l10n.benchmarksLabel)")
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.champagne)
+                }
+
+                Text(l10n.compareDivergenceSubtitle)
+                    .font(.system(size: 10.5, weight: .regular))
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+            }
+
+            // Compact Color Legend + Column Headers
+            HStack(spacing: 10) {
+                HStack(spacing: 4.5) {
+                    Capsule(style: .continuous)
+                        .fill(ObsidianTheme.champagne)
+                        .frame(width: 10, height: 3.5)
+                    Text("A · \(comparison.scenarioA.shortCode)")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .lineLimit(1)
+                }
+
+                HStack(spacing: 4.5) {
+                    Capsule(style: .continuous)
+                        .fill(ObsidianTheme.cyan)
+                        .frame(width: 10, height: 3.5)
+                    Text("B · \(comparison.scenarioB.shortCode)")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.cyan)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+
+                Text("Δ (B−A)")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textMuted)
+            }
+
+            HairlineDivider()
+
+            VStack(spacing: 0) {
+                ForEach(Array(deltas.enumerated()), id: \.element.id) { idx, item in
+                    if idx > 0 {
+                        HairlineDivider()
+                    }
+                    divergenceAssetRow(item: item, maxAbsImpact: maxAbsImpact)
+                }
+            }
+        }
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    private func divergenceAssetRow(
+        item: AssetComparisonDelta,
+        maxAbsImpact: Double
+    ) -> some View {
+        Button {
+            viewModel.selectAsset(item.asset)
+        } label: {
+            HStack(alignment: .center, spacing: 8) {
+                // Asset Ticker
+                Text(item.asset.shortTicker)
+                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: 46, alignment: .leading)
+
+                // Dual Diverging Bars (Scenario A Champagne + Scenario B Ice Cyan)
+                VStack(spacing: 5) {
+                    dualBarLine(
+                        value: item.impactA,
+                        maxAbs: maxAbsImpact,
+                        barColor: ObsidianTheme.champagne
+                    )
+                    dualBarLine(
+                        value: item.impactB,
+                        maxAbs: maxAbsImpact,
+                        barColor: ObsidianTheme.cyan
+                    )
+                }
+                .frame(maxWidth: .infinity)
+
+                // Right-aligned Δ Spread (B - A)
+                Text(MacroFormatting.signedPercent(item.spreadBMinusA, decimals: 1))
+                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.deltaColor(item.spreadBMinusA))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(width: 52, alignment: .trailing)
+            }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            "\(item.asset.shortTicker): A \(MacroFormatting.signedPercent(item.impactA, decimals: 1)), B \(MacroFormatting.signedPercent(item.impactB, decimals: 1)), \(l10n.isChinese ? "差值" : "Spread") \(MacroFormatting.signedPercent(item.spreadBMinusA, decimals: 1))"
+        )
+    }
+
+    private func dualBarLine(
+        value: Double,
+        maxAbs: Double,
+        barColor: Color
+    ) -> some View {
+        let clampedFrac = min(max(abs(value) / maxAbs, 0.0), 1.0)
+        return HStack(spacing: 6) {
+            GeometryReader { geo in
+                let totalW = max(geo.size.width, 16)
+                let halfW = totalW * 0.5
+                let barW = abs(value) < 0.05 ? 2.0 : max(halfW * CGFloat(clampedFrac), 3.0)
+                let offsetX = value >= 0 ? halfW : (halfW - barW)
+
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(ObsidianTheme.anodizedSlate)
+                        .frame(height: 4.5)
+
+                    Capsule(style: .continuous)
+                        .fill(abs(value) < 0.05 ? ObsidianTheme.textMuted.opacity(0.45) : barColor)
+                        .frame(width: barW, height: 4.5)
+                        .offset(x: offsetX)
+
+                    Rectangle()
+                        .fill(ObsidianTheme.hairlineStrong)
+                        .frame(width: 0.75, height: 8)
+                        .offset(x: halfW - 0.375)
+                }
+                .frame(maxHeight: .infinity, alignment: .center)
+            }
+            .frame(height: 11)
+
+            Text(MacroFormatting.signedPercent(value, decimals: 1))
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(abs(value) < 0.05 ? ObsidianTheme.textMuted : barColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(width: 46, alignment: .trailing)
         }
     }
 

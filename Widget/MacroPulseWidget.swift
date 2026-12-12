@@ -154,6 +154,23 @@ private enum WidgetLanguageResolver {
     }
 }
 
+private enum WidgetDeepLink {
+    static func url(_ raw: String) -> URL? {
+        URL(string: raw)
+    }
+
+    static var radar: URL? { url("macropulse://radar") }
+    static var stress: URL? { url("macropulse://stress") }
+    static var stressCompare: URL? { url("macropulse://stress/compare") }
+    static var alerts: URL? { url("macropulse://alerts") }
+    static var calendar: URL? { url("macropulse://calendar") }
+    static var brief: URL? { url("macropulse://brief") }
+
+    static func asset(_ asset: MacroAssetID) -> URL? {
+        url("macropulse://asset/\(asset.shortTicker)")
+    }
+}
+
 private final class WidgetCompletionBox<Value>: @unchecked Sendable {
     let handler: (Value) -> Void
 
@@ -169,6 +186,8 @@ public struct MacroPulseWidgetEntry: TimelineEntry, Sendable {
     public let isChinese: Bool
     public let themeModeRaw: String?
     public let kzgSignatureEnabled: Bool
+    public let triggeredAlertCount: Int
+    public let topAlertText: String?
 
     public init(
         date: Date,
@@ -176,7 +195,9 @@ public struct MacroPulseWidgetEntry: TimelineEntry, Sendable {
         assessment: RegimeAssessment,
         isChinese: Bool,
         themeModeRaw: String? = nil,
-        kzgSignatureEnabled: Bool = true
+        kzgSignatureEnabled: Bool = true,
+        triggeredAlertCount: Int = 0,
+        topAlertText: String? = nil
     ) {
         self.date = date
         self.snapshot = snapshot
@@ -184,17 +205,47 @@ public struct MacroPulseWidgetEntry: TimelineEntry, Sendable {
         self.isChinese = isChinese
         self.themeModeRaw = themeModeRaw
         self.kzgSignatureEnabled = kzgSignatureEnabled
+        self.triggeredAlertCount = triggeredAlertCount
+        self.topAlertText = topAlertText
     }
 }
 
 public struct MacroPulseTimelineProvider: TimelineProvider {
     public init() {}
 
+    private static func makeEntry(
+        date: Date,
+        snapshot: MarketSnapshot,
+        assessment: RegimeAssessment,
+        isChinese: Bool,
+        themeModeRaw: String?,
+        kzgSignatureEnabled: Bool
+    ) -> MacroPulseWidgetEntry {
+        let triggered = MacroAlertEngine.triggeredAlerts(
+            rules: MacroAlertStore.load(),
+            snapshot: snapshot,
+            assessment: assessment
+        )
+        let topAlertText: String? = triggered.first.map { alert in
+            "\(alert.rule.metric.shortCode) \(alert.formattedCurrent) \(alert.rule.direction.symbol) \(alert.formattedThreshold)"
+        }
+        return MacroPulseWidgetEntry(
+            date: date,
+            snapshot: snapshot,
+            assessment: assessment,
+            isChinese: isChinese,
+            themeModeRaw: themeModeRaw,
+            kzgSignatureEnabled: kzgSignatureEnabled,
+            triggeredAlertCount: triggered.count,
+            topAlertText: topAlertText
+        )
+    }
+
     public func placeholder(in context: Context) -> MacroPulseWidgetEntry {
         let now = Date()
         let snapshot = SnapshotStore.baselineSnapshot(now: now)
         let assessment = RegimeEngine.evaluate(snapshot: snapshot, now: now)
-        return MacroPulseWidgetEntry(
+        return Self.makeEntry(
             date: now,
             snapshot: snapshot,
             assessment: assessment,
@@ -208,7 +259,7 @@ public struct MacroPulseTimelineProvider: TimelineProvider {
         let now = Date()
         let snapshot = SnapshotStore.loadInitialSnapshot(now: now)
         let assessment = RegimeEngine.evaluate(snapshot: snapshot, now: now)
-        let entry = MacroPulseWidgetEntry(
+        let entry = Self.makeEntry(
             date: now,
             snapshot: snapshot,
             assessment: assessment,
@@ -228,7 +279,7 @@ public struct MacroPulseTimelineProvider: TimelineProvider {
 
         if context.isPreview {
             let now = Date()
-            let entry = MacroPulseWidgetEntry(
+            let entry = Self.makeEntry(
                 date: now,
                 snapshot: fallback,
                 assessment: RegimeEngine.evaluate(snapshot: fallback, now: now),
@@ -245,7 +296,7 @@ public struct MacroPulseTimelineProvider: TimelineProvider {
             let service = MacroDataService()
             let fresh = await service.fetchLiveSnapshot(fallbackSnapshot: fallback)
             let now = Date()
-            let entry = MacroPulseWidgetEntry(
+            let entry = Self.makeEntry(
                 date: now,
                 snapshot: fresh,
                 assessment: RegimeEngine.evaluate(snapshot: fresh, now: now),
@@ -323,6 +374,21 @@ public struct MacroPulseWidgetEntryView: View {
         return "\(sign)\(rounded)bp"
     }
 
+    @ViewBuilder
+    private func deepLink<Content: View>(
+        to destination: URL?,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        if let destination {
+            Link(destination: destination) {
+                content()
+            }
+            .buttonStyle(.plain)
+        } else {
+            content()
+        }
+    }
+
     public var body: some View {
         Group {
             switch family {
@@ -342,7 +408,6 @@ public struct MacroPulseWidgetEntryView: View {
                 smallWidgetView
             }
         }
-        .widgetURL(URL(string: "macropulse://radar"))
     }
 
     // MARK: - 1. Lock Screen Accessory Circular (Sculptural Chronograph Stress Gauge Ring)
@@ -386,6 +451,7 @@ public struct MacroPulseWidgetEntryView: View {
         .containerBackground(for: .widget) {
             Color.clear
         }
+        .widgetURL(WidgetDeepLink.radar)
     }
 
     // MARK: - 2. Lock Screen Accessory Rectangular (3-Row Institutional Telemetry Strip)
@@ -446,6 +512,7 @@ public struct MacroPulseWidgetEntryView: View {
         .containerBackground(for: .widget) {
             Color.clear
         }
+        .widgetURL(WidgetDeepLink.radar)
     }
 
     // MARK: - 3. Lock Screen Accessory Inline (Ticker Above Clock)
@@ -462,6 +529,7 @@ public struct MacroPulseWidgetEntryView: View {
             .containerBackground(for: .widget) {
                 Color.clear
             }
+            .widgetURL(WidgetDeepLink.radar)
     }
 
     // MARK: - 4. Home Screen Small (Engraved Compass + 10Y / VIX / SPX + KZG Mark)
@@ -486,7 +554,27 @@ public struct MacroPulseWidgetEntryView: View {
 
                 Spacer(minLength: 2)
 
-                if entry.kzgSignatureEnabled {
+                if entry.triggeredAlertCount > 0 {
+                    HStack(spacing: 2.5) {
+                        Circle()
+                            .fill(palette.crimson)
+                            .frame(width: 4.5, height: 4.5)
+                        Text("\(entry.triggeredAlertCount)")
+                            .font(.system(size: 7.4, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.crimson)
+                    }
+                    .padding(.horizontal, 4.5)
+                    .padding(.vertical, 1.5)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(palette.crimson.opacity(palette.isLight ? 0.12 : 0.16))
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(palette.crimson.opacity(0.35), lineWidth: 0.5)
+                            )
+                    )
+                } else if entry.kzgSignatureEnabled {
                     kzgMicroHallmark
                 } else {
                     Text(entry.snapshot.freshness.isLiveAny ? (entry.isChinese ? "实时" : "LIVE") : (entry.isChinese ? "快照" : "SYNC"))
@@ -544,6 +632,7 @@ public struct MacroPulseWidgetEntryView: View {
         .containerBackground(for: .widget) {
             widgetBackground(radialCenter: .topTrailing, endRadius: 125)
         }
+        .widgetURL(entry.triggeredAlertCount > 0 ? WidgetDeepLink.alerts : WidgetDeepLink.radar)
     }
 
     // MARK: - 5. Home Screen Medium (Dual-Pane Institutional Deck + 10Y-3M Curve Pill)
@@ -632,7 +721,9 @@ public struct MacroPulseWidgetEntryView: View {
                 }
 
                 ForEach(benchmarks) { asset in
-                    compactRow(label: asset.shortTicker, quote: quote(asset))
+                    deepLink(to: WidgetDeepLink.asset(asset)) {
+                        compactRow(label: asset.shortTicker, quote: quote(asset))
+                    }
                 }
 
                 HStack(spacing: 4) {
@@ -660,29 +751,36 @@ public struct MacroPulseWidgetEntryView: View {
         .containerBackground(for: .widget) {
             widgetBackground(radialCenter: .topLeading, endRadius: 210)
         }
+        .widgetURL(WidgetDeepLink.radar)
     }
 
     // MARK: - 6. Home Screen Large (Full Institutional Command Deck Widget)
 
     private var largeWidgetView: some View {
-        let matrixAssets: [MacroAssetID] = [.us10y, .dxy, .vix, .gold, .ndx, .btc]
+        VStack(alignment: .leading, spacing: 9) {
+            largeHeaderSection
+
+            Rectangle()
+                .fill(palette.hairline)
+                .frame(height: 0.5)
+
+            largeTriadSection
+            largeBreadthSection
+            largeMatrixSection
+            largeFooterSection
+        }
+        .padding(14)
+        .containerBackground(for: .widget) {
+            widgetBackground(radialCenter: .topTrailing, endRadius: 260)
+        }
+        .widgetURL(WidgetDeepLink.radar)
+    }
+
+    private var largeHeaderSection: some View {
         let qCode = quadrantCode(entry.assessment.regime)
         let confPct = Int(entry.assessment.confidence.rounded())
-        let hygQuote = quote(.hyg)
-        let spreadBps = curveSpreadBps
-        let spreadColor: Color = spreadBps < 0 ? palette.crimson : (spreadBps < 25 ? palette.champagne : palette.emerald)
-        let hygColor = palette.deltaColor(hygQuote.change1D)
-        let topDiv = entry.assessment.divergences.first
 
-        let curveBreadthValue = entry.assessment.breadthMetrics.first(where: { $0.linkedAsset == .us3m })?.valueText
-            ?? compactCurveSpreadText(spreadBps)
-        let curveBreadthStatus = entry.assessment.breadthMetrics.first(where: { $0.linkedAsset == .us3m })?.status(isChinese: entry.isChinese)
-            ?? (spreadBps < 0 ? (entry.isChinese ? "倒挂" : "Inverted") : (entry.isChinese ? "陡峭" : "Steep"))
-        let hygBreadthStatus = entry.assessment.breadthMetrics.first(where: { $0.linkedAsset == .hyg })?.status(isChinese: entry.isChinese)
-            ?? MacroFormatting.primaryDelta(for: hygQuote)
-
-        return VStack(alignment: .leading, spacing: 9) {
-            // Top Masthead + 4-Quadrant Horological Compass
+        return deepLink(to: WidgetDeepLink.radar) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
@@ -735,35 +833,34 @@ public struct MacroPulseWidgetEntryView: View {
                 miniCompass
                     .frame(width: 60, height: 60)
             }
+        }
+    }
+
+    private var largeTriadSection: some View {
+        HStack(spacing: 0) {
+            largeTriadColumn(
+                label: entry.isChinese ? "流动性" : "LIQUIDITY",
+                valueText: "\(Int(entry.assessment.liquidityScore.rounded()))",
+                progress: min(max(entry.assessment.liquidityScore / 100.0, 0.0), 1.0),
+                tint: entry.assessment.liquidityScore >= 50 ? palette.emerald : palette.crimson
+            )
 
             Rectangle()
                 .fill(palette.hairline)
-                .frame(height: 0.5)
+                .frame(width: 0.5, height: 34)
 
-            // Middle 3-Column Triad Ledger (Liquidity / Growth / Stress)
-            HStack(spacing: 0) {
-                largeTriadColumn(
-                    label: entry.isChinese ? "流动性" : "LIQUIDITY",
-                    valueText: "\(Int(entry.assessment.liquidityScore.rounded()))",
-                    progress: min(max(entry.assessment.liquidityScore / 100.0, 0.0), 1.0),
-                    tint: entry.assessment.liquidityScore >= 50 ? palette.emerald : palette.crimson
-                )
+            largeTriadColumn(
+                label: entry.isChinese ? "增长动能" : "GROWTH",
+                valueText: signedInt(entry.assessment.growthScore),
+                progress: min(max((entry.assessment.growthScore + 100.0) / 200.0, 0.0), 1.0),
+                tint: entry.assessment.growthScore >= 0 ? palette.emerald : palette.champagne
+            )
 
-                Rectangle()
-                    .fill(palette.hairline)
-                    .frame(width: 0.5, height: 34)
+            Rectangle()
+                .fill(palette.hairline)
+                .frame(width: 0.5, height: 34)
 
-                largeTriadColumn(
-                    label: entry.isChinese ? "增长动能" : "GROWTH",
-                    valueText: signedInt(entry.assessment.growthScore),
-                    progress: min(max((entry.assessment.growthScore + 100.0) / 200.0, 0.0), 1.0),
-                    tint: entry.assessment.growthScore >= 0 ? palette.emerald : palette.champagne
-                )
-
-                Rectangle()
-                    .fill(palette.hairline)
-                    .frame(width: 0.5, height: 34)
-
+            deepLink(to: WidgetDeepLink.stressCompare) {
                 largeTriadColumn(
                     label: entry.isChinese ? "压力指数" : "STRESS",
                     valueText: "\(Int(entry.assessment.stressScore.rounded()))",
@@ -771,8 +868,24 @@ public struct MacroPulseWidgetEntryView: View {
                     tint: entry.assessment.stressScore >= 60 ? palette.crimson : (entry.assessment.stressScore >= 38 ? palette.champagne : palette.emerald)
                 )
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
 
-            // 10Y-3M Yield Curve & HYG Credit Breadth Strip
+    private var largeBreadthSection: some View {
+        let hygQuote = quote(.hyg)
+        let spreadBps = curveSpreadBps
+        let spreadColor: Color = spreadBps < 0 ? palette.crimson : (spreadBps < 25 ? palette.champagne : palette.emerald)
+        let hygColor = palette.deltaColor(hygQuote.change1D)
+
+        let curveBreadthValue = entry.assessment.breadthMetrics.first(where: { $0.linkedAsset == .us3m })?.valueText
+            ?? compactCurveSpreadText(spreadBps)
+        let curveBreadthStatus = entry.assessment.breadthMetrics.first(where: { $0.linkedAsset == .us3m })?.status(isChinese: entry.isChinese)
+            ?? (spreadBps < 0 ? (entry.isChinese ? "倒挂" : "Inverted") : (entry.isChinese ? "陡峭" : "Steep"))
+        let hygBreadthStatus = entry.assessment.breadthMetrics.first(where: { $0.linkedAsset == .hyg })?.status(isChinese: entry.isChinese)
+            ?? MacroFormatting.primaryDelta(for: hygQuote)
+
+        return deepLink(to: WidgetDeepLink.stressCompare) {
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
                     Text("10Y-3M")
@@ -821,23 +934,79 @@ public struct MacroPulseWidgetEntryView: View {
                             .strokeBorder(palette.hairline, lineWidth: 0.5)
                     )
             )
+        }
+    }
 
-            // Bottom 6-Benchmark Live Matrix (US10Y / DXY / VIX / GOLD / NDX / BTC)
-            LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: 7),
-                    GridItem(.flexible(), spacing: 7)
-                ],
-                spacing: 6.5
-            ) {
-                ForEach(matrixAssets) { asset in
+    private var largeMatrixSection: some View {
+        let matrixAssets: [MacroAssetID] = [.us10y, .dxy, .vix, .gold, .ndx, .btc]
+
+        return LazyVGrid(
+            columns: [
+                GridItem(.flexible(), spacing: 7),
+                GridItem(.flexible(), spacing: 7)
+            ],
+            spacing: 6.5
+        ) {
+            ForEach(matrixAssets) { asset in
+                deepLink(to: WidgetDeepLink.asset(asset)) {
                     largeBenchmarkCell(quote: quote(asset))
                 }
             }
+        }
+    }
 
-            // Footer Top Divergence Headline (or KZG Editorial Synthesis)
-            if let topDiv {
-                let sevColor = palette.severityColor(topDiv.severity)
+    @ViewBuilder
+    private var largeFooterSection: some View {
+        if entry.triggeredAlertCount > 0 {
+            let alertBadge = entry.isChinese
+                ? "\(entry.triggeredAlertCount) 项预警"
+                : "\(entry.triggeredAlertCount) \(entry.triggeredAlertCount == 1 ? "ALERT" : "ALERTS")"
+            let alertDetail = entry.topAlertText
+                ?? (entry.isChinese ? "宏观监控阈值已触发" : "Macro threshold watch triggered")
+
+            deepLink(to: WidgetDeepLink.alerts) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(palette.crimson)
+                        .frame(width: 5.5, height: 5.5)
+
+                    Text(alertBadge)
+                        .font(.system(size: 7.8, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.crimson)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(palette.crimson.opacity(palette.isLight ? 0.12 : 0.18), in: Capsule(style: .continuous))
+                        .lineLimit(1)
+                        .fixedSize()
+
+                    Text(alertDetail)
+                        .font(.system(size: 9.0, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+
+                    Spacer(minLength: 2)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 7.5, weight: .bold))
+                        .foregroundStyle(palette.crimson.opacity(0.85))
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5.5)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(palette.crimson.opacity(palette.isLight ? 0.08 : 0.12))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(palette.crimson.opacity(0.32), lineWidth: 0.5)
+                        )
+                )
+            }
+        } else if let topDiv = entry.assessment.divergences.first {
+            let sevColor = palette.severityColor(topDiv.severity)
+            deepLink(to: WidgetDeepLink.calendar) {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(sevColor)
@@ -866,11 +1035,13 @@ public struct MacroPulseWidgetEntryView: View {
                                 .strokeBorder(sevColor.opacity(0.24), lineWidth: 0.5)
                         )
                 )
-            } else {
-                let lens = entry.assessment.kzgLens(isChinese: entry.isChinese)
-                let fallbackText = lens.isEmpty
-                    ? (entry.isChinese ? entry.assessment.regime.descriptionZH : entry.assessment.regime.descriptionEN)
-                    : lens
+            }
+        } else {
+            let lens = entry.assessment.kzgLens(isChinese: entry.isChinese)
+            let fallbackText = lens.isEmpty
+                ? (entry.isChinese ? entry.assessment.regime.descriptionZH : entry.assessment.regime.descriptionEN)
+                : lens
+            deepLink(to: WidgetDeepLink.calendar) {
                 HStack(spacing: 6) {
                     Circle()
                         .fill(palette.champagne)
@@ -892,10 +1063,6 @@ public struct MacroPulseWidgetEntryView: View {
                         )
                 )
             }
-        }
-        .padding(14)
-        .containerBackground(for: .widget) {
-            widgetBackground(radialCenter: .topTrailing, endRadius: 260)
         }
     }
 

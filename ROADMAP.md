@@ -22,38 +22,33 @@
 
 ---
 
-## Active Mega Cycle — `v1.02` (Build 18 · 9-Round RPI Institutional Upgrade)
+## Shipped — `v1.02` (Live on App Store · Build `#21` · Approved 2026-12-12 in <12h)
 
 ### Theme: **16-Benchmark Cross-Market Depth, Dual Swiss Light/Dark Craft, 6-Size Live Widgets & KZG Monograph Editorial Identity**
+- Approved on first submission (`cb6df67d-dd92-48f2-a145-cec34034366f`) via zero-click Public-Repo `macos-15` Xcode 26.3 CI (**116/116 Unit Tests + 4/4 Bilingual Dual-Theme XCUITests + 24/24 Real Simulator Screenshots PASS**).
+- Shipped 16 live benchmarks (`+US3M, HYG, COPPER, USDJPY, ETH, TLT`), Swiss Museum Ivory Light × Carbon Obsidian Dark dual theme, 6-size Home/Lock Screen widgets, KZG Monograph editorial identity, 30D Compass Replay Scrubber, `±1σ` Volatility Bands, 64 4-Quadrant Playbooks, 3 Historical Crises, and 72h Recent Catalysts.
 
-1. **RPI Round 1 — 16-Benchmark Live Universe & Multi-Source Redundancy (`MacroAsset` + `MacroDataService` + `MacroFormatting`)**:
-   - Expanded from 10 to **16 live global benchmarks** by adding `US3M` (`^IRX`), `HYG` (High-Yield Credit), `Dr. Copper` (`HG=F`), `USD/JPY Carry` (`JPY=X`), `Ethereum` (`ETH-USD`), and `TLT` (20Y+ Treasury ETF), with US-safe Coinbase + Kraken spot fallbacks for both BTC and ETH.
-2. **RPI Round 2 — Curve, Credit, Copper & Yen Carry Regime Intelligence (`RegimeEngine` + `RegimeAttributionEngine`)**:
-   - Upgraded Liquidity, Growth, and Stress scoring to integrate 10Y–3M yield curve slope, HYG credit breadth, Copper/Gold industrial growth ratio, and USD/JPY carry tension — keeping `RegimeAttributionEngine` 1:1 exact with `RegimeEngine` and adding 4 new cross-market divergence detectors + data-grounded KZG Macro Desk tactical lens (`kzgLensEN` / `kzgLensZH`).
-3. **RPI Round 3 — 16-Asset Stress Engine, Historical Crises & Asset Driver Shocks (`StressEngine` + `MacroPulseTests`)**:
-   - Extended beta-transmission impulses across all 16 benchmarks (preserving the PSD 8×8 correlation matrix), added one-tap **Historical Crisis Replays** (`2020 COVID Liquidity Freeze`, `2022 Inflation Tightening`, `2024 Yen Carry Unwind`) and per-asset `driverShock(for:)`, backed by `>= 110` deterministic Swift unit tests.
-4. **RPI Round 4 — Dual Luxury Theme (Swiss Museum Ivory Light × Carbon Obsidian Dark) & Typography (`ObsidianTheme` + `PrecisionFaderControl` + `Info.plist`)**:
-   - Removed the forced dark `Info.plist` lock and built adaptive `ObsidianTheme` tokens pairing Carbon Obsidian (`#09090B` / `#DFB66A`) with Swiss Museum Ivory (`#F6F2EA` / `#FFFFFF` / `#9A7228`), `ObsidianTypography`, Light/Dark-sculpted `PrecisionFaderControl`, and the Swiss horological `KZGMonographSeal`.
-5. **RPI Round 5 — Full 6-Size Lock & Home Screen Widget Suite (`MacroPulseWidget` + `MacroPulseWidgetBundle`)**:
-   - Enriched WidgetKit coverage across all 6 families: `.accessoryCircular` (Regime + Stress ring), `.accessoryRectangular` (3-row triad + 10Y-3M spread), `.accessoryInline` (clock-top live ticker), `.systemSmall`, `.systemMedium` (compass + 4 benchmarks + 10Y-3M curve pill), and **NEW `.systemLarge`** Institutional Command Deck (6-benchmark matrix + breadth + top divergence).
-6. **RPI Round 6 — Interactive 30D Compass Replay Scrubber, KZG Lens & Macro Breadth Ribbon (`ContentView` + `RadarView`)**:
-   - Added Masthead quick theme cycle toggle (`Dark → Light → System`), 6-stop tactile 30-day regime replay scrubber (`T-28d → Today`), KZG Macro Desk editorial lens, 4-metric Cross-Market Breadth Ribbon (`10Y-3M`, `HYG`, `Copper/Gold`, `USD/JPY`) tapping straight into asset details, and Category Filter Pills across all 16 benchmarks.
-7. **RPI Round 7 — ±1σ Rolling Volatility Band, 4-Quadrant Regime Playbook & 1-Tap Driver Stress (`AssetDetailSheet`)**:
-   - Added `±1σ` rolling volatility envelope toggle around the 20D EMA curve with Spot-vs-EMA20 & percentile callouts, a 4-Quadrant Regime Playbook highlighting the live regime, and 1-tap **"Stress-Test Primary Macro Driver"** jumping straight into Stress Lab.
-8. **RPI Round 8 — Historical Crisis Strip, 16-Asset Impulse Chart, 72h Catalyst Archive & 6-Size Brief Studio (`StressLabView` + `MacroCalendarView` + `BriefPosterView` + `SettingsView`)**:
-   - Added Historical Crisis Replay Strip and dynamic-height 16-benchmark impulse bar chart in Stress Lab, collapsible **Recent Releases (72h)** post-event archive in Calendar (retaining just-released prints like Dec 10 US CPI for post-event stress replay), `KZGMonographSeal` toggle + 6-size live widget gallery in Brief, and Appearance Theme + KZG Desk Signature controls in Settings.
-9. **RPI Round 9 — Light Ivory XCUITest Suite, Singapore 365×24 Watchdog & Release Gate (`MacroPulseUITests` + `verify_project.py` + `sg_command_dispatch.py`)**:
-   - Preserved all 13 EN + 13 ZH captures and added deterministic Light Ivory XCUITest captures (`14_light_radar`, `15_light_detail`, `16_light_brief_widgets`), bumped `MARKETING_VERSION: "1.02"` (Build `18`), and deployed the isolated Singapore 365×24 ASC fleet watchdog & `@AppName` command bridge.
+---
+
+## Active Mega Cycle — `v1.03` (Build `#22` · 6-Breakthrough RPI Upgrade)
+
+### Theme: **Side-by-Side Scenario Comparison (A vs B), Macro Threshold Watch, Interactive Widget Deep-Links, Dual-Page Brief Scorecard & iPad 2-Column Command Deck**
+1. **Stress Lab Side-by-Side Scenario Comparison (`ScenarioComparisonEngine` + `StressLabView`)**: Pin any two macro presets, historical crises, or live fader setups head-to-head with Portfolio Mix spread delta (`Δ`), Asymmetric Hedge Asset callout, and a 16-asset divergence chart sorted by largest cross-scenario spread.
+2. **Macro Threshold Watch & Live Alerts (`MacroAlertEngine` + `MacroAlertsSheet` + `RadarView`)**: 5 pre-calibrated institutional watch rules (`VIX ≥ 22`, `US10Y ≥ 5.00%`, `10Y–3M ≤ 0 bps`, `USD/JPY ≥ 160`, `Stress ≥ 75`) plus custom user rules across all 16 benchmarks, local persistence, Masthead bell badge, and compact triggered watch strip.
+3. **Interactive Widget Deep-Link Matrix (`MacroPulseWidget` + `MacroPulseViewModel`)**: Tapping benchmark rows, stress pills, or alert strips inside `.systemMedium` and `.systemLarge` widgets routes directly via `macropulse://asset/<ticker>`, `macropulse://stress/compare`, `macropulse://alerts`, and `macropulse://brief/scorecard`.
+4. **Dual-Page Morning Brief Studio (`BriefPosterView`)**: Export both Page 1 (Executive Pulse) and Page 2 (Attribution & Risk Scorecard: top factor drivers, closest flip triggers, next catalyst shock profile & active threshold watch) in 1080×1350 across all 3 museum editions.
+5. **iPad Pro Adaptive 2-Column Command Deck (`RadarView`)**: Regular-width iPad layouts display the Compass + Triad + Breadth + Divergences on the left alongside the 16-asset pulse matrix on the right with zero modal crowding.
 
 ---
 
 ## Queued Evolution Waves (Next 72-Hour Cycles)
 
-### `v1.03` (T+72h — Queued from v1.02 Architecture)
-- **Side-by-Side Scenario Comparison Mode in Stress Lab**: Pin Scenario A (e.g., *2022 Rate Shock*) against Scenario B (e.g., *2024 Yen Carry Unwind*) to compare 16-asset impulses and educational mix resilience side-by-side.
-- **iPad Pro Persistent Multi-Column Command Deck**: 2-pane split dashboard on iPad showing Radar Compass + Asset Detail simultaneously without modal cover.
-- **Interactive Widget Deep-Links to Specific Catalysts & Stress Presets**: Tap Large/Medium Home widgets straight into next FOMC/CPI countdown or active stress presets.
+### `v1.04` (T+72h after v1.03)
+- **Live Regime Transition History Ledger**: Persist daily local regime/score snapshots across sessions so users inspect real realized multi-week regime shifts alongside the 30D market-derived trail.
+- **Custom Portfolio Bucket Presets & Risk Budget Targets**: Add 1-tap institutional templates (*60/40 Classic*, *All-Weather Risk Parity*, *Tech/Crypto Growth*, *Defensive Cash/Gold*) in Stress Lab with drawdown budget flags.
+- **Multi-Currency Display Overlay on Gold/BTC/ETH**: Optional USD / CNH / JPY reference toggle inside Asset Detail sheets.
 
-### `v1.04` (T+144h)
-- **Morning Brief Executive Dual-Slide / PDF Monograph Export**: Add Regime Attribution + Next Catalyst Shock Summary page to the Swiss Monograph poster studio.
-- **Custom Breadth Alert Thresholds**: Local opt-in alerts when `10Y–3M` crosses 0 bps, `VIX` breaches 25, or `USD/JPY` triggers carry-stress thresholds.
+### `v1.05` (T+144h after v1.03)
+- **Live Opt-In Local Push Alerts for Threshold Breaches**: Background `BGAppRefreshTask` evaluating Macro Threshold Watch rules and delivering quiet local notifications on verified breaches.
+- **Shareable PDF 2-Page Executive Monograph Export**: Combine Page 1 Pulse + Page 2 Attribution Scorecard into a single AirDrop/WeChat-ready institutional PDF brief.
+
