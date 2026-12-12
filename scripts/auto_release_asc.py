@@ -305,6 +305,33 @@ def load_release_notes(metadata_dir: Path, locale: str) -> Tuple[Path, str]:
     return notes_path, text
 
 
+MAX_DESCRIPTION_CHARS = 4000
+
+
+def load_optional_description(metadata_dir: Path, locale: str) -> Optional[Tuple[Path, str]]:
+    """Load and validate optional <metadata-dir>/<locale>/description.txt (<= 4000 chars)."""
+    desc_path = metadata_dir / locale / "description.txt"
+    if not desc_path.is_file():
+        return None
+    text = desc_path.read_text(encoding="utf-8").strip()
+    if not text:
+        return None
+    if len(text) > MAX_DESCRIPTION_CHARS:
+        raise ReleaseError(
+            f"Description for locale '{locale}' exceeds Apple's {MAX_DESCRIPTION_CHARS}-char limit "
+            f"({len(text)} chars): {desc_path}",
+            exit_code=EXIT_ERROR,
+            status="DESCRIPTION_TOO_LONG",
+            details={
+                "locale": locale,
+                "path": str(desc_path),
+                "length": len(text),
+                "limit": MAX_DESCRIPTION_CHARS,
+            },
+        )
+    return desc_path, text
+
+
 def find_target_build(
     asc_bin: str,
     env: Dict[str, str],
@@ -923,17 +950,18 @@ def run_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
     localizations.sort(key=lambda item: str((item.get("attributes") or {}).get("locale") or ""))
 
     whats_new_summary: Dict[str, Dict[str, Any]] = {}
-    prepared_updates: List[Tuple[str, str, Path, str]] = []
+    prepared_updates: List[Tuple[str, str, Path, str, Optional[Tuple[Path, str]]]] = []
     # Validate ALL locales first so we never perform partial metadata writes
     for loc in localizations:
         locale = str((loc.get("attributes") or {}).get("locale") or "")
         if not locale:
             continue
         notes_path, notes_text = load_release_notes(metadata_dir, locale)
+        desc_entry = load_optional_description(metadata_dir, locale)
         target_loc_id = str(loc.get("id")) if version_id else f"<NEW_VERSION_LOC_ID:{locale}>"
-        prepared_updates.append((locale, target_loc_id, notes_path, notes_text))
+        prepared_updates.append((locale, target_loc_id, notes_path, notes_text, desc_entry))
 
-    for locale, target_loc_id, notes_path, notes_text in prepared_updates:
+    for locale, target_loc_id, notes_path, notes_text, desc_entry in prepared_updates:
         update_args = [
             "localizations",
             "update",
@@ -941,28 +969,41 @@ def run_pipeline(args: argparse.Namespace) -> Dict[str, Any]:
             target_loc_id,
             "--whats-new",
             notes_text,
-            "--output",
-            "json",
         ]
-        whats_new_summary[locale] = {
+        if desc_entry is not None:
+            update_args.extend(["--description", desc_entry[1]])
+        update_args.extend(["--output", "json"])
+
+        loc_info: Dict[str, Any] = {
             "localizationId": target_loc_id,
             "sourceFile": str(notes_path),
             "chars": len(notes_text),
             "limit": MAX_WHATS_NEW_CHARS,
             "synced": not args.dry_run,
         }
+        if desc_entry is not None:
+            loc_info["descriptionFile"] = str(desc_entry[0])
+            loc_info["descriptionChars"] = len(desc_entry[1])
+            loc_info["descriptionLimit"] = MAX_DESCRIPTION_CHARS
+        whats_new_summary[locale] = loc_info
+
+        desc_note = (
+            f" + description ({len(desc_entry[1])}/{MAX_DESCRIPTION_CHARS} chars from {desc_entry[0]})"
+            if desc_entry is not None
+            else ""
+        )
         if args.dry_run:
             planned_commands.append(format_cmd(update_args))
             log(
                 f"Stage 6/9 [What's New Sync]: DRY-RUN validated {locale} "
-                f"({len(notes_text)}/{MAX_WHATS_NEW_CHARS} chars from {notes_path})."
+                f"({len(notes_text)}/{MAX_WHATS_NEW_CHARS} chars from {notes_path}){desc_note}."
             )
         else:
             run_asc(asc_bin, env, update_args)
             executed_commands.append(format_cmd(update_args))
             log(
                 f"Stage 6/9 [What's New Sync]: Updated {locale} "
-                f"({len(notes_text)} chars, locId={target_loc_id})."
+                f"({len(notes_text)} chars, locId={target_loc_id}){desc_note}."
             )
 
     # Stage 7: Build Readiness Wait & Attach

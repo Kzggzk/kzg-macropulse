@@ -1423,10 +1423,7 @@ public struct AssetDetailSheet: View {
 
     private var peerCorrelationWebSection: some View {
         let relationships = MacroAssetID.peerRelationships(for: asset)
-        let columns = [
-            GridItem(.flexible(), spacing: 10),
-            GridItem(.flexible(), spacing: 10)
-        ]
+        let rowStarts = Array(stride(from: 0, to: relationships.count, by: 2))
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -1447,13 +1444,27 @@ public struct AssetDetailSheet: View {
                 .foregroundStyle(ObsidianTheme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
 
-            LazyVGrid(columns: columns, spacing: 10) {
-                ForEach(Array(relationships.enumerated()), id: \.element.peer) { _, rel in
-                    peerCorrelationChip(
-                        peer: rel.peer,
-                        correlation: rel.correlation,
-                        rationale: l10n.isChinese ? rel.rationaleZH : rel.rationaleEN
-                    )
+            VStack(spacing: 10) {
+                ForEach(rowStarts, id: \.self) { start in
+                    let left = relationships[start]
+                    HStack(alignment: .top, spacing: 10) {
+                        peerCorrelationChip(
+                            peer: left.peer,
+                            correlation: left.correlation,
+                            rationale: l10n.isChinese ? left.rationaleZH : left.rationaleEN
+                        )
+                        if start + 1 < relationships.count {
+                            let right = relationships[start + 1]
+                            peerCorrelationChip(
+                                peer: right.peer,
+                                correlation: right.correlation,
+                                rationale: l10n.isChinese ? right.rationaleZH : right.rationaleEN
+                            )
+                        } else {
+                            Color.clear
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
                 }
             }
         }
@@ -1545,7 +1556,7 @@ public struct AssetDetailSheet: View {
             .obsidianCard(padding: 12, cornerRadius: 16, background: ObsidianTheme.milledGraphite)
             .contentShape(Rectangle())
         }
-        .buttonStyle(NoDimPillButtonStyle())
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(l10n.assetName(peer)), \(corrText), \(MacroFormatting.primaryDelta(for: peerQuote))")
         .accessibilityHint(l10n.detailPeerWebHint)

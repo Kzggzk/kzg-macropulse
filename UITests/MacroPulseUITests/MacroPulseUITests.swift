@@ -207,19 +207,16 @@ final class MacroPulseUITests: XCTestCase {
         XCTAssertTrue(closeDetail.waitForExistence(timeout: 5.0), "US10Y AssetDetailSheet should present cleanly.")
 
         let statExtremes = app.descendants(matching: .any)["asset_stat_extremes"].firstMatch
-        scrollUntilVisible(element: statExtremes, in: app, maxSwipes: 5)
         XCTAssertTrue(statExtremes.waitForExistence(timeout: 4.0), "Statistical Extremes Ribbon (RSI/Z-Score/Vol) should render.")
 
         let sensitivityCard = app.descendants(matching: .any)["asset_macro_sensitivity"].firstMatch
-        scrollUntilVisible(element: sensitivityCard, in: app, maxSwipes: 5)
         XCTAssertTrue(sensitivityCard.waitForExistence(timeout: 4.0), "Interactive Macro Sensitivity card should render.")
 
         let peerWeb = app.descendants(matching: .any)["asset_peer_web"].firstMatch
-        scrollUntilVisible(element: peerWeb, in: app, maxSwipes: 6)
         XCTAssertTrue(peerWeb.waitForExistence(timeout: 4.0), "Interactive Peer Correlation Web should render.")
 
         let tltPeerChip = app.buttons["asset_peer_chip_TLT"]
-        scrollUntilVisible(element: tltPeerChip, in: app, maxSwipes: 4)
+        scrollUntilVisible(element: tltPeerChip, in: app, maxSwipes: 8)
         XCTAssertTrue(tltPeerChip.waitForExistence(timeout: 5.0), "TLT peer chip should appear inside US10Y Peer Correlation Web.")
         tltPeerChip.tap()
 
@@ -246,18 +243,17 @@ final class MacroPulseUITests: XCTestCase {
         crisis2022.tap()
 
         let analogCard = app.descendants(matching: .any)["stress_analog_transmission_card"].firstMatch
-        scrollUntilVisible(element: analogCard, in: app, maxSwipes: 8)
         XCTAssertTrue(analogCard.waitForExistence(timeout: 5.0), "Historical Analog & Causal Transmission Explorer card should render.")
 
         let stage1Node = app.buttons["transmission_node_1"]
-        scrollUntilVisible(element: stage1Node, in: app, maxSwipes: 4)
+        scrollUntilVisible(element: stage1Node, in: app, maxSwipes: 8)
         if stage1Node.waitForExistence(timeout: 4.0) && stage1Node.isHittable {
             stage1Node.tap()
             Thread.sleep(forTimeInterval: 0.25)
         }
 
         let tiltDefensive = app.buttons["tilt_apply_defensive_shield"]
-        scrollUntilVisible(element: tiltDefensive, in: app, maxSwipes: 4)
+        scrollUntilVisible(element: tiltDefensive, in: app, maxSwipes: 5)
         XCTAssertTrue(tiltDefensive.waitForExistence(timeout: 5.0), "Portfolio Tilt Solutions should expose Defensive Shield apply CTA.")
         Thread.sleep(forTimeInterval: 0.35)
         attachScreenshot(app: app, named: "22_v104_analog_transmission")
@@ -513,7 +509,11 @@ final class MacroPulseUITests: XCTestCase {
                 }
                 lastMidY = midY
             }
-            app.swipeUp()
+            if element.exists && element.frame.height > 0 && element.frame.maxY < 90 {
+                app.swipeDown()
+            } else {
+                app.swipeUp()
+            }
             attempts += 1
         }
     }
