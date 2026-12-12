@@ -70,9 +70,63 @@ public struct ChangelogRelease: Codable, Identifiable, Hashable, Sendable {
 }
 
 public enum MacroPulseChangelog: Sendable {
-    public static let currentVersion: String = "1.03"
+    public static let currentVersion: String = "1.04"
 
     public static let releases: [ChangelogRelease] = [
+        ChangelogRelease(
+            id: "release_1_04",
+            version: "1.04",
+            releaseDate: "2026-12-12",
+            summaryEN: "24-Asset Global Macro Desk & Recursive Discovery Upgrade: 24 Live Benchmarks across 7 Asset Classes, 8 Institutional Breadth Gauges, Interactive Quadrant Encyclopedia & Peer Correlation Web, 6-Factor Stress Lab with Historical Analog Radar & Causal Transmission Chain, and Verified 2026–2027 Macro Calendar.",
+            summaryZH: "24 大全球宏观基准与深度探索升级：覆盖 7 大资产类别的 24 项实时基准、8 大机构广度仪、交互式四象限百科与关联资产传导网、6 因子压力测试舱（历史相似危机雷达 + 三阶因果链 + 组合倾斜方案）以及官方核验 2026–2027 宏观日历。",
+            highlights: [
+                ChangelogBullet(
+                    id: "v104_24_benchmarks",
+                    tagEN: "24 ASSETS",
+                    tagZH: "24 大基准",
+                    titleEN: "24 Live Global Benchmarks across 7 Asset Classes",
+                    titleZH: "全球 24 大实时基准与 8 维机构广度仪",
+                    detailEN: "Introduces the Credit asset class alongside TIP, LQD, EUR/USD, USD/CNY, Silver, Natural Gas, Russell 2000, and Nikkei 225—powering 8 live breadth gauges including Gold/Silver, RUT/SPX, HYG/LQD, and TIP/TLT breakevens.",
+                    detailZH: "新增信用债类别并上线 TIPS 通胀债、LQD 投资级债、欧元/美元、美元/人民币、白银、天然气、罗素 2000 与日经 225，同步扩展至金银比、小盘股广度、信用利差与通胀盈亏平衡 8 大实时广度指标。"
+                ),
+                ChangelogBullet(
+                    id: "v104_black_hole_explorer",
+                    tagEN: "DEEP GRAPH",
+                    tagZH: "深度探索",
+                    titleEN: "Quadrant Encyclopedia & Interactive Peer Correlation Web",
+                    titleZH: "四象限宏观百科与递归关联资产探索网",
+                    detailEN: "Tap Q1–Q4 on the Compass for historical shares, transmission mechanisms, and favored assets; drill into any benchmark's RSI(14), 30D Z-Score, Annualized Vol, 4-factor sensitivity, and top 4 correlated peers with breadcrumb navigation.",
+                    detailZH: "轻点罗盘 Q1–Q4 即可查阅历史占比、传导机理与优势资产；详情页新增 RSI(14)、30 日 Z-Score、年化波动率、四因子敏感度及 Top 4 关联资产递归跳转导航。"
+                ),
+                ChangelogBullet(
+                    id: "v104_analog_transmission",
+                    tagEN: "STRESS LAB",
+                    tagZH: "因果推演",
+                    titleEN: "6-Factor Stress Lab, Historical Analog Radar & Causal Chain",
+                    titleZH: "6 因子压力舱、历史相似雷达与三阶因果链",
+                    detailEN: "Unlocks Credit Spread (bps) and Yen Carry (%) Pro faders paired with cosine-matched historical crisis analogs (2008–2024), an interactive 3-hop causal transmission tree, and 3 one-tap portfolio tilt solutions.",
+                    detailZH: "新增信用利差与日元套息两项专业推子，内置 2008–2024 历史危机余弦匹配雷达、可点击展开的三阶因果传导树与三套一键应用的教育组合倾斜方案。"
+                ),
+                ChangelogBullet(
+                    id: "v104_verified_calendar",
+                    tagEN: "CALENDAR",
+                    tagZH: "核验日历",
+                    titleEN: "Fact-Checked 2026–2027 Official Macro Catalyst Calendar",
+                    titleZH: "官方核验 2026–2027 全球宏观催化日程",
+                    detailEN: "Reconciles exact Federal Reserve, BLS, BEA, BoE, ECB, and BoJ dates—including the revised 2027 FOMC schedule and a 7-day Recent Releases archive preserving the Dec 9 FOMC & Dec 10 CPI prints.",
+                    detailZH: "全面校准美联储、BLS、BEA、英央行、欧央行与日央行官方发布时间表，涵盖 2027 年修订版 FOMC 日程与 7 日近期公布档案，完整收录 12 月 9 日 FOMC 与 12 月 10 日 CPI。"
+                ),
+                ChangelogBullet(
+                    id: "v104_ipad_horology",
+                    tagEN: "IPAD & CRAFT",
+                    tagZH: "双端精工",
+                    titleEN: "iPad Pro Split Command Desk & Horological Motion",
+                    titleZH: "iPad Pro 双栏指挥台与精密制表动效",
+                    detailEN: "Upgrades iPad Pro into a dual-pane institutional workspace with an inline Quick Inspector, smooth numeric roll transitions, 27-metric Macro Alert Watch, and Reduce Motion-aware compass breathing halos.",
+                    detailZH: "iPad Pro 升级为双栏机构工作台并配备行内速览面板，融合数字滚动过渡、27 项宏观阈值监测与遵循辅助功能减弱动态效果的罗盘呼吸光环。"
+                )
+            ]
+        ),
         ChangelogRelease(
             id: "release_1_03",
             version: "1.03",

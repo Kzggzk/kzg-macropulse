@@ -119,11 +119,62 @@ public struct MacroEvent: Identifiable, Codable, Hashable, Sendable {
 }
 
 public enum MacroEventSchedule: Sendable {
-    /// Curated 2026–2027 global macro catalyst calendar (UTC release timestamps).
+    /// Officially verified 2026–2027 global macro catalyst calendar (UTC/GMT release timestamps
+    /// cross-checked against federalreserve.gov, bls.gov, bea.gov, bankofengland.co.uk, ecb.europa.eu, and boj.or.jp).
     public static let allEvents: [MacroEvent] = [
-        // December 2026
+        // December 2026 (Completed & Upcoming)
         event(
-            id: "us_cpi_2026_12",
+            id: "nfp_nov_2026",
+            code: "US NFP",
+            country: "US",
+            titleEN: "US Non-Farm Payrolls & Unemployment (Nov)",
+            titleZH: "美国 11 月非农就业与失业率",
+            year: 2026, month: 12, day: 4, hourUTC: 13, minuteUTC: 30,
+            tier: .tier1,
+            category: .labor,
+            volTag: "10Y ±11 bps · SPX ±1.2%",
+            assets: [.us10y, .dxy, .spx, .rut],
+            noteEN: "BLS Nov 2026 Employment Situation establishing the labor baseline heading into the Dec 8–9 FOMC meeting.",
+            noteZH: "美国劳工统计局 11 月就业报告，为 12 月 8–9 日 FOMC 决议奠定劳动力市场基准。"
+        ),
+        event(
+            id: "fomc_dec_2026",
+            code: "FOMC",
+            country: "US",
+            titleEN: "FOMC Rate Decision & Q4 SEP Dot Plot (Dec 8–9)",
+            titleZH: "美联储 12 月 FOMC 决议与点阵图（已公布）",
+            year: 2026, month: 12, day: 9, hourUTC: 19, minuteUTC: 0,
+            tier: .tier1,
+            category: .centralBank,
+            volTag: "SPX ±1.4% · 10Y ±12 bps",
+            assets: [.us10y, .dxy, .spx, .btc],
+            noteEN: "Released Dec 9: FOMC unanimously raised 25 bps to 4.00–4.25% alongside the Q4 SEP dot plot, keeping US 10Y yields and USD funding firm.",
+            noteZH: "12月9日已公布：美联储一致投票加息 25 bps 至 4.00%–4.25% 并公布四季度 SEP 点阵图，维持长端美债与美元紧缩基调。",
+            customPrepEN: [
+                "Decision Outcome (Dec 9): Unanimous +25 bps hike to 4.00–4.25% target range with firm inflation vigilance.",
+                "Q4 SEP Dot Plot: Updated 2027–2028 median rate trajectory keeps long-end real yields and DXY elevated.",
+                "Post-Meeting Transmission: Watch 10Y–3M slope, HYG/LQD credit spreads, and BoJ/ECB divergence into year-end."
+            ],
+            customPrepZH: [
+                "12月9日决议结果：FOMC 一致投票加息 25 bps 至 4.00%–4.25%，重申对通胀黏性的高度警惕。",
+                "四季度 SEP 点阵图：更新后的 2027–2028 年中位数路径支撑长端实际利率与美元维持高位。",
+                "会后跨资产传导：重点追踪 10Y-3M 利差、HYG/LQD 信用分化以及欧/日央行的政策背离反应。"
+            ],
+            customShockOverride: CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: 45,
+                    oilShockPercent: 2,
+                    vixShockPoints: 5,
+                    dxyShockPercent: 2.0
+                ),
+                scenarioTitleEN: "Dec 9 FOMC +25bp Hawkish Follow-Through",
+                scenarioTitleZH: "12月9日 FOMC 加息 25bp 鹰派延续",
+                rationaleEN: "Replays post-Dec 9 FOMC tightening (+25 bps to 4.00–4.25% & hawkish SEP): +45 bps long-end repricing, +2.0% DXY, and +5 VIX.",
+                rationaleZH: "推演 12 月 9 日美联储加息 25 bps 至 4.00%–4.25% 及鹰派点阵图后的延续传导：长端利率 +45 bps、美元 +2.0% 与 VIX +5。"
+            )
+        ),
+        event(
+            id: "cpi_nov_2026",
             code: "US CPI",
             country: "US",
             titleEN: "US Consumer Price Index (Nov)",
@@ -132,70 +183,84 @@ public enum MacroEventSchedule: Sendable {
             tier: .tier1,
             category: .inflation,
             volTag: "10Y ±10 bps · NDX ±1.6%",
-            assets: [.us10y, .dxy, .gold, .ndx],
-            noteEN: "Watch core services ex-shelter momentum and 10Y breakeven reaction.",
-            noteZH: "重点关注超级核心服务通胀黏性与10年美债瞬时波动。"
+            assets: [.us10y, .tip, .dxy, .gold],
+            noteEN: "Released Dec 10: Watch supercore services ex-shelter persistence and TIP/TLT breakeven repricing.",
+            noteZH: "12月10日已公布：重点跟踪剔除住房的超级核心服务通胀黏性与 TIP/TLT 盈亏平衡反应。"
         ),
         event(
-            id: "fomc_2026_12",
-            code: "FOMC",
+            id: "ppi_nov_2026",
+            code: "US PPI",
             country: "US",
-            titleEN: "FOMC Rate Decision & SEP Dot Plot",
-            titleZH: "美联储 FOMC 利率决议与点阵图",
-            year: 2026, month: 12, day: 16, hourUTC: 19, minuteUTC: 0,
+            titleEN: "US Producer Price Index (Nov)",
+            titleZH: "美国 11 月 PPI 生产者物价指数",
+            year: 2026, month: 12, day: 15, hourUTC: 13, minuteUTC: 30,
             tier: .tier1,
-            category: .centralBank,
-            volTag: "SPX ±1.4% · 10Y ±12 bps",
-            assets: [.us10y, .dxy, .spx, .btc],
-            noteEN: "Focus on 2027 median rate path and balance-sheet runoff commentary.",
-            noteZH: "聚焦 2027 年利率点阵图中位数与缩表节奏措辞变化。"
+            category: .inflation,
+            volTag: "10Y ±7 bps · GOLD ±0.9%",
+            assets: [.us10y, .tip, .dxy, .gold],
+            noteEN: "Key upstream pipeline feeding directly into Dec 23 Core PCE healthcare, airfare, and portfolio-management components.",
+            noteZH: "关键上游通胀前瞻指标，其医疗、机票与金融服务分项将直接传导至 12 月 23 日核心 PCE 读数。"
         ),
         event(
-            id: "ecb_2026_12",
+            id: "boe_dec_2026",
+            code: "BOE",
+            country: "UK",
+            titleEN: "Bank of England MPC Rate Decision",
+            titleZH: "英国央行 MPC 利率决议",
+            year: 2026, month: 12, day: 17, hourUTC: 12, minuteUTC: 0,
+            tier: .tier2,
+            category: .centralBank,
+            volTag: "DXY ±0.5% · 10Y ±5 bps",
+            assets: [.dxy, .eurusd, .us10y, .gold],
+            noteEN: "Watch MPC vote split and UK services-wage guidance ahead of the ECB statement 75 minutes later.",
+            noteZH: "关注货币政策委员会投票分歧与服务业薪资指引，并与 75 分钟后的欧央行决议形成欧美英三地联动。"
+        ),
+        event(
+            id: "ecb_dec_2026",
             code: "ECB",
             country: "EU",
-            titleEN: "ECB Monetary Policy Decision",
-            titleZH: "欧洲央行利率决议",
+            titleEN: "ECB Governing Council Policy Decision (Frankfurt)",
+            titleZH: "欧洲央行管委会利率决议（法兰克福）",
             year: 2026, month: 12, day: 17, hourUTC: 13, minuteUTC: 15,
             tier: .tier2,
             category: .centralBank,
-            volTag: "DXY ±0.7% · GOLD ±0.9%",
-            assets: [.dxy, .gold, .us10y],
-            noteEN: "Rate differential against Fed path drives DXY and European duration.",
-            noteZH: "欧美利差预期变化直接牵动美元指数与黄金避险定价。"
+            volTag: "EURUSD ±0.8% · DXY ±0.7%",
+            assets: [.eurusd, .dxy, .gold, .us10y],
+            noteEN: "Transatlantic Fed–ECB rate spread following the Dec 9 Fed hike drives EUR/USD, DXY, and global sovereign yields.",
+            noteZH: "在 12 月 9 日美联储加息后，欧美政策利差走向将直接牵动欧元/美元、美元指数与全球长债定价。"
         ),
         event(
-            id: "boj_2026_12",
+            id: "boj_dec_2026",
             code: "BOJ",
             country: "JP",
-            titleEN: "Bank of Japan Policy Statement",
-            titleZH: "日本央行货币政策决议",
+            titleEN: "Bank of Japan MPM Policy Statement (Dec 17–18)",
+            titleZH: "日本央行货币政策决议（关注加息至 1.50%）",
             year: 2026, month: 12, day: 18, hourUTC: 3, minuteUTC: 0,
             tier: .tier1,
             category: .centralBank,
-            volTag: "DXY ±0.9% · NDX ±1.1%",
-            assets: [.dxy, .us10y, .ndx, .btc],
-            noteEN: "Yen carry-trade sensitivity can spill swiftly into global tech & crypto liquidity.",
-            noteZH: "日元套息交易敏感度极高，易快速外溢至美股科技与加密流动性。"
+            volTag: "USDJPY ±1.4% · NIKKEI ±2.1%",
+            assets: [.usdjpy, .nikkei, .us10y, .ndx],
+            noteEN: "Consensus watching potential hike to 1.50% with USD/JPY stretched above ¥160; yen carry unwinds can ripple into NDX & BTC.",
+            noteZH: "市场高度聚焦日央行是否加息至 1.50%，美元/日元处于 ¥160 上方紧绷区，套息波动易外溢至日经、纳指与加密流动性。"
         ),
         event(
-            id: "us_pce_2026_12",
+            id: "pce_nov_2026",
             code: "CORE PCE",
             country: "US",
-            titleEN: "US Core PCE Price Index (Nov)",
-            titleZH: "美国 11 月核心 PCE 物价指数",
+            titleEN: "US Core PCE Price Index (Nov) & Q3 Final GDP",
+            titleZH: "美国 11 月核心 PCE 与 Q3 GDP 终值",
             year: 2026, month: 12, day: 23, hourUTC: 13, minuteUTC: 30,
             tier: .tier1,
             category: .inflation,
-            volTag: "10Y ±7 bps · GOLD ±1.0%",
-            assets: [.us10y, .gold, .spx],
-            noteEN: "Federal Reserve's preferred inflation gauge entering thin year-end liquidity.",
-            noteZH: "美联储最看重的通胀锚定指标，年末流动性偏薄时段易放大波动。"
+            volTag: "10Y ±8 bps · GOLD ±1.1%",
+            assets: [.us10y, .tip, .gold, .spx],
+            noteEN: "BEA's dual release of Fed-preferred Core PCE and Q3 final GDP arrives during thin pre-holiday year-end liquidity.",
+            noteZH: "美国经济分析局同步发布美联储锚定核心 PCE 与三季度 GDP 终值，年末假期前盘口偏薄易放大波幅。"
         ),
 
         // Q1 2027
         event(
-            id: "us_nfp_2027_01",
+            id: "nfp_dec_2026",
             code: "US NFP",
             country: "US",
             titleEN: "US Non-Farm Payrolls & Unemployment (Dec)",
@@ -204,12 +269,12 @@ public enum MacroEventSchedule: Sendable {
             tier: .tier1,
             category: .labor,
             volTag: "10Y ±11 bps · SPX ±1.2%",
-            assets: [.us10y, .dxy, .spx, .vix],
-            noteEN: "Payrolls breadth and average hourly earnings set early-2027 growth tone.",
-            noteZH: "新增就业广度与时薪增速将定调 2027 年初增长与利率路径。"
+            assets: [.us10y, .dxy, .spx, .rut],
+            noteEN: "BLS Dec 2026 Employment Situation: payrolls breadth and average hourly earnings set the opening 2027 growth tone.",
+            noteZH: "美国劳工统计局 12 月就业报告，新增非农广度与时薪增速将定调 2027 年初增长与利率路径。"
         ),
         event(
-            id: "us_cpi_2027_01",
+            id: "cpi_dec_2026",
             code: "US CPI",
             country: "US",
             titleEN: "US Consumer Price Index (Dec)",
@@ -218,9 +283,9 @@ public enum MacroEventSchedule: Sendable {
             tier: .tier1,
             category: .inflation,
             volTag: "10Y ±10 bps · NDX ±1.5%",
-            assets: [.us10y, .dxy, .ndx, .gold],
-            noteEN: "Year-end goods & energy pass-through into headline inflation.",
-            noteZH: "观察年末商品与能源价格向整体通胀的传导幅度。"
+            assets: [.us10y, .tip, .dxy, .ndx],
+            noteEN: "BLS Dec 2026 CPI tracks year-end goods & energy pass-through into headline and core inflation ahead of Jan FOMC.",
+            noteZH: "观察年末商品与能源价格向整体与核心通胀的传导幅度，为 1 月 FOMC 提供关键定价锚。"
         ),
         event(
             id: "tsmc_q4_2026",
@@ -231,10 +296,10 @@ public enum MacroEventSchedule: Sendable {
             year: 2027, month: 1, day: 14, hourUTC: 6, minuteUTC: 0,
             tier: .tier2,
             category: .earnings,
-            volTag: "SOX ±2.6% · NDX ±1.1%",
-            assets: [.sox, .ndx, .hstech],
-            noteEN: "Leading foundry utilization and CoWoS AI packaging capex guide global semis.",
-            noteZH: "先进制程产能利用率与 CoWoS AI 封装资本开支是全球半导体核心风向标。"
+            volTag: "SOX ±2.6% · NIKKEI ±1.3%",
+            assets: [.sox, .ndx, .hstech, .nikkei],
+            noteEN: "Leading foundry utilization and CoWoS AI packaging capex guide global semiconductors and Asian equipment chains.",
+            noteZH: "先进制程产能利用率与 CoWoS AI 封装资本开支是全球半导体与亚洲设备供应链核心风向标。"
         ),
         event(
             id: "boj_2027_01",
@@ -245,13 +310,13 @@ public enum MacroEventSchedule: Sendable {
             year: 2027, month: 1, day: 22, hourUTC: 3, minuteUTC: 0,
             tier: .tier2,
             category: .centralBank,
-            volTag: "DXY ±0.8% · 10Y ±6 bps",
-            assets: [.dxy, .us10y, .hstech],
-            noteEN: "Quarterly inflation forecast updates shape JGB curve steepening.",
-            noteZH: "季度通胀预测调整将直接影响日债曲线与亚洲科技估值。"
+            volTag: "USDJPY ±1.0% · 10Y ±6 bps",
+            assets: [.usdjpy, .nikkei, .dxy, .us10y],
+            noteEN: "Quarterly inflation forecast updates shape JGB curve steepening and Tokyo equity sentiment.",
+            noteZH: "季度通胀预测调整将直接影响日债曲线、日元汇价与东京股市风险偏好。"
         ),
         event(
-            id: "fomc_2027_01",
+            id: "fomc_jan_2027",
             code: "FOMC",
             country: "US",
             titleEN: "FOMC Monetary Policy Decision",
@@ -261,8 +326,8 @@ public enum MacroEventSchedule: Sendable {
             category: .centralBank,
             volTag: "SPX ±1.3% · VIX ±1.8 pts",
             assets: [.us10y, .dxy, .spx, .vix],
-            noteEN: "Press conference tone on neutral rate and financial-conditions tightness.",
-            noteZH: "关注发布会关于中性利率水平与金融条件松紧的表态。"
+            noteEN: "First 2027 Fed decision (official revised calendar); press conference tone on neutral rate and financial-conditions tightness.",
+            noteZH: "2027 年首场美联储官方议息决议，关注发布会关于中性利率水平与金融条件松紧的表态。"
         ),
         event(
             id: "us_pce_2027_01",
@@ -274,7 +339,7 @@ public enum MacroEventSchedule: Sendable {
             tier: .tier2,
             category: .inflation,
             volTag: "10Y ±6 bps · GOLD ±0.8%",
-            assets: [.us10y, .gold, .spx],
+            assets: [.us10y, .tip, .gold, .spx],
             noteEN: "Confirms whether Q4 disinflation held steady across core services.",
             noteZH: "验证四季度核心服务去通胀趋势是否延续。"
         ),
@@ -288,7 +353,7 @@ public enum MacroEventSchedule: Sendable {
             tier: .tier1,
             category: .labor,
             volTag: "10Y ±12 bps · DXY ±0.9%",
-            assets: [.us10y, .dxy, .spx, .gold],
+            assets: [.us10y, .dxy, .spx, .rut],
             noteEN: "Annual payroll benchmark revisions often create sharp two-way yield swings.",
             noteZH: "年度基准修正叠加新季调因子，常在利率市场引发剧烈双向波动。"
         ),
@@ -302,7 +367,7 @@ public enum MacroEventSchedule: Sendable {
             tier: .tier1,
             category: .inflation,
             volTag: "10Y ±11 bps · NDX ±1.7%",
-            assets: [.us10y, .ndx, .gold, .btc],
+            assets: [.us10y, .tip, .ndx, .gold],
             noteEN: "January price resets historically produce the largest seasonal CPI surprises.",
             noteZH: "1月企业年度调价效应显著，历史上最易出现超预期通胀脉冲。"
         ),
@@ -321,18 +386,18 @@ public enum MacroEventSchedule: Sendable {
             noteZH: "全球 AI 算力周期总龙头，直接牵动费城半导体与纳斯达克 100 风险偏好。"
         ),
         event(
-            id: "fomc_2027_03",
+            id: "fomc_mar_2027",
             code: "FOMC",
             country: "US",
-            titleEN: "FOMC Rate Decision & Updated Dot Plot",
+            titleEN: "FOMC Rate Decision & Updated SEP Dot Plot",
             titleZH: "美联储 3 月 FOMC 决议与季度点阵图",
             year: 2027, month: 3, day: 17, hourUTC: 18, minuteUTC: 0,
             tier: .tier1,
             category: .centralBank,
             volTag: "SPX ±1.5% · 10Y ±12 bps",
             assets: [.us10y, .dxy, .spx, .btc],
-            noteEN: "Updated GDP, PCE, and terminal-rate projections anchor Q2 cross-asset pricing.",
-            noteZH: "最新经济增长、通胀预测与利率路径将重塑二季度跨资产定价。"
+            noteEN: "Updated GDP, PCE, and terminal-rate SEP projections anchor Q2 cross-asset pricing.",
+            noteZH: "最新经济增长、通胀预测与利率点阵图路径将重塑二季度跨资产定价。"
         ),
         event(
             id: "ecb_2027_03",
@@ -343,10 +408,10 @@ public enum MacroEventSchedule: Sendable {
             year: 2027, month: 3, day: 18, hourUTC: 13, minuteUTC: 15,
             tier: .tier2,
             category: .centralBank,
-            volTag: "DXY ±0.7% · GOLD ±0.8%",
-            assets: [.dxy, .gold, .us10y],
+            volTag: "EURUSD ±0.7% · DXY ±0.7%",
+            assets: [.eurusd, .dxy, .gold, .us10y],
             noteEN: "Eurozone growth-inflation balance shifts EUR/USD and global dollar liquidity.",
-            noteZH: "欧元区增长与通胀再平衡将直接左右美元指数与全球流动性松紧。"
+            noteZH: "欧元区增长与通胀再平衡将直接左右欧元/美元与全球流动性松紧。"
         ),
 
         // Q2 2027
@@ -360,7 +425,7 @@ public enum MacroEventSchedule: Sendable {
             tier: .tier1,
             category: .labor,
             volTag: "10Y ±10 bps · SPX ±1.1%",
-            assets: [.us10y, .dxy, .spx],
+            assets: [.us10y, .dxy, .spx, .rut],
             noteEN: "Checks labor-market resilience at the start of Q2.",
             noteZH: "检验二季度开局美国劳动力市场韧性与薪资增速。"
         ),
@@ -374,7 +439,7 @@ public enum MacroEventSchedule: Sendable {
             tier: .tier1,
             category: .inflation,
             volTag: "10Y ±9 bps · NDX ±1.4%",
-            assets: [.us10y, .ndx, .gold],
+            assets: [.us10y, .tip, .ndx, .gold],
             noteEN: "Energy and shelter components dictate real-yield trajectory.",
             noteZH: "能源与房租分项决定实际利率走势与黄金强弱。"
         ),
@@ -388,12 +453,12 @@ public enum MacroEventSchedule: Sendable {
             tier: .tier2,
             category: .earnings,
             volTag: "SOX ±2.4% · HSTECH ±1.2%",
-            assets: [.sox, .ndx, .hstech],
+            assets: [.sox, .ndx, .hstech, .nikkei],
             noteEN: "2nm ramp visibility and hyperscaler AI order book update.",
             noteZH: "关注 2nm 量产爬坡节奏与云厂商 AI 算力订单能见度。"
         ),
         event(
-            id: "fomc_2027_04",
+            id: "fomc_apr_2027",
             code: "FOMC",
             country: "US",
             titleEN: "FOMC Monetary Policy Decision",
@@ -403,8 +468,8 @@ public enum MacroEventSchedule: Sendable {
             category: .centralBank,
             volTag: "SPX ±1.2% · 10Y ±10 bps",
             assets: [.us10y, .dxy, .spx, .vix],
-            noteEN: "Mid-year policy calibration ahead of June projections.",
-            noteZH: "年中货币政策校准窗口，为 6 月点阵图提供前瞻线索。"
+            noteEN: "Mid-year policy calibration ahead of the June 9 SEP projections.",
+            noteZH: "年中货币政策校准窗口，为 6 月 9 日点阵图提供前瞻线索。"
         ),
         event(
             id: "nvda_q1_fy28",
@@ -416,28 +481,28 @@ public enum MacroEventSchedule: Sendable {
             tier: .tier1,
             category: .earnings,
             volTag: "SOX ±3.2% · NDX ±1.4%",
-            assets: [.sox, .ndx, .spx],
+            assets: [.sox, .ndx, .spx, .vix],
             noteEN: "Next-gen GPU rack shipment cadence sets global semiconductor cycle tone.",
             noteZH: "新一代机柜出货节奏决定全球半导体周期斜率。"
         ),
         event(
-            id: "fomc_2027_06",
+            id: "fomc_jun_2027",
             code: "FOMC",
             country: "US",
-            titleEN: "FOMC Rate Decision & Mid-Year SEP",
-            titleZH: "美联储 6 月 FOMC 决议与年中经济预测",
-            year: 2027, month: 6, day: 16, hourUTC: 18, minuteUTC: 0,
+            titleEN: "FOMC Rate Decision & Mid-Year SEP Dot Plot",
+            titleZH: "美联储 6 月 FOMC 决议与年中点阵图",
+            year: 2027, month: 6, day: 9, hourUTC: 18, minuteUTC: 0,
             tier: .tier1,
             category: .centralBank,
             volTag: "SPX ±1.4% · 10Y ±11 bps",
             assets: [.us10y, .dxy, .spx, .btc],
-            noteEN: "Mid-year dot plot refresh impacts H2 liquidity expectations across all risk assets.",
-            noteZH: "年中点阵图更新将重定下半年全球跨资产流动性预期。"
+            noteEN: "Official revised Jun 9 mid-year dot plot refresh impacts H2 liquidity expectations across all risk assets.",
+            noteZH: "美联储修订日程 6 月 9 日年中点阵图更新，重定下半年全球跨资产流动性预期。"
         ),
 
         // H2 2027
         event(
-            id: "fomc_2027_07",
+            id: "fomc_jul_2027",
             code: "FOMC",
             country: "US",
             titleEN: "FOMC Monetary Policy Decision",
@@ -447,7 +512,7 @@ public enum MacroEventSchedule: Sendable {
             category: .centralBank,
             volTag: "SPX ±1.2% · 10Y ±9 bps",
             assets: [.us10y, .dxy, .spx, .gold],
-            noteEN: "Sets positioning heading into Jackson Hole Symposium.",
+            noteEN: "Sets positioning heading into the Jackson Hole Economic Symposium.",
             noteZH: "杰克逊霍尔全球央行年会前的关键政策定调会议。"
         ),
         event(
@@ -460,51 +525,37 @@ public enum MacroEventSchedule: Sendable {
             tier: .tier1,
             category: .earnings,
             volTag: "SOX ±3.1% · NDX ±1.4%",
-            assets: [.sox, .ndx, .spx],
+            assets: [.sox, .ndx, .spx, .vix],
             noteEN: "Late-summer liquidity test for AI hardware and hyperscaler capex.",
             noteZH: "夏末流动性环境下检验 AI 算力硬件与云厂商资本开支兑现度。"
         ),
         event(
-            id: "fomc_2027_09",
+            id: "fomc_sep_2027",
             code: "FOMC",
             country: "US",
-            titleEN: "FOMC Rate Decision & Q3 Dot Plot",
+            titleEN: "FOMC Rate Decision & Q3 SEP Dot Plot",
             titleZH: "美联储 9 月 FOMC 决议与三季度点阵图",
-            year: 2027, month: 9, day: 22, hourUTC: 18, minuteUTC: 0,
+            year: 2027, month: 9, day: 15, hourUTC: 18, minuteUTC: 0,
             tier: .tier1,
             category: .centralBank,
             volTag: "SPX ±1.5% · 10Y ±12 bps",
             assets: [.us10y, .dxy, .spx, .btc],
-            noteEN: "First look at longer-run 2028 policy projections entering Q4.",
-            noteZH: "首次引入 2028 年长期利率预测，奠定四季度资产轮动主线。"
+            noteEN: "Official revised Sep 15 SEP introduces 2028–2029 longer-run projections entering Q4.",
+            noteZH: "美联储修订日程 9 月 15 日决议，引入 2028 年长期利率预测并奠定四季度资产轮动主线。"
         ),
         event(
-            id: "fomc_2027_11",
+            id: "fomc_nov_2027",
             code: "FOMC",
             country: "US",
-            titleEN: "FOMC Monetary Policy Decision",
-            titleZH: "美联储 11 月 FOMC 利率决议",
-            year: 2027, month: 11, day: 3, hourUTC: 19, minuteUTC: 0,
-            tier: .tier1,
-            category: .centralBank,
-            volTag: "SPX ±1.3% · VIX ±1.7 pts",
-            assets: [.us10y, .dxy, .spx, .vix],
-            noteEN: "Late-year rate guidance amid Q4 institutional rebalancing.",
-            noteZH: "四季度机构再平衡背景下的年末利率指引。"
-        ),
-        event(
-            id: "fomc_2027_12",
-            code: "FOMC",
-            country: "US",
-            titleEN: "FOMC Year-End Rate Decision & SEP",
-            titleZH: "美联储 12 月年末决议与点阵图",
-            year: 2027, month: 12, day: 15, hourUTC: 19, minuteUTC: 0,
+            titleEN: "FOMC Year-End Rate Decision & Q4 SEP Dot Plot",
+            titleZH: "美联储 11 月年度收官决议与 SEP 点阵图",
+            year: 2027, month: 11, day: 17, hourUTC: 19, minuteUTC: 0,
             tier: .tier1,
             category: .centralBank,
             volTag: "SPX ±1.4% · 10Y ±11 bps",
             assets: [.us10y, .dxy, .spx, .gold],
-            noteEN: "Year-end monetary stance setting up the 2028 macro regime.",
-            noteZH: "年度收官货币政策定调，确立 2028 年宏观流动性基调。"
+            noteEN: "Final 2027 FOMC decision & SEP (per Fed Nov 12, 2026 revised calendar), setting the 2028 macro liquidity stance.",
+            noteZH: "依据美联储修订版 2027 年官方日程的年度收官决议与 SEP 点阵图，确立 2028 年宏观流动性基调。"
         )
     ].sorted { $0.date < $1.date }
 
@@ -532,9 +583,10 @@ public enum MacroEventSchedule: Sendable {
         }
     }
 
-    /// Returns macro catalysts released within the trailing `withinHours` window, sorted most-recent first.
+    /// Returns macro catalysts released within the trailing `withinHours` window (default 168h / 7 days),
+    /// sorted most-recent first so recent FOMC and CPI releases stay accessible.
     public static func recentEvents(
-        withinHours: Double = 72.0,
+        withinHours: Double = 168.0,
         from now: Date = Date(),
         tierFilter: EventTier? = nil,
         categoryFilter: EventCategory? = nil
@@ -567,7 +619,10 @@ public enum MacroEventSchedule: Sendable {
         volTag: String,
         assets: [MacroAssetID],
         noteEN: String,
-        noteZH: String
+        noteZH: String,
+        customPrepEN: [String]? = nil,
+        customPrepZH: [String]? = nil,
+        customShockOverride: CatalystShockProfile? = nil
     ) -> MacroEvent {
         var components = DateComponents()
         components.calendar = Calendar(identifier: .gregorian)
@@ -581,8 +636,8 @@ public enum MacroEventSchedule: Sendable {
 
         let resolvedDate = components.date ?? Date(timeIntervalSince1970: 1_796_909_400)
         let profile = volatilityProfile(code: code, tier: tier, titleEN: titleEN, assets: assets)
-        let prep = institutionalPrepBullets(code: code, titleEN: titleEN)
-        let shock = catalystShockProfile(code: code, tier: tier, titleEN: titleEN)
+        let defaultPrep = institutionalPrepBullets(code: code, titleEN: titleEN)
+        let shock = customShockOverride ?? catalystShockProfile(code: code, tier: tier, titleEN: titleEN)
 
         return MacroEvent(
             id: id,
@@ -599,8 +654,8 @@ public enum MacroEventSchedule: Sendable {
             watchNoteZH: noteZH,
             volatilityIntensity: profile.overall,
             assetVolBenchmarks: profile.bars,
-            prepBulletsEN: prep.en,
-            prepBulletsZH: prep.zh,
+            prepBulletsEN: customPrepEN ?? defaultPrep.en,
+            prepBulletsZH: customPrepZH ?? defaultPrep.zh,
             shockProfile: shock
         )
     }
@@ -631,6 +686,15 @@ public enum MacroEventSchedule: Sendable {
                     EventVolatilityBar(id: "cpi_gold", asset: .gold, moveLabel: "±1.3%", intensity: 0.74)
                 ]
             )
+        case "US PPI":
+            return (
+                overall: 0.74,
+                bars: [
+                    EventVolatilityBar(id: "ppi_10y", asset: .us10y, moveLabel: "±7 bps", intensity: 0.76),
+                    EventVolatilityBar(id: "ppi_tip", asset: .tip, moveLabel: "±0.6%", intensity: 0.64),
+                    EventVolatilityBar(id: "ppi_gold", asset: .gold, moveLabel: "±0.9%", intensity: 0.62)
+                ]
+            )
         case "US NFP":
             return (
                 overall: 0.86,
@@ -642,29 +706,38 @@ public enum MacroEventSchedule: Sendable {
             )
         case "BOJ":
             return (
-                overall: tier == .tier1 ? 0.80 : 0.68,
+                overall: tier == .tier1 ? 0.84 : 0.68,
                 bars: [
-                    EventVolatilityBar(id: "boj_dxy", asset: .dxy, moveLabel: "±0.9%", intensity: 0.82),
-                    EventVolatilityBar(id: "boj_ndx", asset: .ndx, moveLabel: "±1.1%", intensity: 0.70),
-                    EventVolatilityBar(id: "boj_10y", asset: .us10y, moveLabel: "±7 bps", intensity: 0.62)
+                    EventVolatilityBar(id: "boj_usdjpy", asset: .usdjpy, moveLabel: "±1.4%", intensity: 0.88),
+                    EventVolatilityBar(id: "boj_nikkei", asset: .nikkei, moveLabel: "±2.1%", intensity: 0.82),
+                    EventVolatilityBar(id: "boj_10y", asset: .us10y, moveLabel: "±7 bps", intensity: 0.64)
                 ]
             )
         case "CORE PCE":
             return (
-                overall: tier == .tier1 ? 0.70 : 0.60,
+                overall: tier == .tier1 ? 0.72 : 0.60,
                 bars: [
-                    EventVolatilityBar(id: "pce_10y", asset: .us10y, moveLabel: "±7 bps", intensity: 0.72),
-                    EventVolatilityBar(id: "pce_gold", asset: .gold, moveLabel: "±1.0%", intensity: 0.65),
+                    EventVolatilityBar(id: "pce_10y", asset: .us10y, moveLabel: "±8 bps", intensity: 0.74),
+                    EventVolatilityBar(id: "pce_gold", asset: .gold, moveLabel: "±1.1%", intensity: 0.66),
                     EventVolatilityBar(id: "pce_spx", asset: .spx, moveLabel: "±0.9%", intensity: 0.56)
                 ]
             )
         case "ECB":
             return (
-                overall: 0.58,
+                overall: 0.62,
                 bars: [
+                    EventVolatilityBar(id: "ecb_eurusd", asset: .eurusd, moveLabel: "±0.8%", intensity: 0.74),
                     EventVolatilityBar(id: "ecb_dxy", asset: .dxy, moveLabel: "±0.7%", intensity: 0.68),
-                    EventVolatilityBar(id: "ecb_gold", asset: .gold, moveLabel: "±0.9%", intensity: 0.58),
-                    EventVolatilityBar(id: "ecb_10y", asset: .us10y, moveLabel: "±5 bps", intensity: 0.48)
+                    EventVolatilityBar(id: "ecb_gold", asset: .gold, moveLabel: "±0.9%", intensity: 0.56)
+                ]
+            )
+        case "BOE":
+            return (
+                overall: 0.56,
+                bars: [
+                    EventVolatilityBar(id: "boe_dxy", asset: .dxy, moveLabel: "±0.5%", intensity: 0.62),
+                    EventVolatilityBar(id: "boe_eurusd", asset: .eurusd, moveLabel: "±0.5%", intensity: 0.56),
+                    EventVolatilityBar(id: "boe_10y", asset: .us10y, moveLabel: "±5 bps", intensity: 0.48)
                 ]
             )
         case "NVDA":
@@ -681,7 +754,7 @@ public enum MacroEventSchedule: Sendable {
                 overall: 0.76,
                 bars: [
                     EventVolatilityBar(id: "tsm_sox", asset: .sox, moveLabel: "±2.5%", intensity: 0.84),
-                    EventVolatilityBar(id: "tsm_ndx", asset: .ndx, moveLabel: "±1.1%", intensity: 0.64),
+                    EventVolatilityBar(id: "tsm_nikkei", asset: .nikkei, moveLabel: "±1.3%", intensity: 0.66),
                     EventVolatilityBar(id: "tsm_hstech", asset: .hstech, moveLabel: "±1.3%", intensity: 0.68)
                 ]
             )
@@ -711,7 +784,7 @@ public enum MacroEventSchedule: Sendable {
                         ? "Dot Plot & Neutral Rate: Watch median policy-rate dots and long-run r* drift for multi-quarter multiple repricing."
                         : "Statement Delta: Scan opening-paragraph edits on inflation persistence and labor-market balance.",
                     "Press Conference Tone: Chair commentary on financial conditions tightness and QT balance-sheet taper pace.",
-                    "Cross-Asset Confirmation: Track 2Y–10Y curve reaction vs DXY knee-jerk reversal during the first 30 minutes."
+                    "Cross-Asset Confirmation: Track 10Y–3M curve reaction vs DXY knee-jerk reversal during the first 30 minutes."
                 ],
                 zh: [
                     hasDotPlot
@@ -734,29 +807,42 @@ public enum MacroEventSchedule: Sendable {
                     "实际利率外溢效应：若 10 年美债瞬时上行超 8 bps，往往同步压制纳指估值与黄金。"
                 ]
             )
+        case "US PPI":
+            return (
+                en: [
+                    "PCE Pass-Through Items: Portfolio management, hospital services, and airfares map straight into next week's Core PCE.",
+                    "Final Demand Goods vs Services: Confirms whether upstream supply or tariff pressures are building in corporate pipelines.",
+                    "TIPS Breakeven Check: Hot wholesale prints push TIP/TLT spreads wider and lift front-end rate expectations."
+                ],
+                zh: [
+                    "核心 PCE 映射分项：医疗服务、航空票价与资产管理费将直接决定下周核心 PCE 读数。",
+                    "商品与服务最终需求分化：检验上游供应链与成本端通胀是否重新向终端传导。",
+                    "通胀盈亏平衡反应：若 PPI 超预期升温，往往推动 TIP 跑赢 TLT 并抬升利率预期。"
+                ]
+            )
         case "US NFP":
             return (
                 en: [
                     "Payrolls Breadth & 2-Month Revisions: Prior-month downward revisions often dominate the headline number.",
                     "Average Hourly Earnings (MoM/YoY): Wage growth re-acceleration pushes front-end yields higher even on softer hiring.",
-                    "Household Unemployment Rate: Watch Sahm-rule trajectory and labor-force participation shifts for growth regime cues."
+                    "Household Unemployment Rate: Watch Sahm-rule trajectory and small-cap RUT sensitivity for growth regime cues."
                 ],
                 zh: [
                     "非农广度与前值修正：过去两个月就业数据的上修/下修往往比单月 headline 更具定价权。",
                     "平均时薪增速（环比/同比）：若薪资重新抬头，即便新增就业偏弱仍将推升短端利率。",
-                    "家庭调查失业率与参与率：观察劳动力供需缺口变化以判断增长象限是否切向防御。"
+                    "家庭调查失业率与小盘广度：观察劳动力供需缺口与罗素 2000 反应以判断增长象限走势。"
                 ]
             )
         case "BOJ":
             return (
                 en: [
-                    "Policy Rate & JGB Purchase Taper: Hawkish yield-curve adjustments push global term premiums higher.",
-                    "Yen Carry-Trade Sensitivity: Rapid USD/JPY appreciation can trigger forced cross-asset deleveraging in NDX and BTC.",
+                    "Policy Rate & JGB Purchase Taper: Rate hikes or hawkish yield-curve adjustments lift global term premiums.",
+                    "Yen Carry-Trade Sensitivity: Rapid USD/JPY appreciation triggers cross-asset deleveraging across Nikkei, NDX & BTC.",
                     "Outlook Report Revisions: Track FY inflation projections above 2.0% and spring wage negotiation momentum."
                 ],
                 zh: [
-                    "政策利率与购债缩减：日央行鹰派表态将直接抬升全球无风险长端期限溢价。",
-                    "日元套息平仓外溢：日元急升易触发跨市场融资链去杠杆，迅速波及纳指与比特币。",
+                    "政策利率与购债缩减：日央行加息或鹰派表态将直接抬升全球无风险长端期限溢价。",
+                    "日元套息平仓外溢：日元急升易触发跨市场融资链去杠杆，迅速波及日经、纳指与比特币。",
                     "通胀展望与薪资循环：关注核心 CPI 预测上调幅度及企业涨薪传导的持续性。"
                 ]
             )
@@ -781,9 +867,22 @@ public enum MacroEventSchedule: Sendable {
                     "Sovereign Spread Stability: Monitor peripheral European bond yields alongside EUR-denominated Gold demand."
                 ],
                 zh: [
-                    "欧美货币政策剪刀差：欧央行与美联储利差预期直接主导欧元及美元指数方向。",
+                    "欧美货币政策剪刀差：欧央行与美联储利差预期直接主导欧元/美元及美元指数方向。",
                     "欧元区服务通胀与薪资增速：决定后续降息或观望路径的斜率与终点。",
                     "主权债利差稳定性：关注边缘国债利差波动及欧洲资金对黄金的避险配置节奏。"
+                ]
+            )
+        case "BOE":
+            return (
+                en: [
+                    "MPC Vote Split & Forward Guidance: Shifts in dissents telegraph the pace of UK bank-rate normalization.",
+                    "UK Services Inflation & Wage Persistence: Sticky domestic prices constrain dovish repricing across Gilt yields.",
+                    "G10 FX & Duration Spillover: Gilt curve moves frequently ripple into US 10Y term premiums ahead of ECB."
+                ],
+                zh: [
+                    "MPC 投票分歧与前瞻指引：鹰鸽票数变化直接预示英国基准利率后续调整斜率。",
+                    "英国服务通胀与薪资粘性：本土通胀韧性限制英债收益率的鸽派重定价空间。",
+                    "G10 汇率与长债外溢：英债曲线波动常在欧央行决议前向欧美长端期限溢价传导。"
                 ]
             )
         case "NVDA":
@@ -804,12 +903,12 @@ public enum MacroEventSchedule: Sendable {
                 en: [
                     "Leading-Edge N2 / N3 Utilization: Wafer pricing power and AI accelerator share of total foundry revenue.",
                     "CoWoS Advanced Packaging CapEx: Annual capital-expenditure guidance leads semiconductor equipment demand.",
-                    "Asia & Global Tech Read-Through: Directly anchors SOX momentum and offshore HSTECH hardware sentiment."
+                    "Asia & Global Tech Read-Through: Directly anchors SOX, Nikkei equipment makers, and offshore HSTECH sentiment."
                 ],
                 zh: [
                     "2nm/3nm 先进制程稼动率：晶圆定价权与 AI 加速芯片营收占比反映真实算力需求。",
                     "CoWoS 先进封装与年度 CapEx：资本开支上修/下修领先反映全球半导体设备周期。",
-                    "跨太平洋科技联动：业绩指引直接牵动费城半导体与离岸港股科技供应链情绪。"
+                    "跨太平洋科技联动：业绩指引直接牵动费城半导体、日股设备链与离岸港股科技情绪。"
                 ]
             )
         default:
@@ -875,6 +974,19 @@ public enum MacroEventSchedule: Sendable {
                 rationaleEN: "Simulates sticky supercore inflation lifting US 10Y +45 bps, DXY +2.0%, and compressing long-duration tech & gold.",
                 rationaleZH: "模拟核心服务通胀超预期，推升美债 +45 bps 与美元 +2.0%，压制科技估值与黄金。"
             )
+        case "US PPI":
+            return CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: 30,
+                    oilShockPercent: 4,
+                    vixShockPoints: 3,
+                    dxyShockPercent: 1.2
+                ),
+                scenarioTitleEN: "Upstream PPI Pipeline Heat",
+                scenarioTitleZH: "上游 PPI 通胀传导冲击",
+                rationaleEN: "Simulates firmer wholesale inflation lifting US 10Y +30 bps and DXY +1.2% as markets mark up Core PCE estimates.",
+                rationaleZH: "模拟上游批发物价升温推升美债 +30 bps 与美元 +1.2%，提前抬高市场对核心 PCE 的预期。"
+            )
         case "US NFP":
             return CatalystShockProfile(
                 shocks: ShockParameters(
@@ -929,6 +1041,19 @@ public enum MacroEventSchedule: Sendable {
                 scenarioTitleZH: "欧央行鸽派与欧美利差走阔",
                 rationaleEN: "Simulates wider transatlantic rate spreads lifting DXY +2.0% while easing global sovereign yields (-20 bps).",
                 rationaleZH: "模拟欧美利差走阔推升美元指数 +2.0%，同时缓和全球主权债利率压力（-20 bps）。"
+            )
+        case "BOE":
+            return CatalystShockProfile(
+                shocks: ShockParameters(
+                    rateShockBps: 15,
+                    oilShockPercent: 0,
+                    vixShockPoints: 2,
+                    dxyShockPercent: -1.0
+                ),
+                scenarioTitleEN: "Hawkish BoE Gilt Repricing",
+                scenarioTitleZH: "英央行鹰派与英债利率重定价",
+                rationaleEN: "Models a sticky UK services-inflation hold lifting global sovereign yields (+15 bps) while softening USD (-1.0%).",
+                rationaleZH: "模拟英国服务通胀粘性推升全球主权债利率（+15 bps）并令美元温和回落（-1.0%）。"
             )
         case "NVDA":
             return CatalystShockProfile(

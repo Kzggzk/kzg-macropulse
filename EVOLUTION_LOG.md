@@ -92,7 +92,34 @@
   3. **Interactive Widget Deep-Links (`Widget/MacroPulseWidget.swift` + `MacroPulseViewModel`)**: Section-aware `Link(destination:)` targets inside `.systemMedium` and `.systemLarge` widgets routing directly to `macropulse://asset/<ticker>`, `macropulse://stress/compare`, `macropulse://alerts`, and `macropulse://brief/scorecard`.
   4. **Dual-Page Executive Morning Brief Studio (`BriefPosterView`)**: Adds Page 2 (**Regime Attribution & Risk Scorecard**, `1080×1350`, all 3 museum themes + optional KZG Seal) showing factor drivers, closest flip triggers, next catalyst shock, and active threshold watch status.
   5. **iPad Adaptive 2-Column Command Deck (`RadarView`)**: Regular-width iPad layouts display the Compass + Triad + Breadth + Divergences on the left alongside the 16-benchmark grid/heatmap on the right.
-- **Zero-Cost Continuous Auto-Release Architecture**:
+- **Zero-Cost Continuous Auto-Release Architecture & Verification**:
   - Public `Kzggzk/kzg-macropulse` repo delivers \$0 unlimited `macos-15` Xcode 26.3 testing + TestFlight signing with zero credentials in source (all signing assets isolated in GitHub Secrets).
-  - Pre-staged `v1.03` `VALID` Build `#22` in Apple TestFlight paired with Singapore 365×24 Watchdog (`auto_release_enabled: true`) automatically triggers `auto_release_asc.py --confirm` the exact minute the 72-hour anti-abuse window opens (`2026-12-15 01:30 CST`).
+  - Verified **148/148 Swift unit tests PASS + 5/5 XCUITests PASS** and uploaded as **`v1.03` Build `#22` (`VALID`)** on Apple TestFlight, paired with Singapore 365×24 Watchdog (`auto_release_enabled: true`).
+
+---
+
+## `v1.04` (Build `#23` · 2026-12-12) — RRI Mega-Wave: 24-Asset Depth, Recursive Discovery, 6-Factor Analog/Causal Lab, Verified Calendar & iPad Pro Dual-Pane CI
+
+### Shipped User-Visible & Quantitative Breakthroughs (`v1.04`)
+1. **24-Benchmark 7-Class Global Universe & 8 Breadth Gauges (`MacroAsset`, `MacroDataService`, `MacroFormatting`, `RegimeModels`, `RegimeEngine`, `RegimeAttributionEngine`)**:
+   - Promoted `.credit` to its own asset class (`HYG`, `LQD`) and added 8 live-verified Yahoo v8 benchmarks (`TIP`, `LQD`, `EURUSD=X`, `CNY=X`, `SI=F`, `NG=F`, `^RUT`, `^N225`) while keeping `MacroAssetID.coreEight` untouched.
+   - Expanded live `breadthMetrics` from 4 to **8 institutional gauges** (`+Gold/Silver Ratio`, `+RUT/SPX Small-Cap Breadth`, `+HYG/LQD Credit Appetite`, `+TIP/TLT Real-Rate Breakeven`), integrated `RUT`, `LQD`, `EURUSD`, `NIKKEI`, `TIP` into `RegimeEngine` with 1:1 exact `RegimeAttributionEngine` score sums, and added `MacroAssetID.peerRelationships(for:)` (4 distinct peers per asset) plus `MacroRegime.encyclopediaProfile`.
+2. **Statistical Extremes, Quadrant Encyclopedia & Recursive Peer Navigation (`TechnicalIndicators`, `MacroPulseViewModel`, `RadarView`, `AssetDetailSheet`)**:
+   - Added `TechnicalIndicators.relativeStrengthIndex(points:period:)`, `zScore30D(points:spotPrice:)`, and `annualizedVolatilityPercent(points:)`.
+   - Added interactive `Q1–Q4` **Quadrant Encyclopedia** pills on the Regime Compass, an **Inline Quick Inspector** inside the iPad Pro regular-width Dual-Pane Command Deck, and recursive peer-to-peer Asset Detail drilling (`drillIntoPeerAsset` / `popPeerAsset`) with breadcrumb back-navigation, RSI/Z-Score/Vol ribbon, and 4-factor Macro Sensitivity bars.
+3. **6-Factor Stress Lab, Historical Analog Matcher & 3-Hop Causal Transmission Explorer (`StressEngine`, `ScenarioComparisonEngine`, `StressLabView`, `ObsidianTheme`)**:
+   - Extended `ShockParameters` with default-zero Pro variables (`creditShockBps` `-100...+250 bps`, `fxCarryShockPercent` `-10...+10%`) for 100% source/Codable backward compatibility across all 24 asset impulses and A-vs-B comparison.
+   - Built `matchHistoricalAnalogs(for:)` (cosine similarity against 6 canonical crises: 2008 GFC, 2013 Taper Tantrum, 2020 COVID, 2022 Tightening, 2023 Regional Banks, 2024 Yen Carry), interactive 3-node `causalTransmissionChain(for:simulation:)`, `singleFactorSensitivity(for:)`, and 3-template `portfolioTiltSolutions(currentMix:simulation:)`.
+   - Added `ObsidianMotion` + reduce-motion-safe `HorologicalPulseHalo` and `.contentTransition(.numericText())` living numeric transitions.
+4. **Root-Cause Calendar Fact-Check & 27-Metric Watch (`MacroEvent`, `MacroAlertEngine`, `MacroCalendarView`, `MacroAlertsSheet`)**:
+   - **Root Cause Fixed**: Replaced inaccurate Dec 16, 2026 FOMC placeholder with the verified official **Dec 9, 2026 19:00 GMT FOMC (+SEP)** release, updated upcoming Dec 2026 dates (`Dec 15 PPI`, `Dec 17 BoE & ECB`, `Dec 18 BoJ`, `Dec 23 Core PCE`), aligned all 2027 FOMC rate decisions to the Fed's revised schedule (`Jan 27`, `Mar 17`, `Apr 28`, `Jun 9`, `Jul 28`, `Sep 15`, `Nov 17`), and expanded `recentEvents` to a **7-day (`168h`)** lookback so Dec 9 FOMC and Dec 10 CPI both surface cleanly.
+   - Expanded `MacroAlertMetric` to **27 metrics** (24 benchmarks + `10Y-3M`, `Gold/Silver`, `Macro Stress`).
+5. **Dual-Device iPhone + iPad Pro 13-inch CI Visual Gate & Institutional Store Copy (`.github/workflows/ios-ci.yml`, `MacroPulseTests`, `MacroPulseUITests`, `metadata/`)**:
+   - Upgraded CI Job 1 to execute both iPhone 16 Pro (full unit + UI suite, **182+ unit tests**) and **iPad Pro 13-inch Simulator** (`testCaptureIPadDualPaneCommandDeck` extracting `ipad_01_radar_duo_dark` & `ipad_02_radar_duo_light`), with zero macOS Bash 3.2 heredoc-in-`$()` traps (`bash -n` enforced in `verify_project.py`).
+   - Upgraded bilingual App Store `description.txt`, `subtitle.txt`, and `release_notes.txt` to reflect the full 24-benchmark, dual-device, dual-theme, 6-factor Stress Lab architecture while arming `v1.04` Build `#23` (`VALID` in TestFlight) for Singapore 24×7 auto-submission when the 72h review guard opens (`2026-12-15 01:28 CST`).
+
+### Queued Next Waves (`v1.05` / `v1.06`)
+- **`v1.05`**: Local daily Regime Transition History Ledger, multi-currency Gold/Silver/BTC/ETH reference toggle (USD/CNH/JPY/EUR), and saved custom watchlists.
+- **`v1.06`**: Opt-in `BGAppRefreshTask` local threshold-breach notifications and 2-page vector PDF Morning Brief export.
+
 

@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 final class MacroPulseUITests: XCTestCase {
@@ -41,7 +42,7 @@ final class MacroPulseUITests: XCTestCase {
         briefTab.tap()
 
         let zhButton = app.buttons["lang_option_zh-Hans"]
-        scrollUntilVisible(element: zhButton, in: app, maxSwipes: 12)
+        scrollUntilVisible(element: zhButton, in: app, maxSwipes: 14)
         XCTAssertTrue(zhButton.waitForExistence(timeout: 5.0))
         zhButton.tap()
 
@@ -57,7 +58,7 @@ final class MacroPulseUITests: XCTestCase {
         app.launchArguments = ["-UITestMode", "-UITestChinese", "-UITestLight"]
         app.launch()
 
-        // 14 (v1.02): Light Ivory Radar + KZG Lens + 30D Scrubber + 16-Asset Breadth
+        // 14 (v1.02/v1.04): Light Ivory Radar + KZG Lens + 30D Scrubber + 8-Gauge Breadth
         let compass = app.descendants(matching: .any)["radar_regime_compass"].firstMatch
         XCTAssertTrue(compass.waitForExistence(timeout: 8.0), "Light Ivory Radar regime compass should render immediately.")
         let themeToggle = app.buttons["radar_theme_toggle"]
@@ -78,10 +79,10 @@ final class MacroPulseUITests: XCTestCase {
             }
         }
 
-        // 15 (v1.02): Light Ivory Asset Detail + ±1σ Volatility Band + 4-Quadrant Playbook
+        // 15 (v1.02/v1.04): Light Ivory Asset Detail + ±1σ Volatility Band + 4-Quadrant Playbook
         let us10yTile = app.buttons["asset_tile_US10Y"]
-        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 9)
-        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 16-benchmark pulse grid.")
+        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 12)
+        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 24-benchmark pulse grid.")
         us10yTile.tap()
 
         let closeDetail = app.buttons["asset_detail_close"]
@@ -92,7 +93,7 @@ final class MacroPulseUITests: XCTestCase {
         attachScreenshot(app: app, named: "15_light_detail")
 
         let playbook = app.descendants(matching: .any)["asset_regime_playbook"].firstMatch
-        scrollUntilVisible(element: playbook, in: app, maxSwipes: 6)
+        scrollUntilVisible(element: playbook, in: app, maxSwipes: 10)
         XCTAssertTrue(playbook.waitForExistence(timeout: 4.0), "4-Quadrant Regime Playbook should render inside AssetDetailSheet.")
         closeDetail.tap()
 
@@ -102,14 +103,14 @@ final class MacroPulseUITests: XCTestCase {
         briefTab.tap()
 
         let largeWidgetBtn = app.buttons["widget_preview_large"]
-        scrollUntilVisible(element: largeWidgetBtn, in: app, maxSwipes: 8)
+        scrollUntilVisible(element: largeWidgetBtn, in: app, maxSwipes: 9)
         XCTAssertTrue(largeWidgetBtn.waitForExistence(timeout: 5.0), "6-size widget gallery should expose Large widget preview.")
         largeWidgetBtn.tap()
         Thread.sleep(forTimeInterval: 0.35)
         attachScreenshot(app: app, named: "16_light_brief_widgets")
 
         let lightThemeOption = app.buttons["theme_option_light"]
-        scrollUntilVisible(element: lightThemeOption, in: app, maxSwipes: 8)
+        scrollUntilVisible(element: lightThemeOption, in: app, maxSwipes: 9)
         XCTAssertTrue(lightThemeOption.waitForExistence(timeout: 5.0), "Appearance Theme Card should expose Light Ivory option in Settings.")
 
         let kzgToggle = app.descendants(matching: .any)["settings_kzg_toggle"].firstMatch
@@ -176,6 +177,131 @@ final class MacroPulseUITests: XCTestCase {
     }
 
     @MainActor
+    func testCaptureV104BlackHoleDepth() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestMode", "-UITestChinese", "-UITestDark"]
+        app.launch()
+
+        // 20 (v1.04): Quadrant Encyclopedia Sheet launched from Compass Quadrant Pill
+        let compass = app.descendants(matching: .any)["radar_regime_compass"].firstMatch
+        XCTAssertTrue(compass.waitForExistence(timeout: 8.0), "Radar regime compass should render immediately.")
+
+        let quadrantPill = app.buttons["compass_quadrant_panicFlush"]
+        scrollUntilVisible(element: quadrantPill, in: app, maxSwipes: 3)
+        XCTAssertTrue(quadrantPill.waitForExistence(timeout: 5.0), "Quadrant Encyclopedia pill should appear inside Radar Compass card.")
+        quadrantPill.tap()
+
+        let closeEncyclopedia = app.buttons["quadrant_encyclopedia_close"]
+        XCTAssertTrue(closeEncyclopedia.waitForExistence(timeout: 5.0), "Quadrant Encyclopedia sheet should present cleanly.")
+        Thread.sleep(forTimeInterval: 0.35)
+        attachScreenshot(app: app, named: "20_v104_quadrant_encyclopedia")
+        closeEncyclopedia.tap()
+
+        // 21 (v1.04): Asset Detail Recursive Rabbit-Hole (RSI/Z-Score + Sensitivity + Peer Web + Live Morph + Back Pill)
+        let us10yTile = app.buttons["asset_tile_US10Y"]
+        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 12)
+        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 24-benchmark pulse grid.")
+        us10yTile.tap()
+
+        let closeDetail = app.buttons["asset_detail_close"]
+        XCTAssertTrue(closeDetail.waitForExistence(timeout: 5.0), "US10Y AssetDetailSheet should present cleanly.")
+
+        let statExtremes = app.descendants(matching: .any)["asset_stat_extremes"].firstMatch
+        scrollUntilVisible(element: statExtremes, in: app, maxSwipes: 5)
+        XCTAssertTrue(statExtremes.waitForExistence(timeout: 4.0), "Statistical Extremes Ribbon (RSI/Z-Score/Vol) should render.")
+
+        let sensitivityCard = app.descendants(matching: .any)["asset_macro_sensitivity"].firstMatch
+        scrollUntilVisible(element: sensitivityCard, in: app, maxSwipes: 5)
+        XCTAssertTrue(sensitivityCard.waitForExistence(timeout: 4.0), "Interactive Macro Sensitivity card should render.")
+
+        let peerWeb = app.descendants(matching: .any)["asset_peer_web"].firstMatch
+        scrollUntilVisible(element: peerWeb, in: app, maxSwipes: 6)
+        XCTAssertTrue(peerWeb.waitForExistence(timeout: 4.0), "Interactive Peer Correlation Web should render.")
+
+        let tltPeerChip = app.buttons["asset_peer_chip_TLT"]
+        scrollUntilVisible(element: tltPeerChip, in: app, maxSwipes: 4)
+        XCTAssertTrue(tltPeerChip.waitForExistence(timeout: 5.0), "TLT peer chip should appear inside US10Y Peer Correlation Web.")
+        tltPeerChip.tap()
+
+        let backPeerPill = app.buttons["asset_detail_back_peer"]
+        XCTAssertTrue(backPeerPill.waitForExistence(timeout: 5.0), "Tapping peer chip should morph sheet live and reveal breadcrumb back pill.")
+        Thread.sleep(forTimeInterval: 0.40)
+        attachScreenshot(app: app, named: "21_v104_detail_rabbit_hole")
+
+        // Verify breadcrumb back-navigation returns smoothly to US10Y
+        if backPeerPill.isHittable {
+            backPeerPill.tap()
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        closeDetail.tap()
+
+        // 22 (v1.04): Stress Lab -> 2022 Crisis -> Historical Analog Radar + 3-Hop Causal Chain + Portfolio Tilt Solutions
+        let stressTab = app.tabBars.buttons["压力测试"]
+        XCTAssertTrue(stressTab.waitForExistence(timeout: 6.0))
+        stressTab.tap()
+
+        let crisis2022 = app.buttons["crisis_2022_rates"]
+        scrollUntilVisible(element: crisis2022, in: app, maxSwipes: 5)
+        XCTAssertTrue(crisis2022.waitForExistence(timeout: 5.0), "2022 Inflation Tightening historical crisis button should exist.")
+        crisis2022.tap()
+
+        let analogCard = app.descendants(matching: .any)["stress_analog_transmission_card"].firstMatch
+        scrollUntilVisible(element: analogCard, in: app, maxSwipes: 8)
+        XCTAssertTrue(analogCard.waitForExistence(timeout: 5.0), "Historical Analog & Causal Transmission Explorer card should render.")
+
+        let stage1Node = app.buttons["transmission_node_1"]
+        scrollUntilVisible(element: stage1Node, in: app, maxSwipes: 4)
+        if stage1Node.waitForExistence(timeout: 4.0) && stage1Node.isHittable {
+            stage1Node.tap()
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+
+        let tiltDefensive = app.buttons["tilt_apply_defensive_shield"]
+        scrollUntilVisible(element: tiltDefensive, in: app, maxSwipes: 4)
+        XCTAssertTrue(tiltDefensive.waitForExistence(timeout: 5.0), "Portfolio Tilt Solutions should expose Defensive Shield apply CTA.")
+        Thread.sleep(forTimeInterval: 0.35)
+        attachScreenshot(app: app, named: "22_v104_analog_transmission")
+    }
+
+    @MainActor
+    func testCaptureIPadDualPaneCommandDeck() throws {
+        if UIDevice.current.userInterfaceIdiom != .pad {
+            throw XCTSkip("iPad Pro Dual-Pane Command Deck capture runs on iPad Simulator.")
+        }
+
+        // iPad Capture 01: Carbon Obsidian Dark Dual-Pane Radar + Inline Quick Inspector (ZH)
+        let darkApp = XCUIApplication()
+        darkApp.launchArguments = ["-UITestMode", "-UITestChinese", "-UITestDark"]
+        darkApp.launch()
+
+        let darkCompass = darkApp.descendants(matching: .any)["radar_regime_compass"].firstMatch
+        XCTAssertTrue(darkCompass.waitForExistence(timeout: 10.0), "iPad Dark Radar Compass should render in left pane.")
+        let darkInspector = darkApp.descendants(matching: .any)["radar_ipad_quick_inspector"].firstMatch
+        XCTAssertTrue(darkInspector.waitForExistence(timeout: 8.0), "iPad Dark Dual-Pane inline Quick Inspector should render in right pane.")
+        Thread.sleep(forTimeInterval: 0.40)
+        attachScreenshot(app: darkApp, named: "ipad_01_radar_duo_dark")
+
+        let goldChip = darkApp.buttons["ipad_inspector_chip_GOLD"]
+        if goldChip.waitForExistence(timeout: 3.0) && goldChip.isHittable {
+            goldChip.tap()
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        darkApp.terminate()
+
+        // iPad Capture 02: Swiss Museum Ivory Light Dual-Pane Radar + Inline Quick Inspector (EN)
+        let lightApp = XCUIApplication()
+        lightApp.launchArguments = ["-UITestMode", "-UITestEnglish", "-UITestLight"]
+        lightApp.launch()
+
+        let lightCompass = lightApp.descendants(matching: .any)["radar_regime_compass"].firstMatch
+        XCTAssertTrue(lightCompass.waitForExistence(timeout: 10.0), "iPad Light Radar Compass should render in left pane.")
+        let lightInspector = lightApp.descendants(matching: .any)["radar_ipad_quick_inspector"].firstMatch
+        XCTAssertTrue(lightInspector.waitForExistence(timeout: 8.0), "iPad Light Dual-Pane inline Quick Inspector should render in right pane.")
+        Thread.sleep(forTimeInterval: 0.40)
+        attachScreenshot(app: lightApp, named: "ipad_02_radar_duo_light")
+    }
+
+    @MainActor
     private func runFullScreenshotFlow(
         launchArguments: [String],
         screenshotPrefix: String,
@@ -213,8 +339,8 @@ final class MacroPulseUITests: XCTestCase {
 
         // 02: Asset Detail Sheet (scroll to US10Y tile and open)
         let us10yTile = app.buttons["asset_tile_US10Y"]
-        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 9)
-        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 16-benchmark pulse grid.")
+        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 12)
+        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 24-benchmark pulse grid.")
         us10yTile.tap()
 
         let closeDetail = app.buttons["asset_detail_close"]
@@ -225,7 +351,7 @@ final class MacroPulseUITests: XCTestCase {
         // 06 (Wave 2A/2B): Radar Bloomberg Heatmap Mode + 30D Metric Toggle
         if captureExtendedWaveScreens {
             let heatmapButton = app.buttons["radar_mode_heatmap"]
-            scrollUntilVisible(element: heatmapButton, in: app, maxSwipes: 4)
+            scrollUntilVisible(element: heatmapButton, in: app, maxSwipes: 5)
             XCTAssertTrue(heatmapButton.waitForExistence(timeout: 5.0), "Radar Heatmap mode toggle should exist.")
             heatmapButton.tap()
 
@@ -263,7 +389,7 @@ final class MacroPulseUITests: XCTestCase {
         // 09 (Wave 2B/3): Stress Lab Impulse Chart + Mix Sensitivity + 8x8 Crosshair Correlation Matrix
         if captureExtendedWaveScreens {
             let matrixCard = app.descendants(matching: .any)["stress_correlation_matrix"].firstMatch
-            scrollUntilVisible(element: matrixCard, in: app, maxSwipes: 12)
+            scrollUntilVisible(element: matrixCard, in: app, maxSwipes: 22)
             XCTAssertTrue(
                 matrixCard.waitForExistence(timeout: 4.0) && matrixCard.isHittable,
                 "Stress Lab ScrollView should scroll smoothly past PrecisionFaderControls to reveal 8x8 Correlation Matrix."
@@ -351,7 +477,7 @@ final class MacroPulseUITests: XCTestCase {
 
         // 13 (v1.01): Evolution Log / Changelog Sheet in Settings (EN + ZH)
         let changelogButton = app.buttons["settings_changelog_button"]
-        scrollUntilVisible(element: changelogButton, in: app, maxSwipes: 16)
+        scrollUntilVisible(element: changelogButton, in: app, maxSwipes: 18)
         XCTAssertTrue(changelogButton.waitForExistence(timeout: 5.0), "Settings Evolution Log button should render at bottom of Brief tab.")
         changelogButton.tap()
 

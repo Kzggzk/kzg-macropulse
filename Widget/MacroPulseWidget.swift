@@ -788,6 +788,7 @@ public struct MacroPulseWidgetEntryView: View {
                             .font(.system(size: 9.2, weight: .bold, design: .monospaced))
                             .tracking(1.1)
                             .foregroundStyle(palette.champagne)
+                            .lineLimit(1)
 
                         if entry.kzgSignatureEnabled {
                             kzgMicroHallmark
@@ -799,9 +800,16 @@ public struct MacroPulseWidgetEntryView: View {
                             Circle()
                                 .fill(entry.snapshot.freshness.isLiveAny ? palette.emerald : palette.textMuted)
                                 .frame(width: 5, height: 5)
-                            Text(entry.snapshot.freshness.isLiveAny ? (entry.isChinese ? "实时" : "LIVE") : (entry.isChinese ? "快照" : "SYNC"))
-                                .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(entry.snapshot.freshness.isLiveAny ? palette.emerald : palette.textMuted)
+                            Text(
+                                entry.snapshot.freshness.isLiveAny
+                                    ? (entry.isChinese ? "\(entry.snapshot.totalCount) · 实时" : "\(entry.snapshot.totalCount) · LIVE")
+                                    : (entry.isChinese ? "\(entry.snapshot.totalCount) · 快照" : "\(entry.snapshot.totalCount) · SYNC")
+                            )
+                            .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(entry.snapshot.freshness.isLiveAny ? palette.emerald : palette.textMuted)
+                            .lineLimit(1)
+                            .fixedSize()
                         }
                     }
 
@@ -1305,7 +1313,7 @@ public struct MacroPulseWidget: Widget {
             MacroPulseWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("MacroPulse Regime")
-        .description("Live cross-asset macro regime compass, 10Y-3M curve breadth, and core benchmarks across Lock & Home Screen.")
+        .description("Live 24-benchmark macro regime compass, 8 breadth gauges, and core curves across Lock & Home Screen.")
         .contentMarginsDisabled()
         .supportedFamilies([
             .accessoryCircular,

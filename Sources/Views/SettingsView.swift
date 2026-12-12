@@ -13,7 +13,7 @@ public struct SettingsView: View {
 
     private var appVersionDisplay: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? MacroPulseChangelog.currentVersion
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "18"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "23"
         return "v\(short) (\(build))"
     }
 
@@ -279,7 +279,11 @@ public struct SettingsView: View {
                 }
                 Text("\(l10n.freshnessLabel(freshness)) · \(viewModel.snapshot.totalCount) \(l10n.benchmarksLabel) · \(MacroFormatting.relativeAge(from: viewModel.snapshot.updatedAt, isChinese: l10n.isChinese))")
                     .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textSecondary)
+                    .contentTransition(.numericText())
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             Button {
@@ -363,6 +367,7 @@ public struct SettingsView: View {
 public struct MacroPulseChangelogSheet: View {
     @ObservedObject var viewModel: MacroPulseViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     public init(viewModel: MacroPulseViewModel) {
         self.viewModel = viewModel
@@ -383,6 +388,8 @@ public struct MacroPulseChangelogSheet: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 42)
+                .frame(maxWidth: horizontalSizeClass == .regular ? 760 : .infinity)
+                .frame(maxWidth: .infinity)
             }
             .background(ObsidianTheme.bgDeep.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)

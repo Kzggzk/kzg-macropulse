@@ -78,6 +78,145 @@ public enum MacroRegime: String, CaseIterable, Codable, Identifiable, Hashable, 
             return "高利率、强美元与波动率抬升共振，跨资产去杠杆压力加大，流动性保护与波动率纪律成为核心。"
         }
     }
+
+    /// Institutional educational monograph profile powering the interactive Quadrant Encyclopedia sheet.
+    public var encyclopediaProfile: QuadrantProfile {
+        switch self {
+        case .expansion:
+            return QuadrantProfile(
+                regime: .expansion,
+                taglineEN: "Benign Funding · Broadening Risk Breadth",
+                taglineZH: "融资宽松 · 风险广度扩散",
+                macroMechanismEN: "Anchored or easing real yields and a softer dollar lower global discount rates while steady earnings breadth allows capital to rotate smoothly across growth, small caps, and high-beta liquidity assets.",
+                macroMechanismZH: "实际利率企稳回落叠加美元温和走软，系统性降低全球无风险贴现率；企业盈利广度扩散推动资金顺畅轮动至成长科技、中小盘与高流动性资产。",
+                historicalFrequencyPercent: 38,
+                favoredAssets: [.ndx, .sox, .rut, .btc, .gold],
+                vulnerableAssets: [.vix, .dxy, .us3m],
+                keyWatchTriggersEN: [
+                    "US 10Y staying anchored below 4.40% with orderly 10Y–3M positive slope",
+                    "VIX compressed in the 12–16 calm corridor alongside firm HYG/LQD credit bids",
+                    "RUT small-cap and SOX semiconductor breadth outpacing S&P 500"
+                ],
+                keyWatchTriggersZH: [
+                    "10 年美债收益率锚定于 4.40% 下方且 10Y-3M 曲线保持健康正斜率",
+                    "VIX 稳定运行于 12–16 低波区间，高收益与投资级信用债同步走强",
+                    "罗素 2000 小盘股与费城半导体广度持续跑赢标普 500 大盘"
+                ]
+            )
+        case .reflation:
+            return QuadrantProfile(
+                regime: .reflation,
+                taglineEN: "Cyclical Demand · Higher-for-Longer Yields",
+                taglineZH: "实体周期走强 · 利率高位粘性",
+                macroMechanismEN: "Resilient nominal growth and industrial restocking keep corporate revenues expanding, but sticky inflation expectations lift long yields and dollar funding—rewarding real assets and cyclicals over pure rate duration.",
+                macroMechanismZH: "名义增长与工业补库周期维持强劲，企业名义现金流具备韧性；但粘性通胀预期推升长端利率与美元融资成本，实物周期与盈利股显著跑赢纯长久期债券。",
+                historicalFrequencyPercent: 28,
+                favoredAssets: [.copper, .wti, .spx, .nikkei, .hyg],
+                vulnerableAssets: [.tlt, .lqd, .tip],
+                keyWatchTriggersEN: [
+                    "Copper/Gold ratio climbing alongside WTI crude holding firm cyclical floors",
+                    "US 10Y bear-steepening above 4.65% while S&P 500 earnings breadth holds positive",
+                    "USD/JPY widening on policy differentials without disorderly carry unwinds"
+                ],
+                keyWatchTriggersZH: [
+                    "铜金比持续走强且 WTI 原油维持温和周期中枢，印证实体补库动能",
+                    "10 年美债收益率熊陡突破 4.65% 以上，同时标普盈利动能保持正向韧性",
+                    "美日利差推升美元/日元但未触发失序平仓，日股出口盈利弹性凸显"
+                ]
+            )
+        case .stagflation:
+            return QuadrantProfile(
+                regime: .stagflation,
+                taglineEN: "Slowing Growth · Sticky Real-Asset Bids",
+                taglineZH: "增长放缓 · 实物通胀粘性",
+                macroMechanismEN: "Supply-side cost pressure and margin compression slow equity momentum even as central banks remain constrained by elevated inflation, elevating gold, inflation-linked bonds, and energy hedges above cyclical beta.",
+                macroMechanismZH: "供给端成本粘性与利润率挤压拖累权益广度，同时通胀黏性制约央行宽松空间；黄金、通胀保值债 TIPS 与能源实物对冲成为该象限的核心防御锚。",
+                historicalFrequencyPercent: 19,
+                favoredAssets: [.gold, .tip, .silver, .wti, .natgas],
+                vulnerableAssets: [.rut, .sox, .ndx, .hyg],
+                keyWatchTriggersEN: [
+                    "TIP outperforming TLT (+2% 30D spread) as inflation breakevens stay elevated",
+                    "Gold/Silver ratio rising above 85x while Copper lags Gold on industrial cooling",
+                    "WTI crude or Natural Gas supply spikes acting as a margin tax on equities"
+                ],
+                keyWatchTriggersZH: [
+                    "TIPS 相对名义长债 TLT 跑赢超 2%，反映盈亏平衡通胀预期居高不下",
+                    "金银比攀升至 85 倍上方且铜博士跑输黄金，释放制造业降温信号",
+                    "原油或天然气供给端脉冲推升企业成本并持续压缩权益盈利空间"
+                ]
+            )
+        case .panicFlush:
+            return QuadrantProfile(
+                regime: .panicFlush,
+                taglineEN: "Tight Funding · Cross-Asset Deleveraging",
+                taglineZH: "融资紧缩 · 跨资产去杠杆",
+                macroMechanismEN: "Simultaneous dollar tightening, elevated yields or yen carry unwinds, and spiking implied volatility force systematic risk-parity and credit de-risking—making cash optionality, volatility awareness, and sovereign liquidity paramount.",
+                macroMechanismZH: "强美元、高利率或日元套息平仓与波动率飙升形成负反馈共振，迫使风险平价与信用杠杆集中出清；美元流动性、短债现金期权与波动率风控成为首要纪律。",
+                historicalFrequencyPercent: 15,
+                favoredAssets: [.dxy, .vix, .us3m, .tlt, .gold],
+                vulnerableAssets: [.btc, .eth, .rut, .hyg, .sox],
+                keyWatchTriggersEN: [
+                    "VIX surging past 22–25 alongside simultaneous HYG & LQD credit spread widening",
+                    "USD/JPY abrupt drop (>3.5% 30D) or DXY surge squeezing offshore liquidity",
+                    "Cross-asset correlation converging toward 1.0 until policy or yield inflection peaks"
+                ],
+                keyWatchTriggersZH: [
+                    "VIX 突破 22–25 警戒带且高收益债 HYG 与投资级债 LQD 信用利差同步走阔",
+                    "美元/日元急跌触发套息平仓或美元指数骤升，持续抽离全球离岸流动性",
+                    "跨资产相关性向 1.0 急剧收敛，直至利率见顶或政策拐点缓解融资挤压"
+                ]
+            )
+        }
+    }
+}
+
+public struct QuadrantProfile: Codable, Hashable, Sendable {
+    public let regime: MacroRegime
+    public let taglineEN: String
+    public let taglineZH: String
+    public let macroMechanismEN: String
+    public let macroMechanismZH: String
+    public let historicalFrequencyPercent: Int
+    public let favoredAssets: [MacroAssetID]
+    public let vulnerableAssets: [MacroAssetID]
+    public let keyWatchTriggersEN: [String]
+    public let keyWatchTriggersZH: [String]
+
+    public init(
+        regime: MacroRegime,
+        taglineEN: String,
+        taglineZH: String,
+        macroMechanismEN: String,
+        macroMechanismZH: String,
+        historicalFrequencyPercent: Int,
+        favoredAssets: [MacroAssetID],
+        vulnerableAssets: [MacroAssetID],
+        keyWatchTriggersEN: [String],
+        keyWatchTriggersZH: [String]
+    ) {
+        self.regime = regime
+        self.taglineEN = taglineEN
+        self.taglineZH = taglineZH
+        self.macroMechanismEN = macroMechanismEN
+        self.macroMechanismZH = macroMechanismZH
+        self.historicalFrequencyPercent = historicalFrequencyPercent
+        self.favoredAssets = favoredAssets
+        self.vulnerableAssets = vulnerableAssets
+        self.keyWatchTriggersEN = keyWatchTriggersEN
+        self.keyWatchTriggersZH = keyWatchTriggersZH
+    }
+
+    public func tagline(isChinese: Bool) -> String {
+        isChinese ? taglineZH : taglineEN
+    }
+
+    public func macroMechanism(isChinese: Bool) -> String {
+        isChinese ? macroMechanismZH : macroMechanismEN
+    }
+
+    public func keyWatchTriggers(isChinese: Bool) -> [String] {
+        isChinese ? keyWatchTriggersZH : keyWatchTriggersEN
+    }
 }
 
 public struct QuadrantCoordinate: Codable, Hashable, Sendable {

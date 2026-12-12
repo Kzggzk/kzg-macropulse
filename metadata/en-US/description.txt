@@ -1,28 +1,28 @@
-MacroPulse transforms ten foundational global market benchmarks into a clear, institutional-grade cross-asset regime terminal in your pocket.
+MacroPulse distills 24 foundational global benchmarks across 7 asset classes into a single, disciplined cross-asset macro terminal for iPhone and iPad Pro.
 
-Instead of flipping across disconnected quote apps, MacroPulse synthesizes US 10-Year Treasury Yields (US10Y), the US Dollar Index (DXY), CBOE Volatility (VIX), COMEX Gold, WTI Crude Oil, Nasdaq 100, PHLX Semiconductor (SOX), Bitcoin, S&P 500, and Hang Seng Tech ETF into a real-time Macro Regime Compass.
+Designed with Swiss horological typography and dual-theme clarity—Carbon Obsidian Dark for desk work and Museum Ivory Light for daytime reading—MacroPulse replaces fragmented quote feeds with a coherent live view of global liquidity, growth momentum, cross-asset stress, and historical transmission regimes.
 
 KEY CAPABILITIES
 
-• 4-Quadrant Interactive Regime Compass
-Instant visual mapping of Global Liquidity (0–100) versus Growth Momentum (-100 to +100) across Expansion, Reflation, Stagflation, and Deleveraging Stress—paired with Cross-Asset Stress telemetry and automated Divergence Alerts (Rates × Gold, SOX × NDX, VIX × SPX, DXY × BTC).
+• 24 Live Global Benchmarks Across 7 Asset Classes
+Monitor Rates (US10Y, US3M, TLT, US TIPS), Credit (HYG, LQD), FX (DXY, USD/JPY, EUR/USD, USD/CNY), Volatility (VIX), Commodities (COMEX Gold, Silver, WTI Crude, Natural Gas, Dr. Copper), Global Equities (S&P 500, Nasdaq 100, PHLX Semiconductor, Russell 2000, Nikkei 225, Hang Seng Tech ETF), and Crypto (BTC, ETH). Explore 8 live institutional breadth gauges, interactive Swift Charts with ±1σ volatility bands, RSI(14), 30-day Z-Scores, annualized volatility, macro factor sensitivities, 4-quadrant playbooks, and recursive peer-correlation navigation.
 
-• 10-Benchmark Live Pulse & Interactive Charts
-Monitor live market moves with 30-day sparklines and tap any benchmark to inspect full interactive Swift Charts with tactile haptic scrubbing, 30-day trading range positioning, macro transmission summaries, and correlated peers.
+• 4-Quadrant Interactive Regime Compass & Quadrant Encyclopedia
+Track Global Liquidity (0–100) versus Growth Momentum (-100 to +100) across Expansion, Reflation, Stagflation, and Deleveraging Stress—complete with a 30-day trajectory replay scrubber, explainable signed factor attribution, quadrant-flip thresholds, automated cross-market divergence alerts, and an interactive Quadrant Encyclopedia.
 
-• Interactive Stress Lab & 8×8 Correlation Matrix
-Simulate exogenous US 10Y Rate shocks (-150 to +150 bps), WTI Crude shocks (-40% to +60%), and VIX shocks (-10 to +35 pts) using tactile CoreHaptics sliders or five one-tap historical macro presets. Explore a full 8×8 interactive correlation heatmap with plain-language explanations for every asset pair.
+• 6-Factor Interactive Stress Lab, Historical Analog Matcher & Causal Transmission Explorer
+Simulate exogenous shocks across US 10Y Rates, WTI Crude, VIX, DXY, plus expandable Pro variables for High-Yield Credit Spreads (-100 to +250 bps) and USD/JPY Carry Unwinds (-10% to +10%) using ScrollView-safe tactile CoreHaptics faders. Match any custom shock vector against 6 canonical historical crises via cosine similarity, inspect a 3-stage interactive Causal Transmission Chain (Trigger → Channel → Asset Impact), compare two scenarios head-to-head (A vs B), evaluate 3 educational asset-mix tilt templates, and examine an 8×8 positive semi-definite correlation matrix.
 
-• Macro Catalyst Calendar with Live Countdowns
-Track upcoming FOMC decisions, US CPI, Non-Farm Payrolls, Core PCE, BOJ/ECB rate meetings, and marquee semiconductor earnings with real-time countdowns, historical volatility bands, and optional local reminders set strictly on your tap.
+• Dual-Device iPhone & iPad Pro Adaptive Dual-Pane Terminal
+Switch seamlessly between a pocket-first iPhone instrument and a persistent dual-pane iPad Pro workspace pairing the live Regime Compass, breadth telemetry, and divergences alongside the 24-benchmark matrix and an inline quick inspector.
 
-• Executive Morning Brief Export (1080×1350 PNG)
-Render a publication-grade black-and-gold Macro Brief poster directly on-device at 3× resolution and share it via native iOS Share Sheet in one tap.
+• Verified Global Macro Catalyst Calendar & Macro Threshold Watch
+Follow verified 2026–2027 FOMC, US CPI, PPI, Core PCE, Non-Farm Payrolls, ECB, BoJ, BoE, and marquee semiconductor earnings with live countdowns, 7-day recent release archive, 1-tap Catalyst-to-Stress simulation, and optional local reminders. Arm institutional Macro Threshold Watch rules across all 24 benchmarks plus 10Y–3M curve, Gold/Silver ratio, and Macro Stress.
 
-• Home Screen & Lock Screen Widgets
-Keep your current Macro Regime, Liquidity score, US10Y, DXY, VIX, and SPX glanceable across Small, Medium, Lock Screen Rectangular, and Lock Screen Circular widgets.
+• 6-Size Lock & Home Screen Widgets & Dual-Page Morning Brief Studio
+Glance at regime status, curve slope, credit breadth, and live watch alerts across all 6 Home and Lock Screen widget sizes with direct deep-links. Export 1080×1350 Executive Pulse and Attribution & Risk Scorecard briefs across 3 museum editions in one tap.
 
 • Instant Bilingual Support & Zero-Tracking Privacy
-Switch instantly between System, English, and Simplified Chinese (中文). No account required, zero third-party ad or analytics SDKs, and all preferences remain strictly on your device.
+Switch immediately between System, English, and Simplified Chinese (中文). No account required, zero third-party ad or analytics SDKs, and all preferences remain strictly on-device.
 
-DISCLAIMER: MacroPulse is an informational and educational macro analytics tool. Stress simulations and historical correlations are estimates for research and education only and do not constitute investment advice, brokerage services, or trade recommendations.
+DISCLAIMER: MacroPulse is an informational and educational macro analytics instrument. Market indicators, regime classifications, historical analogs, and stress simulations are quantitative models for research and education only and do not constitute investment advice, brokerage services, or trade recommendations.

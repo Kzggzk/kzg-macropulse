@@ -17,12 +17,21 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
     case usdjpy
     case eth
     case tlt
+    case tip
+    case lqd
+    case eurusd
+    case usdcny
+    case silver
+    case natgas
+    case rut
+    case nikkei
     case yieldCurve10Y3M
+    case goldSilverRatio
     case macroStressScore
 
     public var id: String { rawValue }
 
-    /// Direct benchmark instrument for the 16 asset metrics; `nil` for derived macro gauges.
+    /// Direct benchmark instrument for the 24 asset metrics; `nil` for derived macro gauges.
     private var directAsset: MacroAssetID? {
         switch self {
         case .us10y: return .us10y
@@ -41,7 +50,15 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
         case .usdjpy: return .usdjpy
         case .eth: return .eth
         case .tlt: return .tlt
-        case .yieldCurve10Y3M, .macroStressScore: return nil
+        case .tip: return .tip
+        case .lqd: return .lqd
+        case .eurusd: return .eurusd
+        case .usdcny: return .usdcny
+        case .silver: return .silver
+        case .natgas: return .natgas
+        case .rut: return .rut
+        case .nikkei: return .nikkei
+        case .yieldCurve10Y3M, .goldSilverRatio, .macroStressScore: return nil
         }
     }
 
@@ -49,6 +66,8 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
         switch self {
         case .yieldCurve10Y3M:
             return .us10y
+        case .goldSilverRatio:
+            return .silver
         case .macroStressScore:
             return nil
         default:
@@ -60,6 +79,8 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
         switch self {
         case .yieldCurve10Y3M:
             return "10Y-3M"
+        case .goldSilverRatio:
+            return "AU/AG"
         case .macroStressScore:
             return "STRESS"
         default:
@@ -71,6 +92,8 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
         switch self {
         case .yieldCurve10Y3M:
             return isChinese ? "10Y-3M 收益率曲线" : "10Y–3M Yield Curve"
+        case .goldSilverRatio:
+            return isChinese ? "金银比 (AU/AG)" : "Gold / Silver Ratio"
         case .macroStressScore:
             return isChinese ? "跨资产宏观压力分" : "Macro Stress Score"
         default:
@@ -85,6 +108,8 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
         case .yieldCurve10Y3M:
             let normalized = abs(value) < 0.5 ? 0.0 : value
             return String(format: "%+.0f bps", normalized)
+        case .goldSilverRatio:
+            return String(format: "%.1fx", value)
         case .macroStressScore:
             let normalized = abs(value) < 0.5 ? 0.0 : value
             return String(format: "%.0f / 100", normalized)
@@ -114,7 +139,16 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
         case .usdjpy: return 160.0
         case .eth: return 1500.0
         case .tlt: return 80.0
+        case .tip: return 105.0
+        case .lqd: return 103.0
+        case .eurusd: return 1.0700
+        case .usdcny: return 6.750
+        case .silver: return 45.00
+        case .natgas: return 4.25
+        case .rut: return 2600.0
+        case .nikkei: return 56000.0
         case .yieldCurve10Y3M: return 0.0
+        case .goldSilverRatio: return 85.0
         case .macroStressScore: return 75.0
         }
     }
@@ -136,7 +170,16 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
         case .usdjpy: return 0.5
         case .eth: return 50.0
         case .tlt: return 1.0
+        case .tip: return 0.50
+        case .lqd: return 0.50
+        case .eurusd: return 0.005
+        case .usdcny: return 0.02
+        case .silver: return 0.50
+        case .natgas: return 0.10
+        case .rut: return 25.0
+        case .nikkei: return 500.0
         case .yieldCurve10Y3M: return 10.0
+        case .goldSilverRatio: return 1.0
         case .macroStressScore: return 5.0
         }
     }
@@ -283,6 +326,11 @@ public enum MacroAlertEngine: Sendable {
             let us10y = snapshot.quote(for: .us10y)?.price ?? MacroAssetID.us10y.fallbackPrice
             let us3m = snapshot.quote(for: .us3m)?.price ?? MacroAssetID.us3m.fallbackPrice
             return (us10y - us3m) * 100.0
+        case .goldSilverRatio:
+            let gold = snapshot.quote(for: .gold)?.price ?? MacroAssetID.gold.fallbackPrice
+            let silver = snapshot.quote(for: .silver)?.price ?? MacroAssetID.silver.fallbackPrice
+            guard silver > 1e-9 else { return 0.0 }
+            return gold / silver
         case .macroStressScore:
             return Double(assessment.stressScore)
         default:

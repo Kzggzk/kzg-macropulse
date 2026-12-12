@@ -1,6 +1,6 @@
-MacroPulse 1.03 — Institutional Terminal Evolution:
+MacroPulse 1.04 — 24-Asset Macro Depth, Historical Analog Matcher & Dual-Device Precision:
 
-• Side-by-Side Scenario Comparison (A vs B): Compare any two macro crises, presets, or live fader shocks head-to-head with portfolio spread deltas, asymmetric hedge callouts & a 16-asset divergence chart.
-• Macro Threshold Watch & Live Alerts: Monitor 5 institutional triggers (VIX, US10Y, 10Y–3M Curve Inversion, USD/JPY, Macro Stress) or add custom watches across all 16 benchmarks.
-• Interactive Widget Deep-Links: Tap Home Screen Medium & Large widget benchmarks, stress badges, or alerts to jump directly into the exact screen.
-• Dual-Page Morning Brief & iPad Command Deck: Export Page 2 Attribution & Risk Scorecards (1080×1350) and enjoy a persistent 2-column iPad workspace.
+• 24 Live Global Benchmarks Across 7 Asset Classes: Added Credit as a dedicated asset class (HYG, LQD) alongside US TIPS, EUR/USD, USD/CNY, COMEX Silver, Natural Gas, Russell 2000, and Nikkei 225—paired with 8 live institutional breadth gauges (including Gold/Silver Ratio, RUT/SPX Small-Cap Breadth, HYG/LQD Credit Appetite, and TIP/TLT Real-Rate Breakeven).
+• Recursive Asset Research & Quadrant Encyclopedia: Tap any quadrant on the Regime Compass to inspect its macro mechanism, historical frequency, and favored/vulnerable benchmarks. Inside Asset Detail, inspect RSI(14), 30D Z-Score, Annualized Volatility, 4-factor sensitivity bars, and a clickable Peer Correlation Web with breadcrumb back-navigation.
+• 6-Factor Stress Lab, Historical Analog Matcher & Causal Transmission Explorer: Expand Pro faders for High-Yield Credit Spread (-100 to +250 bps) and USD/JPY Carry Unwind (-10% to +10%), match live shocks against 6 canonical historical crises via cosine similarity, explore a 3-stage interactive Causal Transmission Chain, and test 3 educational mix tilt solutions.
+• iPad Pro Dual-Pane Command Deck & Verified 2026–2027 Calendar: Enhanced iPad regular-width split workspace with an inline Quick Inspector, verified official December 2026 and 2027 FOMC/ECB/BoJ/BLS/BEA schedules with a 7-day Recent Releases archive, and expanded Macro Threshold Watch to 27 metrics.

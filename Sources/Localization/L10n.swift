@@ -132,7 +132,7 @@ public struct L10n: Hashable, Sendable {
     public var axisLiquidityTop: String { text("LIQUIDITY +", zh: "流动性宽松 +") }
     public var axisLiquidityBottom: String { text("TIGHTENING -", zh: "流动性收紧 -") }
     public var divergenceSectionTitle: String { text("CROSS-ASSET DIVERGENCE ALERTS", zh: "跨资产背离预警") }
-    public var livePulseGridTitle: String { text("16-BENCHMARK GLOBAL PULSE", zh: "全球十六大核心资产脉搏") }
+    public var livePulseGridTitle: String { text("24-BENCHMARK GLOBAL PULSE", zh: "全球 24 大核心资产脉搏") }
     public var pullToRefreshHint: String { text("Pull to sync live quotes", zh: "下拉同步实时行情") }
     public var refreshAccessibility: String { text("Refresh live market data", zh: "刷新实时行情数据") }
     public var updatedPrefix: String { text("Synced", zh: "更新于") }
@@ -175,7 +175,7 @@ public struct L10n: Hashable, Sendable {
     public var regimeTransitionTitle: String { text("PROJECTED REGIME SHIFT", zh: "模拟宏观象限迁移") }
     public var currentLabel: String { text("CURRENT", zh: "当前状态") }
     public var simulatedLabel: String { text("SIMULATED", zh: "冲击后状态") }
-    public var impulseChartTitle: String { text("PROJECTED 16-ASSET IMPULSE (%)", zh: "十六大资产预期冲击幅度 (%)") }
+    public var impulseChartTitle: String { text("PROJECTED 24-ASSET IMPULSE (%)", zh: "24 大资产预期冲击幅度 (%)") }
     public var neutralImpulseHint: String { text("Move any fader or tap a scenario preset to simulate cross-asset beta transmission.", zh: "拖动上方推杆或点击情景预设，实时观测跨资产 Beta 传导冲击。") }
     public var correlationMatrixTitle: String { text("8×8 CROSS-ASSET CORRELATION MATRIX", zh: "8×8 跨资产相关性热力矩阵") }
     public var correlationTapHint: String { text("Tap cell to inspect", zh: "点击单元格查联动") }
@@ -228,8 +228,8 @@ public struct L10n: Hashable, Sendable {
     public var methodologyTitle: String { text("Quantitative Methodology", zh: "量化评估方法论") }
     public var methodologyBody: String {
         text(
-            "MacroPulse synthesizes 16 global benchmarks (US10Y, US3M, TLT, HYG, DXY, USDJPY, VIX, Gold, WTI, Copper, NDX, SOX, SPX, HSTECH, BTC, ETH) into three orthogonal scores: Global Liquidity (0–100), Growth Momentum (-100 to +100), and Cross-Asset Stress (0–100), enriched with 10Y–3M curve slope, credit breadth, Copper/Gold ratio, and yen carry tension.",
-            zh: "宏观脉搏综合 16 大全球基准资产（美债10年、3月短债、20年长债TLT、高收益信用债HYG、美元指数、美元日元、VIX、黄金、WTI原油、铜博士、纳指100、费城半导体、标普500、恒生科技、比特币、以太坊），计算全球流动性（0-100）、增长动能（-100至+100）与跨资产压力（0-100），并融合 10Y-3M 收益率曲线、信用利差、铜金比与日元套息张力。"
+            "MacroPulse synthesizes 24 global benchmarks across 7 asset classes (Rates: US10Y, US3M, TLT, TIP; Credit: HYG, LQD; FX: DXY, USDJPY, EURUSD, USDCNY; Vol: VIX; Commodities: Gold, Silver, WTI, NatGas, Copper; Equities: SPX, NDX, SOX, RUT, HSTECH, NIKKEI; Crypto: BTC, ETH) into three orthogonal scores: Global Liquidity (0–100), Growth Momentum (-100 to +100), and Cross-Asset Stress (0–100), enriched with 8 institutional breadth gauges.",
+            zh: "宏观脉搏综合 7 大资产类别共 24 项全球基准资产（利率：US10Y/US3M/TLT/TIP；信用债：HYG/LQD；外汇：DXY/USDJPY/EURUSD/USDCNY；波动率：VIX；商品：黄金/白银/WTI/天然气/铜博士；权益：标普/纳指/费城半导体/罗素2000/恒生科技/日经225；加密：BTC/ETH），计算全球流动性（0-100）、增长动能（-100至+100）与跨资产压力（0-100），并融合 8 项机构级广度指标。"
         )
     }
     public var dataSourcesTitle: String { text("Market Data Sources", zh: "公开数据源架构") }
@@ -376,7 +376,7 @@ public struct L10n: Hashable, Sendable {
     public var trajectoryScrubberHint: String { text("Tap any checkpoint to replay historical regime scores", zh: "轻点任意时间节点回溯历史宏观象限与三项评分") }
     public var trajectoryResetToday: String { text("Live Today", zh: "返回今日实时") }
     public var macroBreadthTitle: String { text("CROSS-MARKET BREADTH & CURVE DEPTH", zh: "跨市场广度与利率曲线深度") }
-    public var assetCategoryAll: String { text("All (16)", zh: "全部 16 项") }
+    public var assetCategoryAll: String { text("All (24)", zh: "全部 24 项") }
     public var volatilityBandLabel: String { text("±1σ Band", zh: "±1σ 通道") }
     public var regimePlaybookTitle: String { text("4-QUADRANT REGIME PLAYBOOK", zh: "四象限宏观情景表现手册") }
     public var stressTestAssetDriverButton: String { text("Stress-Test Primary Macro Driver", zh: "一键压力测试主导宏观驱动") }
@@ -415,7 +415,7 @@ public struct L10n: Hashable, Sendable {
     public var comparePinLiveToA: String { text("Use Live Faders as A", zh: "当前推杆设为 A") }
     public var comparePortfolioSpread: String { text("PORTFOLIO SPREAD (B − A)", zh: "组合差值 (B − A)") }
     public var compareAsymmetricHedge: String { text("ASYMMETRIC HEDGE", zh: "非对称对冲标的") }
-    public var compareDivergenceChartTitle: String { text("16-ASSET DUAL-SCENARIO DIVERGENCE", zh: "十六大资产双情景冲击分化") }
+    public var compareDivergenceChartTitle: String { text("24-ASSET DUAL-SCENARIO DIVERGENCE", zh: "24 大资产双情景冲击分化") }
     public var compareDivergenceSubtitle: String { text("Sorted by largest absolute spread |B − A|", zh: "按绝对差值 |B − A| 由大到小排序") }
 
     public var alertsTitle: String { text("Macro Watch Alerts", zh: "宏观阈值预警") }
@@ -437,7 +437,47 @@ public struct L10n: Hashable, Sendable {
     public var alertsOptionalTitlePlaceholder: String { text("e.g. 10Y Restrictive Ceiling", zh: "例如：10年美债紧缩警戒线") }
     public var alertsInspectAssetLabel: String { text("Inspect", zh: "查看") }
     public var a11yAlertsButtonLabel: String { text("Macro threshold watch alerts", zh: "宏观阈值预警监控") }
+
+    // MARK: - v1.04
+
+    public var quadrantEncyclopediaTitle: String { text("QUADRANT ENCYCLOPEDIA", zh: "四象限宏观百科") }
+    public var quadrantFavoredAssets: String { text("HISTORICALLY FAVORED", zh: "历史占优资产") }
+    public var quadrantVulnerableAssets: String { text("HISTORICALLY VULNERABLE", zh: "历史承压资产") }
+    public var quadrantWatchTriggers: String { text("KEY WATCH TRIGGERS", zh: "核心观察触发条件") }
+    public var quadrantHistoricalShare: String { text("HISTORICAL SHARE", zh: "历史出现占比") }
+    public var quadrantMechanismTitle: String { text("MACRO TRANSMISSION MECHANISM", zh: "宏观传导机理") }
+    public var quadrantTapAssetHint: String { text("Tap any asset pill to inspect live telemetry", zh: "轻点任意标的直达实时深度详情") }
+
+    public var detailStatExtremesTitle: String { text("STATISTICAL EXTREMES & VOLATILITY", zh: "统计极值与波动结构") }
+    public var detailRsiLabel: String { text("RSI (14)", zh: "RSI (14)") }
+    public var detailZScoreLabel: String { text("30D Z-SCORE", zh: "30日 Z-分位") }
+    public var detailAnnVolLabel: String { text("ANN. VOL", zh: "年化波动率") }
+    public var detailRsiOverbought: String { text("Overbought", zh: "超买区") }
+    public var detailRsiOversold: String { text("Oversold", zh: "超卖区") }
+    public var detailRsiNeutral: String { text("Balanced", zh: "中性区") }
+    public var detailPeerWebTitle: String { text("PEER CORRELATION WEB", zh: "跨资产联动图谱") }
+    public var detailPeerWebHint: String { text("Tap any peer to explore recursively", zh: "轻点任意标的深入关联探索") }
+    public var detailMacroSensitivityTitle: String { text("MACRO FACTOR SENSITIVITY", zh: "核心宏观因子敏感度") }
+    public var detailMacroSensitivityHint: String { text("Tap any factor row to load shock into Stress Lab", zh: "轻点任意因子行即刻载入压力实验室") }
+    public var detailBackToPrevAsset: String { text("Back to", zh: "返回") }
+
+    public var stressProVariablesToggle: String { text("Pro Variables (+2: Credit & Yen Carry)", zh: "进阶变量 (+2: 信用利差与日元套息)") }
+    public var stressCreditSpreadLabel: String { text("HY Credit Spread Shock", zh: "高收益信用利差冲击") }
+    public var stressFxCarryLabel: String { text("USD/JPY Carry Unwind Shock", zh: "日元套息平仓冲击") }
+    public var analogRadarTitle: String { text("HISTORICAL ANALOG RADAR", zh: "历史情景雷达匹配") }
+    public var analogMatchBadge: String { text("MATCH", zh: "匹配度") }
+    public var analogApplyButton: String { text("Load Analog", zh: "载入历史情景") }
+    public var transmissionChainTitle: String { text("3-HOP CAUSAL TRANSMISSION", zh: "三阶宏观传导链路") }
+    public var transmissionTapNodeHint: String { text("Tap any node to inspect mechanism & linked assets", zh: "轻点任意节点展开传导机理与关联标的") }
+    public var tiltSolutionsTitle: String { text("EDUCATIONAL MIX TILT SOLUTIONS", zh: "教学组合倾斜参考方案") }
+    public var tiltApplyMixButton: String { text("Apply Mix", zh: "应用配比") }
+    public var calendarRecentWindow7D: String { text("RECENT RELEASES (7D)", zh: "近 7 日已公布催化") }
+
+    public var ipadQuickInspectorTitle: String { text("QUICK BENCHMARK INSPECTOR", zh: "双栏快速检视台") }
+    public var ipadOpenFullDetail: String { text("Open Full Detail", zh: "展开完整详情") }
+    public var alertsDerivedGaugesSection: String { text("DERIVED MACRO GAUGES", zh: "衍生宏观指标") }
 }
+
 
 
 

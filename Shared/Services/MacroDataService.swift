@@ -383,7 +383,7 @@ public actor MacroDataService {
         guard let url = Self.coinbaseSpotURL(for: asset) else { return nil }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("MacroPulse/1.02", forHTTPHeaderField: "User-Agent")
+        request.setValue("MacroPulse/1.04", forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await session.data(for: request)
@@ -398,7 +398,7 @@ public actor MacroDataService {
         guard let url = Self.krakenTickerURL(for: asset) else { return nil }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("MacroPulse/1.02", forHTTPHeaderField: "User-Agent")
+        request.setValue("MacroPulse/1.04", forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await session.data(for: request)
@@ -530,6 +530,14 @@ public actor MacroDataService {
             case .usdjpy: return 1.35
             case .eth: return 5.55
             case .tlt: return 0.90
+            case .tip: return 1.02
+            case .lqd: return 1.72
+            case .eurusd: return 1.24
+            case .usdcny: return 1.48
+            case .silver: return 2.86
+            case .natgas: return 3.58
+            case .rut: return 6.10
+            case .nikkei: return 6.72
             }
         }()
 
@@ -551,6 +559,14 @@ public actor MacroDataService {
             case .usdjpy: return 0.042
             case .eth: return 0.21
             case .tlt: return 0.068
+            case .tip: return 0.030
+            case .lqd: return 0.038
+            case .eurusd: return 0.026
+            case .usdcny: return 0.015
+            case .silver: return 0.105
+            case .natgas: return 0.145
+            case .rut: return 0.082
+            case .nikkei: return 0.078
             }
         }()
 

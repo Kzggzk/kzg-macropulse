@@ -48,7 +48,15 @@ public final class MacroPulseViewModel: ObservableObject {
     @Published public var snapshot: MarketSnapshot
     @Published public var assessment: RegimeAssessment
     @Published public var isRefreshing: Bool = false
-    @Published public var selectedAsset: MacroAssetID? = nil
+    @Published public var selectedAsset: MacroAssetID? = nil {
+        didSet {
+            if selectedAsset == nil && !assetNavigationStack.isEmpty {
+                assetNavigationStack.removeAll()
+            }
+        }
+    }
+    @Published public var assetNavigationStack: [MacroAssetID] = []
+    @Published public var selectedEncyclopediaRegime: MacroRegime? = nil
     @Published public var language: AppLanguage {
         didSet {
             persistLanguage(language)
@@ -286,6 +294,18 @@ public final class MacroPulseViewModel: ObservableObject {
         StressEngine.simulateEducationalMix(mix: educationalMix, simulation: simulation)
     }
 
+    public var historicalAnalogs: [HistoricalAnalogMatch] {
+        StressEngine.matchHistoricalAnalogs(for: shocks)
+    }
+
+    public var transmissionChain: [TransmissionNode] {
+        StressEngine.causalTransmissionChain(for: shocks, simulation: simulation)
+    }
+
+    public var portfolioTiltSolutions: [PortfolioTiltSolution] {
+        StressEngine.portfolioTiltSolutions(currentMix: educationalMix, simulation: simulation)
+    }
+
     public var comparisonOptions: [ComparisonScenarioOption] {
         ScenarioComparisonEngine.allOptions(currentShocks: shocks, savedScenarios: savedScenarios)
     }
@@ -326,7 +346,7 @@ public final class MacroPulseViewModel: ObservableObject {
     }
 
     public var recentEvents: [MacroEvent] {
-        MacroEventSchedule.recentEvents(withinHours: 72)
+        MacroEventSchedule.recentEvents(withinHours: 168)
     }
 
     public var nextMajorEvent: MacroEvent? {
@@ -398,7 +418,27 @@ public final class MacroPulseViewModel: ObservableObject {
 
     public func selectAsset(_ asset: MacroAssetID) {
         HapticsManager.shared.playSelection()
+        assetNavigationStack.removeAll()
         selectedAsset = asset
+    }
+
+    public func drillIntoPeerAsset(_ peer: MacroAssetID) {
+        guard peer != selectedAsset else { return }
+        HapticsManager.shared.playSelection()
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+            if let current = selectedAsset {
+                assetNavigationStack.append(current)
+            }
+            selectedAsset = peer
+        }
+    }
+
+    public func popPeerAsset() {
+        guard let previous = assetNavigationStack.popLast() else { return }
+        HapticsManager.shared.playSelection()
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+            selectedAsset = previous
+        }
     }
 
     public func selectAttributionDimension(_ dimension: RegimeScoreDimension) {
@@ -449,6 +489,21 @@ public final class MacroPulseViewModel: ObservableObject {
         }
     }
 
+    public func applyFactorSensitivityShock(_ sensitivity: MacroFactorSensitivity, for asset: MacroAssetID) {
+        HapticsManager.shared.playPresetSnap()
+        let factorLabel = l10n.isChinese ? sensitivity.factorZH : sensitivity.factorEN
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+            shocks = sensitivity.shockParams
+            activePresetID = nil
+            activeCustomScenarioID = nil
+            activeCatalystTitle = "\(asset.shortTicker) · \(factorLabel) (\(sensitivity.shockBadge))"
+            activeCatalystRationale = l10n.driverSummary(asset)
+            selectedAsset = nil
+            isCompareModeEnabled = false
+            selectedTab = .stress
+        }
+    }
+
     public func applyFlipTriggerShock(_ trigger: RegimeFlipTrigger) {
         HapticsManager.shared.playPresetSnap()
         withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
@@ -475,6 +530,18 @@ public final class MacroPulseViewModel: ObservableObject {
             activeCustomScenarioID = nil
             activeCatalystTitle = nil
             activeCatalystRationale = nil
+        }
+    }
+
+    public func applyHistoricalAnalog(_ analog: HistoricalAnalogMatch) {
+        HapticsManager.shared.playPresetSnap()
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+            shocks = analog.referenceShocks
+            activePresetID = nil
+            activeCustomScenarioID = nil
+            activeCatalystTitle = "\(analog.yearLabel) · \(analog.title(isChinese: l10n.isChinese))"
+            activeCatalystRationale = analog.lesson(isChinese: l10n.isChinese)
+            isCompareModeEnabled = false
         }
     }
 
@@ -578,12 +645,42 @@ public final class MacroPulseViewModel: ObservableObject {
         HapticsManager.shared.playSliderDetent(intensity: 0.56, sharpness: 0.80)
     }
 
+    public func setCreditShock(_ bps: Double) {
+        let clamped = min(max(bps, -100.0), 250.0)
+        guard abs(clamped - shocks.creditShockBps) >= 0.5 else { return }
+        shocks.creditShockBps = clamped
+        activePresetID = nil
+        activeCustomScenarioID = nil
+        activeCatalystTitle = nil
+        activeCatalystRationale = nil
+        HapticsManager.shared.playSliderDetent(intensity: 0.56, sharpness: 0.78)
+    }
+
+    public func setFxCarryShock(_ percent: Double) {
+        let clamped = min(max(percent, -10.0), 10.0)
+        guard abs(clamped - shocks.fxCarryShockPercent) >= 0.25 else { return }
+        shocks.fxCarryShockPercent = clamped
+        activePresetID = nil
+        activeCustomScenarioID = nil
+        activeCatalystTitle = nil
+        activeCatalystRationale = nil
+        HapticsManager.shared.playSliderDetent(intensity: 0.54, sharpness: 0.80)
+    }
+
     public func updateEducationalMix(_ bucket: EducationalMixBucket, to newWeight: Double) {
         let current = educationalMix.weight(for: bucket)
         guard abs(newWeight - current) >= 0.5 else { return }
         educationalMix = educationalMix.updating(bucket, to: newWeight)
         educationalMix.persist()
         HapticsManager.shared.playSliderDetent(intensity: 0.42, sharpness: 0.82)
+    }
+
+    public func applyEducationalMixSolution(_ solution: PortfolioTiltSolution) {
+        HapticsManager.shared.playPresetSnap()
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+            educationalMix = solution.suggestedMix
+        }
+        educationalMix.persist()
     }
 
     public func resetEducationalMix() {
@@ -773,14 +870,31 @@ public final class MacroPulseViewModel: ObservableObject {
             }
         case "asset":
             selectedTab = .radar
-            if let matched = MacroAssetID.allCases.first(where: {
-                $0.shortTicker.uppercased() == pathComponent || $0.rawValue.uppercased() == pathComponent
+            let joinedComponent = pathSegments.joined().uppercased()
+            let normalizedQuery = Self.normalizeAssetDeepLinkToken(joinedComponent)
+            if let matched = MacroAssetID.allCases.first(where: { asset in
+                asset.shortTicker.uppercased() == pathComponent
+                    || asset.rawValue.uppercased() == pathComponent
+                    || Self.normalizeAssetDeepLinkToken(asset.shortTicker) == normalizedQuery
+                    || Self.normalizeAssetDeepLinkToken(asset.rawValue) == normalizedQuery
+                    || Self.normalizeAssetDeepLinkToken(String(describing: asset)) == normalizedQuery
             }) {
+                assetNavigationStack.removeAll()
                 selectedAsset = matched
             }
         default:
             selectedTab = .radar
         }
+    }
+
+    private static func normalizeAssetDeepLinkToken(_ raw: String) -> String {
+        raw.uppercased()
+            .replacingOccurrences(of: "/", with: "")
+            .replacingOccurrences(of: "-", with: "")
+            .replacingOccurrences(of: "^", with: "")
+            .replacingOccurrences(of: "=X", with: "")
+            .replacingOccurrences(of: "=F", with: "")
+            .replacingOccurrences(of: " ", with: "")
     }
 
     public func quote(for asset: MacroAssetID) -> AssetQuote {

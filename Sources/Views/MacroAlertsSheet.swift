@@ -55,6 +55,8 @@ public struct MacroAlertsSheet: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 42)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
             .background(ObsidianTheme.bgDeep.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
@@ -183,36 +185,68 @@ public struct MacroAlertsSheet: View {
         .accessibilityIdentifier("alerts_add_toggle")
     }
 
+    private var derivedAlertMetrics: [MacroAlertMetric] {
+        MacroAlertMetric.allCases.filter { !isDirectAssetMetric($0) }
+    }
+
+    private func alertMetrics(for category: AssetCategory) -> [MacroAlertMetric] {
+        MacroAlertMetric.allCases.filter { metric in
+            guard isDirectAssetMetric(metric), let asset = metric.linkedAsset else { return false }
+            return asset.category == category
+        }
+    }
+
+    private func isDirectAssetMetric(_ metric: MacroAlertMetric) -> Bool {
+        guard let asset = metric.linkedAsset else { return false }
+        return metric.shortCode.caseInsensitiveCompare(asset.shortTicker) == .orderedSame
+    }
+
     private var addRuleComposerCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // 1. Metric Picker + Live Reading
+            // 1. Metric Picker + Live Reading (Grouped across 27 institutional metrics)
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(l10n.alertsMetricLabel)
                         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                         .tracking(0.85)
                         .foregroundStyle(ObsidianTheme.textMuted)
-                    Spacer()
+                    Spacer(minLength: 4)
                     Text("\(l10n.alertsCurrentValueLabel): \(selectedMetric.formatValue(currentSelectedMetricValue))")
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.champagne)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.80)
+                        .contentTransition(.numericText())
                 }
 
                 Menu {
-                    ForEach(MacroAlertMetric.allCases) { metric in
-                        Button {
-                            HapticsManager.shared.playSelection()
-                            selectedMetric = metric
-                        } label: {
-                            Text("\(metric.shortCode) · \(metric.displayName(isChinese: l10n.isChinese))")
+                    let derived = derivedAlertMetrics
+                    if !derived.isEmpty {
+                        Section(l10n.alertsDerivedGaugesSection) {
+                            ForEach(derived) { metric in
+                                metricMenuButton(metric)
+                            }
+                        }
+                    }
+
+                    ForEach(AssetCategory.allCases) { category in
+                        let items = alertMetrics(for: category)
+                        if !items.isEmpty {
+                            Section(l10n.categoryTitle(category)) {
+                                ForEach(items) { metric in
+                                    metricMenuButton(metric)
+                                }
+                            }
                         }
                     }
                 } label: {
                     HStack(spacing: 8) {
                         Text(selectedMetric.shortCode)
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.champagneInk)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, 7.5)
                             .padding(.vertical, 3)
                             .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
@@ -221,9 +255,15 @@ public struct MacroAlertsSheet: View {
                             .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(ObsidianTheme.textPrimary)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.82)
+                            .minimumScaleFactor(0.78)
 
-                        Spacer()
+                        Spacer(minLength: 4)
+
+                        Text("\(MacroAlertMetric.allCases.count)")
+                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                            .fixedSize(horizontal: true, vertical: false)
 
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 10.5, weight: .semibold))
@@ -384,6 +424,15 @@ public struct MacroAlertsSheet: View {
         )
     }
 
+    private func metricMenuButton(_ metric: MacroAlertMetric) -> some View {
+        Button {
+            HapticsManager.shared.playSelection()
+            selectedMetric = metric
+        } label: {
+            Text("\(metric.shortCode) · \(metric.displayName(isChinese: l10n.isChinese))")
+        }
+    }
+
     private func directionSegmentButton(_ direction: MacroAlertDirection) -> some View {
         let isSelected = selectedDirection == direction
         return Button {
@@ -475,6 +524,8 @@ public struct MacroAlertsSheet: View {
                 Text(evaluation.rule.metric.shortCode)
                     .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
@@ -524,6 +575,7 @@ public struct MacroAlertsSheet: View {
                     .font(.system(size: 11, weight: .regular))
                     .foregroundStyle(ObsidianTheme.textMuted)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.84)
             }
 
             HairlineDivider()
@@ -541,6 +593,7 @@ public struct MacroAlertsSheet: View {
                         .foregroundStyle(isTriggered ? ObsidianTheme.crimson : ObsidianTheme.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
+                        .contentTransition(.numericText())
                 }
 
                 HairlineDivider(axis: .vertical)

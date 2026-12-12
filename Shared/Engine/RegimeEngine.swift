@@ -93,11 +93,18 @@ public enum RegimeEngine: Sendable {
         let usdjpy = priceAndChanges(for: .usdjpy, in: map)
         let eth = priceAndChanges(for: .eth, in: map)
         let tlt = priceAndChanges(for: .tlt, in: map)
+        let tip = priceAndChanges(for: .tip, in: map)
+        let lqd = priceAndChanges(for: .lqd, in: map)
+        let eurusd = priceAndChanges(for: .eurusd, in: map)
+        let silver = priceAndChanges(for: .silver, in: map)
+        let rut = priceAndChanges(for: .rut, in: map)
+        let nikkei = priceAndChanges(for: .nikkei, in: map)
 
         let core = evaluateCore(
             tnx: tnx, dxy: dxy, vix: vix, gold: gold, wti: wti,
             ndx: ndx, sox: sox, btc: btc, spx: spx, hstech: hstech,
-            us3m: us3m, hyg: hyg, copper: copper, usdjpy: usdjpy, eth: eth, tlt: tlt
+            us3m: us3m, hyg: hyg, copper: copper, usdjpy: usdjpy, eth: eth, tlt: tlt,
+            tip: tip, lqd: lqd, eurusd: eurusd, rut: rut, nikkei: nikkei
         )
 
         let divergences = detectDivergences(
@@ -114,7 +121,10 @@ public enum RegimeEngine: Sendable {
             us3m: us3m,
             hyg: hyg,
             copper: copper,
-            usdjpy: usdjpy
+            usdjpy: usdjpy,
+            lqd: lqd,
+            rut: rut,
+            silver: silver
         )
 
         let trajectory = computeTrajectory(snapshot: snapshot, current: core)
@@ -125,7 +135,13 @@ public enum RegimeEngine: Sendable {
             hyg: hyg,
             copper: copper,
             gold: gold,
-            usdjpy: usdjpy
+            usdjpy: usdjpy,
+            silver: silver,
+            rut: rut,
+            spx: spx,
+            lqd: lqd,
+            tip: tip,
+            tlt: tlt
         )
 
         let lens = buildKzgLens(
@@ -172,7 +188,12 @@ public enum RegimeEngine: Sendable {
         copper: Metrics,
         usdjpy: Metrics,
         eth: Metrics,
-        tlt: Metrics
+        tlt: Metrics,
+        tip: Metrics,
+        lqd: Metrics,
+        eurusd: Metrics,
+        rut: Metrics,
+        nikkei: Metrics
     ) -> CoreScores {
         // 1. Global Liquidity Score (0...100): higher = easier dollar, credit, carry & digital liquidity
         let yieldLevelTerm = (4.25 - tnx.price) * 11.5
@@ -189,6 +210,8 @@ public enum RegimeEngine: Sendable {
             max: 5.0
         )
         let ethLiquidityTerm = clamp(eth.change30D * 0.10, min: -5.0, max: 5.0)
+        let lqdCreditTerm = clamp(lqd.change30D * 0.45, min: -4.0, max: 4.0)
+        let eurusdLiquidityTerm = clamp(eurusd.change30D * 0.45, min: -4.0, max: 4.0)
 
         let rawLiquidity = 52.0
             + yieldLevelTerm
@@ -201,6 +224,8 @@ public enum RegimeEngine: Sendable {
             + hygLiquidityTerm
             + usdjpyCarryTerm
             + ethLiquidityTerm
+            + lqdCreditTerm
+            + eurusdLiquidityTerm
         let liquidityScore = clamp(rawLiquidity, min: 0.0, max: 100.0)
 
         // 2. Growth & Risk Momentum Score (-100...+100): higher = cyclical expansion
@@ -217,6 +242,8 @@ public enum RegimeEngine: Sendable {
         let curveSlopeGrowthTerm = curveSlopeBps < 0.0
             ? clamp(curveSlopeBps * 0.07, min: -8.0, max: 0.0)
             : clamp(curveSlopeBps * 0.035, min: 0.0, max: 5.0)
+        let rutGrowthTerm = clamp(rut.change30D * 0.70 + rut.change1D * 0.55, min: -9.0, max: 9.0)
+        let nikkeiGrowthTerm = clamp(nikkei.change30D * 0.45, min: -6.0, max: 6.0)
 
         let rawGrowth = equity30DComposite
             + shortTermImpulse
@@ -225,6 +252,8 @@ public enum RegimeEngine: Sendable {
             + volContractionDrag
             + copperGrowthTerm
             + curveSlopeGrowthTerm
+            + rutGrowthTerm
+            + nikkeiGrowthTerm
         let growthScore = clamp(rawGrowth, min: -100.0, max: 100.0)
 
         // 3. Cross-Asset Stress Score (0...100): higher = tighter volatility, credit, carry & duration risk
@@ -240,6 +269,12 @@ public enum RegimeEngine: Sendable {
             max: 11.0
         )
         let tltBondStress = clamp(max(0.0, -tlt.change30D) * 1.05 + max(0.0, -tlt.change1D) * 0.80, min: 0.0, max: 9.0)
+        let igCreditStress = clamp(max(0.0, -lqd.change30D) * 0.85 + max(0.0, -lqd.change1D) * 0.60, min: 0.0, max: 6.0)
+        let tipBreakevenStress = clamp(
+            max(0.0, (tip.change30D - tlt.change30D) - 1.0) * 0.95 + max(0.0, -tip.change30D) * 0.60,
+            min: 0.0,
+            max: 6.0
+        )
 
         let rawStress = vixLevelStress
             + vixSpikeStress
@@ -249,6 +284,8 @@ public enum RegimeEngine: Sendable {
             + creditStress
             + carryStress
             + tltBondStress
+            + igCreditStress
+            + tipBreakevenStress
         let stressScore = clamp(rawStress, min: 0.0, max: 100.0)
 
         // 4. Orthogonal Quadrant Coordinate (geometrically aligned 1:1 with MacroRegime)
@@ -287,7 +324,13 @@ public enum RegimeEngine: Sendable {
         hyg: Metrics,
         copper: Metrics,
         gold: Metrics,
-        usdjpy: Metrics
+        usdjpy: Metrics,
+        silver: Metrics,
+        rut: Metrics,
+        spx: Metrics,
+        lqd: Metrics,
+        tip: Metrics,
+        tlt: Metrics
     ) -> [MacroBreadthMetric] {
         // 1. 10Y - 3M Yield Curve Slope
         let slopeBps = (tnx.price - us3m.price) * 100.0
@@ -390,6 +433,107 @@ public enum RegimeEngine: Sendable {
             jpyElevated = false
         }
 
+        // 5. Gold / Silver Ratio (Defensive vs Industrial Precious Metals)
+        let auAgRatio = silver.price > 1e-6 ? (gold.price / silver.price) : 0.0
+        let auAgText = String(format: "%.1fx", auAgRatio)
+        let auAgStatusEN: String
+        let auAgStatusZH: String
+        let auAgConstructive: Bool
+        let auAgElevated: Bool
+        if auAgRatio >= 85.0 {
+            auAgStatusEN = "Defensive High"
+            auAgStatusZH = "避险偏高"
+            auAgConstructive = false
+            auAgElevated = true
+        } else if auAgRatio <= 72.0 {
+            auAgStatusEN = "Industrial Bid"
+            auAgStatusZH = "工业走强"
+            auAgConstructive = true
+            auAgElevated = false
+        } else if auAgRatio >= 80.0 {
+            auAgStatusEN = "Cautious"
+            auAgStatusZH = "偏防谨慎"
+            auAgConstructive = false
+            auAgElevated = false
+        } else {
+            auAgStatusEN = "Neutral Band"
+            auAgStatusZH = "区间均衡"
+            auAgConstructive = true
+            auAgElevated = false
+        }
+
+        // 6. RUT / SPX Small-Cap Equity Breadth (30D Relative Spread)
+        let rutSpxSpread = rut.change30D - spx.change30D
+        let rutSpxText = MacroFormatting.signedPercent(rutSpxSpread, decimals: 1)
+        let rutSpxStatusEN: String
+        let rutSpxStatusZH: String
+        let rutSpxConstructive: Bool
+        let rutSpxElevated: Bool
+        if rutSpxSpread >= 1.5 {
+            rutSpxStatusEN = "Broadening"
+            rutSpxStatusZH = "广度扩散"
+            rutSpxConstructive = true
+            rutSpxElevated = false
+        } else if rutSpxSpread <= -2.5 {
+            rutSpxStatusEN = "Narrowing"
+            rutSpxStatusZH = "广度收窄"
+            rutSpxConstructive = false
+            rutSpxElevated = true
+        } else {
+            rutSpxStatusEN = "Orderly"
+            rutSpxStatusZH = "结构平稳"
+            rutSpxConstructive = true
+            rutSpxElevated = false
+        }
+
+        // 7. HYG / LQD Credit Appetite Spread (30D HY vs IG Relative Performance)
+        let hygLqdSpread = hyg.change30D - lqd.change30D
+        let hygLqdText = MacroFormatting.signedPercent(hygLqdSpread, decimals: 1)
+        let hygLqdStatusEN: String
+        let hygLqdStatusZH: String
+        let hygLqdConstructive: Bool
+        let hygLqdElevated: Bool
+        if hygLqdSpread <= -2.0 {
+            hygLqdStatusEN = "Risk-Off Spread"
+            hygLqdStatusZH = "信用承压"
+            hygLqdConstructive = false
+            hygLqdElevated = true
+        } else if hygLqdSpread >= 1.0 {
+            hygLqdStatusEN = "Risk-On Carry"
+            hygLqdStatusZH = "信用扩张"
+            hygLqdConstructive = true
+            hygLqdElevated = false
+        } else {
+            hygLqdStatusEN = "Stable"
+            hygLqdStatusZH = "利差平稳"
+            hygLqdConstructive = true
+            hygLqdElevated = false
+        }
+
+        // 8. TIP / TLT Real-Rate Breakeven Pulse (30D TIPS vs Nominal Long Duration)
+        let tipTltSpread = tip.change30D - tlt.change30D
+        let tipTltText = MacroFormatting.signedPercent(tipTltSpread, decimals: 1)
+        let tipTltStatusEN: String
+        let tipTltStatusZH: String
+        let tipTltConstructive: Bool
+        let tipTltElevated: Bool
+        if tipTltSpread >= 2.0 {
+            tipTltStatusEN = "Sticky Infl."
+            tipTltStatusZH = "通胀粘性"
+            tipTltConstructive = false
+            tipTltElevated = true
+        } else if tipTltSpread <= -2.0 {
+            tipTltStatusEN = "Disinflation"
+            tipTltStatusZH = "去通胀顺风"
+            tipTltConstructive = true
+            tipTltElevated = false
+        } else {
+            tipTltStatusEN = "Anchored"
+            tipTltStatusZH = "预期锚定"
+            tipTltConstructive = true
+            tipTltElevated = false
+        }
+
         return [
             MacroBreadthMetric(
                 id: "breadth_curve_10y_3m",
@@ -438,6 +582,54 @@ public enum RegimeEngine: Sendable {
                 isConstructive: jpyConstructive,
                 isElevatedStress: jpyElevated,
                 linkedAsset: .usdjpy
+            ),
+            MacroBreadthMetric(
+                id: "breadth_gold_silver",
+                code: "AU / AG",
+                titleEN: "Gold / Silver Ratio",
+                titleZH: "金银比避险温度",
+                valueText: auAgText,
+                statusEN: auAgStatusEN,
+                statusZH: auAgStatusZH,
+                isConstructive: auAgConstructive,
+                isElevatedStress: auAgElevated,
+                linkedAsset: .silver
+            ),
+            MacroBreadthMetric(
+                id: "breadth_rut_spx",
+                code: "RUT / SPX",
+                titleEN: "Small-Cap Breadth",
+                titleZH: "小盘股风险广度",
+                valueText: rutSpxText,
+                statusEN: rutSpxStatusEN,
+                statusZH: rutSpxStatusZH,
+                isConstructive: rutSpxConstructive,
+                isElevatedStress: rutSpxElevated,
+                linkedAsset: .rut
+            ),
+            MacroBreadthMetric(
+                id: "breadth_hyg_lqd",
+                code: "HYG / LQD",
+                titleEN: "Credit Appetite",
+                titleZH: "高低信用利差",
+                valueText: hygLqdText,
+                statusEN: hygLqdStatusEN,
+                statusZH: hygLqdStatusZH,
+                isConstructive: hygLqdConstructive,
+                isElevatedStress: hygLqdElevated,
+                linkedAsset: .lqd
+            ),
+            MacroBreadthMetric(
+                id: "breadth_tip_tlt",
+                code: "TIP / TLT",
+                titleEN: "Real-Rate Breakeven",
+                titleZH: "通胀盈亏平衡",
+                valueText: tipTltText,
+                statusEN: tipTltStatusEN,
+                statusZH: tipTltStatusZH,
+                isConstructive: tipTltConstructive,
+                isElevatedStress: tipTltElevated,
+                linkedAsset: .tip
             )
         ]
     }
@@ -511,7 +703,7 @@ public enum RegimeEngine: Sendable {
     ]
 
     /// Computes a deterministic 6-checkpoint 30-day regime trajectory trail derived directly
-    /// from all 16 benchmarks' 30D closing histories, terminating identically at `current`.
+    /// from all 24 benchmarks' 30D closing histories, terminating identically at `current`.
     private static func computeTrajectory(
         snapshot: MarketSnapshot,
         current: CoreScores
@@ -558,11 +750,17 @@ public enum RegimeEngine: Sendable {
             let usdjpy = sampledMetrics(for: .usdjpy, fraction: spec.fraction, seriesByAsset: seriesByAsset)
             let eth = sampledMetrics(for: .eth, fraction: spec.fraction, seriesByAsset: seriesByAsset)
             let tlt = sampledMetrics(for: .tlt, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let tip = sampledMetrics(for: .tip, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let lqd = sampledMetrics(for: .lqd, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let eurusd = sampledMetrics(for: .eurusd, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let rut = sampledMetrics(for: .rut, fraction: spec.fraction, seriesByAsset: seriesByAsset)
+            let nikkei = sampledMetrics(for: .nikkei, fraction: spec.fraction, seriesByAsset: seriesByAsset)
 
             let scores = evaluateCore(
                 tnx: tnx, dxy: dxy, vix: vix, gold: gold, wti: wti,
                 ndx: ndx, sox: sox, btc: btc, spx: spx, hstech: hstech,
-                us3m: us3m, hyg: hyg, copper: copper, usdjpy: usdjpy, eth: eth, tlt: tlt
+                us3m: us3m, hyg: hyg, copper: copper, usdjpy: usdjpy, eth: eth, tlt: tlt,
+                tip: tip, lqd: lqd, eurusd: eurusd, rut: rut, nikkei: nikkei
             )
 
             return RegimeTrajectoryPoint(
@@ -646,7 +844,10 @@ public enum RegimeEngine: Sendable {
         us3m: Metrics,
         hyg: Metrics,
         copper: Metrics,
-        usdjpy: Metrics
+        usdjpy: Metrics,
+        lqd: Metrics,
+        rut: Metrics,
+        silver: Metrics
     ) -> [DivergenceSignal] {
         var signals: [DivergenceSignal] = []
 
@@ -920,6 +1121,67 @@ public enum RegimeEngine: Sendable {
             ))
         }
 
+        // Signal 11: Small-Cap Breadth Fracture (RUT x SPX)
+        let smallCapSpread = rut.change30D - spx.change30D
+        if smallCapSpread <= -2.5 {
+            signals.append(DivergenceSignal(
+                id: "rut_lagging_spx_breadth",
+                code: "RUT × SPX",
+                titleEN: "Small-Cap Breadth Narrowing",
+                titleZH: "罗素小盘股跑输大盘广度收窄",
+                detailEN: "Russell 2000 trails S&P 500 by \(MacroFormatting.signedPercent(smallCapSpread, decimals: 1)) (30D), signaling rate-sensitive refinancing pressure across domestic cyclicals.",
+                detailZH: "罗素2000近30日跑输标普500达 \(MacroFormatting.signedPercent(smallCapSpread, decimals: 1))，显示高利率正挤压本土中小盘再融资弹性。",
+                primaryAsset: .rut,
+                secondaryAsset: .spx,
+                metricTag: MacroFormatting.signedPercent(smallCapSpread, decimals: 1),
+                severity: .watch
+            ))
+        } else if smallCapSpread >= 3.0 {
+            signals.append(DivergenceSignal(
+                id: "rut_leading_spx_breadth",
+                code: "RUT × SPX",
+                titleEN: "Small-Cap Cyclical Rotation",
+                titleZH: "小盘股领涨印证广度扩散",
+                detailEN: "Russell 2000 outpaces S&P 500 by \(MacroFormatting.signedPercent(smallCapSpread, decimals: 1)) (30D), confirming healthy risk-on breadth beyond mega-caps.",
+                detailZH: "罗素2000近30日跑赢标普500达 \(MacroFormatting.signedPercent(smallCapSpread, decimals: 1))，印证资金由权重股向实体中小盘健康扩散。",
+                primaryAsset: .rut,
+                secondaryAsset: .spx,
+                metricTag: MacroFormatting.signedPercent(smallCapSpread, decimals: 1),
+                severity: .constructive
+            ))
+        }
+
+        // Signal 12: HY vs IG Credit Tier Divergence (HYG x LQD) & Gold/Silver Ratio Stress
+        let creditTierSpread = hyg.change30D - lqd.change30D
+        if creditTierSpread <= -2.0 {
+            signals.append(DivergenceSignal(
+                id: "hyg_lagging_lqd_credit",
+                code: "HYG × LQD",
+                titleEN: "High-Yield Credit Trailing Investment Grade",
+                titleZH: "高收益信用债相对投资级走弱",
+                detailEN: "HYG lagged LQD by \(MacroFormatting.signedPercent(creditTierSpread, decimals: 1)) over 30D, reflecting rising quality preference inside corporate credit.",
+                detailZH: "高收益债 HYG 近30日跑输投资级债 LQD 达 \(MacroFormatting.signedPercent(creditTierSpread, decimals: 1))，机构信用配置明显向高质量防御迁移。",
+                primaryAsset: .hyg,
+                secondaryAsset: .lqd,
+                metricTag: MacroFormatting.signedPercent(creditTierSpread, decimals: 1),
+                severity: creditTierSpread <= -3.5 ? .elevated : .watch
+            ))
+        } else if silver.price > 1e-6 && (gold.price / silver.price) >= 86.0 {
+            let ratio = gold.price / silver.price
+            signals.append(DivergenceSignal(
+                id: "gold_silver_defensive_stretch",
+                code: "AU × AG",
+                titleEN: "Gold/Silver Ratio Flashing Defensive Stress",
+                titleZH: "金银比攀升释放防御避险信号",
+                detailEN: "Gold/Silver stretched to \(String(format: "%.1fx", ratio)), pointing to safe-haven bullion preference over industrial silver beta.",
+                detailZH: "金银比拉升至 \(String(format: "%.1fx", ratio)) 高位，反映资金更青睐黄金主权避险属性而非白银工业弹性。",
+                primaryAsset: .silver,
+                secondaryAsset: .gold,
+                metricTag: String(format: "%.1fx", ratio),
+                severity: .watch
+            ))
+        }
+
         // Always keep at least one calm equilibrium card if markets are tightly aligned
         if signals.isEmpty {
             signals.append(DivergenceSignal(
@@ -927,8 +1189,8 @@ public enum RegimeEngine: Sendable {
                 code: "CROSS-ASSET",
                 titleEN: "Cross-Asset Correlations Aligned",
                 titleZH: "跨资产相关性处于均衡区间",
-                detailEN: "Rates, FX, credit, commodities, volatility, and equities are moving within normal historical dispersion bands without acute regime fractures.",
-                detailZH: "利率、汇率、信用、商品、波动率与权益资产走势保持历史常态联动，暂未出现极端跨市场背离。",
+                detailEN: "Rates, credit, FX, commodities, volatility, and equities are moving within normal historical dispersion bands without acute regime fractures.",
+                detailZH: "利率、信用、汇率、商品、波动率与权益资产走势保持历史常态联动，暂未出现极端跨市场背离。",
                 primaryAsset: .spx,
                 secondaryAsset: .us10y,
                 metricTag: "NORMAL",

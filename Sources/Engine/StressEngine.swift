@@ -9,24 +9,34 @@ public struct ShockParameters: Codable, Equatable, Hashable, Sendable {
     public var vixShockPoints: Double
     /// Exogenous US Dollar Index (DXY) shock in percent (-10 ... +10%).
     public var dxyShockPercent: Double
+    /// Exogenous US High-Yield credit spread shock in basis points (-100 ... +250 bps).
+    public var creditShockBps: Double
+    /// Exogenous USD/JPY FX carry shock in percent (-10 ... +10%; negative = violent JPY appreciation / carry unwind).
+    public var fxCarryShockPercent: Double
 
     public static let neutral = ShockParameters(
         rateShockBps: 0,
         oilShockPercent: 0,
         vixShockPoints: 0,
-        dxyShockPercent: 0
+        dxyShockPercent: 0,
+        creditShockBps: 0,
+        fxCarryShockPercent: 0
     )
 
     public init(
         rateShockBps: Double,
         oilShockPercent: Double,
         vixShockPoints: Double,
-        dxyShockPercent: Double = 0
+        dxyShockPercent: Double = 0,
+        creditShockBps: Double = 0,
+        fxCarryShockPercent: Double = 0
     ) {
         self.rateShockBps = min(max(rateShockBps, -150.0), 150.0)
         self.oilShockPercent = min(max(oilShockPercent, -40.0), 60.0)
         self.vixShockPoints = min(max(vixShockPoints, -10.0), 35.0)
         self.dxyShockPercent = min(max(dxyShockPercent, -10.0), 10.0)
+        self.creditShockBps = min(max(creditShockBps, -100.0), 250.0)
+        self.fxCarryShockPercent = min(max(fxCarryShockPercent, -10.0), 10.0)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -34,6 +44,8 @@ public struct ShockParameters: Codable, Equatable, Hashable, Sendable {
         case oilShockPercent
         case vixShockPoints
         case dxyShockPercent
+        case creditShockBps
+        case fxCarryShockPercent
     }
 
     public init(from decoder: Decoder) throws {
@@ -42,7 +54,16 @@ public struct ShockParameters: Codable, Equatable, Hashable, Sendable {
         let oil = try container.decode(Double.self, forKey: .oilShockPercent)
         let vix = try container.decode(Double.self, forKey: .vixShockPoints)
         let dxy = try container.decodeIfPresent(Double.self, forKey: .dxyShockPercent) ?? 0.0
-        self.init(rateShockBps: rate, oilShockPercent: oil, vixShockPoints: vix, dxyShockPercent: dxy)
+        let credit = try container.decodeIfPresent(Double.self, forKey: .creditShockBps) ?? 0.0
+        let fxCarry = try container.decodeIfPresent(Double.self, forKey: .fxCarryShockPercent) ?? 0.0
+        self.init(
+            rateShockBps: rate,
+            oilShockPercent: oil,
+            vixShockPoints: vix,
+            dxyShockPercent: dxy,
+            creditShockBps: credit,
+            fxCarryShockPercent: fxCarry
+        )
     }
 
     public var isNeutral: Bool {
@@ -50,6 +71,12 @@ public struct ShockParameters: Codable, Equatable, Hashable, Sendable {
             && abs(oilShockPercent) < 0.01
             && abs(vixShockPoints) < 0.01
             && abs(dxyShockPercent) < 0.01
+            && abs(creditShockBps) < 0.01
+            && abs(fxCarryShockPercent) < 0.01
+    }
+
+    public var hasProShocks: Bool {
+        abs(creditShockBps) >= 0.01 || abs(fxCarryShockPercent) >= 0.01
     }
 
     public var compactSummary: String {
@@ -65,6 +92,12 @@ public struct ShockParameters: Codable, Equatable, Hashable, Sendable {
         }
         if abs(dxyShockPercent) >= 0.25 {
             parts.append(String(format: "DXY %+.1f%%", dxyShockPercent))
+        }
+        if abs(creditShockBps) >= 1.0 {
+            parts.append(String(format: "HY %+.0fbp", creditShockBps))
+        }
+        if abs(fxCarryShockPercent) >= 0.25 {
+            parts.append(String(format: "JPY %+.1f%%", fxCarryShockPercent))
         }
         return parts.isEmpty ? "NEUTRAL" : parts.prefix(2).joined(separator: " · ")
     }
@@ -405,6 +438,34 @@ public struct AssetImpulseResult: Identifiable, Hashable, Sendable {
     public let oilContribution: Double
     public let vixContribution: Double
     public let dxyContribution: Double
+    public let creditContribution: Double
+    public let fxCarryContribution: Double
+
+    public init(
+        asset: MacroAssetID,
+        baselinePrice: Double,
+        projectedPrice: Double,
+        projectedReturnPercent: Double,
+        projectedAbsoluteChange: Double,
+        rateContribution: Double,
+        oilContribution: Double,
+        vixContribution: Double,
+        dxyContribution: Double,
+        creditContribution: Double = 0.0,
+        fxCarryContribution: Double = 0.0
+    ) {
+        self.asset = asset
+        self.baselinePrice = baselinePrice
+        self.projectedPrice = projectedPrice
+        self.projectedReturnPercent = projectedReturnPercent
+        self.projectedAbsoluteChange = projectedAbsoluteChange
+        self.rateContribution = rateContribution
+        self.oilContribution = oilContribution
+        self.vixContribution = vixContribution
+        self.dxyContribution = dxyContribution
+        self.creditContribution = creditContribution
+        self.fxCarryContribution = fxCarryContribution
+    }
 
     public var id: MacroAssetID { asset }
 
@@ -451,6 +512,158 @@ public struct CorrelationInsight: Identifiable, Hashable, Sendable {
 
     public func explanation(isChinese: Bool) -> String {
         isChinese ? explanationZH : explanationEN
+    }
+}
+
+public struct MacroFactorSensitivity: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let factorEN: String
+    public let factorZH: String
+    public let shockBadge: String
+    public let estimatedMovePercent: Double
+    public let shockParams: ShockParameters
+
+    public init(
+        id: String,
+        factorEN: String,
+        factorZH: String,
+        shockBadge: String,
+        estimatedMovePercent: Double,
+        shockParams: ShockParameters
+    ) {
+        self.id = id
+        self.factorEN = factorEN
+        self.factorZH = factorZH
+        self.shockBadge = shockBadge
+        self.estimatedMovePercent = estimatedMovePercent
+        self.shockParams = shockParams
+    }
+
+    public func factor(isChinese: Bool) -> String {
+        isChinese ? factorZH : factorEN
+    }
+}
+
+public struct HistoricalAnalogMatch: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let yearLabel: String
+    public let titleEN: String
+    public let titleZH: String
+    public let matchPercent: Int
+    public let regime: MacroRegime
+    public let lessonEN: String
+    public let lessonZH: String
+    public let keyWinners: [MacroAssetID]
+    public let keyLosers: [MacroAssetID]
+    public let referenceShocks: ShockParameters
+
+    public init(
+        id: String,
+        yearLabel: String,
+        titleEN: String,
+        titleZH: String,
+        matchPercent: Int,
+        regime: MacroRegime,
+        lessonEN: String,
+        lessonZH: String,
+        keyWinners: [MacroAssetID],
+        keyLosers: [MacroAssetID],
+        referenceShocks: ShockParameters
+    ) {
+        self.id = id
+        self.yearLabel = yearLabel
+        self.titleEN = titleEN
+        self.titleZH = titleZH
+        self.matchPercent = min(max(matchPercent, 0), 99)
+        self.regime = regime
+        self.lessonEN = lessonEN
+        self.lessonZH = lessonZH
+        self.keyWinners = keyWinners
+        self.keyLosers = keyLosers
+        self.referenceShocks = referenceShocks
+    }
+
+    public func title(isChinese: Bool) -> String {
+        isChinese ? titleZH : titleEN
+    }
+
+    public func lesson(isChinese: Bool) -> String {
+        isChinese ? lessonZH : lessonEN
+    }
+}
+
+public struct TransmissionNode: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let stageIndex: Int
+    public let titleEN: String
+    public let titleZH: String
+    public let detailEN: String
+    public let detailZH: String
+    public let linkedAssets: [MacroAssetID]
+
+    public init(
+        id: String,
+        stageIndex: Int,
+        titleEN: String,
+        titleZH: String,
+        detailEN: String,
+        detailZH: String,
+        linkedAssets: [MacroAssetID]
+    ) {
+        self.id = id
+        self.stageIndex = stageIndex
+        self.titleEN = titleEN
+        self.titleZH = titleZH
+        self.detailEN = detailEN
+        self.detailZH = detailZH
+        self.linkedAssets = linkedAssets
+    }
+
+    public func title(isChinese: Bool) -> String {
+        isChinese ? titleZH : titleEN
+    }
+
+    public func detail(isChinese: Bool) -> String {
+        isChinese ? detailZH : detailEN
+    }
+}
+
+public struct PortfolioTiltSolution: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let styleEN: String
+    public let styleZH: String
+    public let rationaleEN: String
+    public let rationaleZH: String
+    public let suggestedMix: EducationalAssetMix
+    public let projectedImpactPercent: Double
+    public let improvementVsCurrentPercent: Double
+
+    public init(
+        id: String,
+        styleEN: String,
+        styleZH: String,
+        rationaleEN: String,
+        rationaleZH: String,
+        suggestedMix: EducationalAssetMix,
+        projectedImpactPercent: Double,
+        improvementVsCurrentPercent: Double
+    ) {
+        self.id = id
+        self.styleEN = styleEN
+        self.styleZH = styleZH
+        self.rationaleEN = rationaleEN
+        self.rationaleZH = rationaleZH
+        self.suggestedMix = suggestedMix
+        self.projectedImpactPercent = projectedImpactPercent
+        self.improvementVsCurrentPercent = improvementVsCurrentPercent
+    }
+
+    public func style(isChinese: Bool) -> String {
+        isChinese ? styleZH : styleEN
+    }
+
+    public func rationale(isChinese: Bool) -> String {
+        isChinese ? rationaleZH : rationaleEN
     }
 }
 
@@ -543,8 +756,8 @@ public enum StressEngine: Sendable {
         )
     ]
 
-    /// Returns a calibrated non-neutral 4-factor macro shock tailored to each benchmark's primary risk driver
-    /// for 1-tap Stress Lab launch from Asset Detail.
+    /// Returns a calibrated non-neutral 6-factor macro shock tailored to each benchmark's primary risk driver
+    /// for 1-tap Stress Lab launch from Asset Detail across all 24 benchmarks.
     public static func driverShock(for asset: MacroAssetID) -> ShockParameters {
         switch asset {
         case .us10y:
@@ -570,169 +783,248 @@ public enum StressEngine: Sendable {
         case .hstech:
             return ShockParameters(rateShockBps: 45, oilShockPercent: -4, vixShockPoints: 10, dxyShockPercent: 5.0)
         case .hyg:
-            return ShockParameters(rateShockBps: 55, oilShockPercent: -10, vixShockPoints: 18, dxyShockPercent: 3.5)
+            return ShockParameters(rateShockBps: 55, oilShockPercent: -10, vixShockPoints: 18, dxyShockPercent: 3.5, creditShockBps: 150)
         case .copper:
             return ShockParameters(rateShockBps: -35, oilShockPercent: -22, vixShockPoints: 12, dxyShockPercent: 4.0)
         case .usdjpy:
-            return ShockParameters(rateShockBps: -25, oilShockPercent: -8, vixShockPoints: 20, dxyShockPercent: -4.5)
+            return ShockParameters(rateShockBps: -25, oilShockPercent: -8, vixShockPoints: 20, dxyShockPercent: -4.5, fxCarryShockPercent: -7.5)
         case .eth:
             return ShockParameters(rateShockBps: 60, oilShockPercent: -6, vixShockPoints: 16, dxyShockPercent: 4.5)
         case .tlt:
             return ShockParameters(rateShockBps: 90, oilShockPercent: 12, vixShockPoints: 6, dxyShockPercent: 2.5)
+        case .tip:
+            return ShockParameters(rateShockBps: 70, oilShockPercent: 18, vixShockPoints: 6, dxyShockPercent: 2.0)
+        case .lqd:
+            return ShockParameters(rateShockBps: 65, oilShockPercent: -4, vixShockPoints: 10, dxyShockPercent: 2.5, creditShockBps: 110)
+        case .eurusd:
+            return ShockParameters(rateShockBps: 50, oilShockPercent: 12, vixShockPoints: 8, dxyShockPercent: 5.5)
+        case .usdcny:
+            return ShockParameters(rateShockBps: 45, oilShockPercent: 6, vixShockPoints: 10, dxyShockPercent: 5.0, fxCarryShockPercent: 3.0)
+        case .silver:
+            return ShockParameters(rateShockBps: -55, oilShockPercent: 18, vixShockPoints: -4, dxyShockPercent: -4.5)
+        case .natgas:
+            return ShockParameters(rateShockBps: 25, oilShockPercent: 35, vixShockPoints: 8, dxyShockPercent: 1.0)
+        case .rut:
+            return ShockParameters(rateShockBps: 65, oilShockPercent: 6, vixShockPoints: 16, dxyShockPercent: 2.5, creditShockBps: 145)
+        case .nikkei:
+            return ShockParameters(rateShockBps: -25, oilShockPercent: -6, vixShockPoints: 20, dxyShockPercent: -4.0, fxCarryShockPercent: -7.5)
         }
     }
 
-    /// Empirically calibrated sensitivity betas per unit shock:
-    /// - rateUnit: per +100 bps US10Y rate shock
-    /// - oilUnit:  per +10% WTI crude oil shock
-    /// - vixUnit:  per +10 pt VIX shock
-    /// - dxyUnit:  per +5% US Dollar Index (DXY) shock
+    /// Empirically calibrated 6-factor sensitivity betas per unit shock:
+    /// - rateUnit:    per +100 bps US10Y rate shock
+    /// - oilUnit:     per +10% WTI crude oil shock
+    /// - vixUnit:     per +10 pt VIX shock
+    /// - dxyUnit:     per +5% US Dollar Index (DXY) shock
+    /// - creditUnit:  per +100 bps HY credit spread widening shock
+    /// - fxCarryUnit: per +5% USD/JPY carry expansion shock (negative = violent JPY appreciation / carry unwind)
     private struct BetaVector: Sendable {
         let per100BpsRate: Double
         let per10PctOil: Double
         let per10PtVix: Double
         let per5PctDxy: Double
+        let per100BpsCredit: Double
+        let per5PctFxCarry: Double
     }
 
     private static let betas: [MacroAssetID: BetaVector] = [
-        // Return-based sensitivities (%) for non-directly-anchored assets
-        .dxy:    BetaVector(per100BpsRate:   2.40, per10PctOil:  0.45, per10PtVix:   1.35, per5PctDxy:  5.00),
-        .gold:   BetaVector(per100BpsRate:  -4.80, per10PctOil:  1.35, per10PtVix:   2.10, per5PctDxy: -5.80),
-        .wti:    BetaVector(per100BpsRate:  -1.20, per10PctOil: 10.00, per10PtVix:  -3.40, per5PctDxy: -2.60),
-        .ndx:    BetaVector(per100BpsRate:  -7.80, per10PctOil: -1.40, per10PtVix:  -8.20, per5PctDxy: -3.90),
-        .sox:    BetaVector(per100BpsRate:  -9.20, per10PctOil: -1.90, per10PtVix: -10.40, per5PctDxy: -4.40),
-        .btc:    BetaVector(per100BpsRate: -11.50, per10PctOil: -1.10, per10PtVix: -12.80, per5PctDxy: -7.50),
-        .spx:    BetaVector(per100BpsRate:  -5.20, per10PctOil: -1.20, per10PtVix:  -6.80, per5PctDxy: -3.10),
-        .hstech: BetaVector(per100BpsRate:  -8.60, per10PctOil: -1.50, per10PtVix:  -8.90, per5PctDxy: -6.80),
-        .hyg:    BetaVector(per100BpsRate:  -3.60, per10PctOil: -0.85, per10PtVix:  -4.60, per5PctDxy: -1.80),
-        .copper: BetaVector(per100BpsRate:  -2.40, per10PctOil:  2.10, per10PtVix:  -5.20, per5PctDxy: -4.20),
-        .usdjpy: BetaVector(per100BpsRate:   3.80, per10PctOil:  0.55, per10PtVix:  -3.40, per5PctDxy:  4.40),
-        .eth:    BetaVector(per100BpsRate: -13.80, per10PctOil: -1.30, per10PtVix: -15.20, per5PctDxy: -8.80),
-        .tlt:    BetaVector(per100BpsRate: -15.50, per10PctOil: -1.40, per10PtVix:   3.20, per5PctDxy: -1.90),
+        // Return-based sensitivities (%) for all 21 price-anchored benchmarks
+        .dxy:    BetaVector(per100BpsRate:   2.40, per10PctOil:  0.45, per10PtVix:   1.35, per5PctDxy:  5.00, per100BpsCredit:  1.80, per5PctFxCarry:  1.45),
+        .gold:   BetaVector(per100BpsRate:  -4.80, per10PctOil:  1.35, per10PtVix:   2.10, per5PctDxy: -5.80, per100BpsCredit:  2.20, per5PctFxCarry: -1.40),
+        .wti:    BetaVector(per100BpsRate:  -1.20, per10PctOil: 10.00, per10PtVix:  -3.40, per5PctDxy: -2.60, per100BpsCredit: -3.20, per5PctFxCarry:  1.40),
+        .ndx:    BetaVector(per100BpsRate:  -7.80, per10PctOil: -1.40, per10PtVix:  -8.20, per5PctDxy: -3.90, per100BpsCredit: -3.90, per5PctFxCarry:  3.40),
+        .sox:    BetaVector(per100BpsRate:  -9.20, per10PctOil: -1.90, per10PtVix: -10.40, per5PctDxy: -4.40, per100BpsCredit: -4.80, per5PctFxCarry:  4.20),
+        .btc:    BetaVector(per100BpsRate: -11.50, per10PctOil: -1.10, per10PtVix: -12.80, per5PctDxy: -7.50, per100BpsCredit: -6.50, per5PctFxCarry:  5.20),
+        .spx:    BetaVector(per100BpsRate:  -5.20, per10PctOil: -1.20, per10PtVix:  -6.80, per5PctDxy: -3.10, per100BpsCredit: -3.60, per5PctFxCarry:  2.20),
+        .hstech: BetaVector(per100BpsRate:  -8.60, per10PctOil: -1.50, per10PtVix:  -8.90, per5PctDxy: -6.80, per100BpsCredit: -4.20, per5PctFxCarry:  1.80),
+        .hyg:    BetaVector(per100BpsRate:  -3.60, per10PctOil: -0.85, per10PtVix:  -4.60, per5PctDxy: -1.80, per100BpsCredit: -5.80, per5PctFxCarry:  1.60),
+        .copper: BetaVector(per100BpsRate:  -2.40, per10PctOil:  2.10, per10PtVix:  -5.20, per5PctDxy: -4.20, per100BpsCredit: -4.10, per5PctFxCarry:  2.10),
+        .usdjpy: BetaVector(per100BpsRate:   3.80, per10PctOil:  0.55, per10PtVix:  -3.40, per5PctDxy:  4.40, per100BpsCredit: -2.10, per5PctFxCarry:  5.00),
+        .eth:    BetaVector(per100BpsRate: -13.80, per10PctOil: -1.30, per10PtVix: -15.20, per5PctDxy: -8.80, per100BpsCredit: -7.80, per5PctFxCarry:  6.40),
+        .tlt:    BetaVector(per100BpsRate: -15.50, per10PctOil: -1.40, per10PtVix:   3.20, per5PctDxy: -1.90, per100BpsCredit:  3.40, per5PctFxCarry: -2.20),
+        // v1.04 Expanded 8 global benchmarks (TIPS, IG Credit, EUR, CNY, Silver, NatGas, Russell 2000, Nikkei 225)
+        .tip:    BetaVector(per100BpsRate:  -6.40, per10PctOil:  1.10, per10PtVix:   1.85, per5PctDxy: -1.20, per100BpsCredit:  1.60, per5PctFxCarry: -1.00),
+        .lqd:    BetaVector(per100BpsRate:  -8.20, per10PctOil: -0.90, per10PtVix:  -1.60, per5PctDxy: -1.40, per100BpsCredit: -2.40, per5PctFxCarry:  0.60),
+        .eurusd: BetaVector(per100BpsRate:  -2.35, per10PctOil: -0.65, per10PtVix:  -1.40, per5PctDxy: -4.85, per100BpsCredit: -1.60, per5PctFxCarry: -0.90),
+        .usdcny: BetaVector(per100BpsRate:   1.65, per10PctOil:  0.45, per10PtVix:   1.15, per5PctDxy:  2.60, per100BpsCredit:  1.10, per5PctFxCarry:  1.25),
+        .silver: BetaVector(per100BpsRate:  -6.40, per10PctOil:  2.20, per10PtVix:  -1.60, per5PctDxy: -7.20, per100BpsCredit: -1.40, per5PctFxCarry:  0.90),
+        .natgas: BetaVector(per100BpsRate:  -0.90, per10PctOil:  6.80, per10PtVix:  -2.40, per5PctDxy: -2.10, per100BpsCredit: -1.50, per5PctFxCarry:  0.60),
+        .rut:    BetaVector(per100BpsRate:  -7.10, per10PctOil: -1.60, per10PtVix:  -8.80, per5PctDxy: -2.60, per100BpsCredit: -7.40, per5PctFxCarry:  2.60),
+        .nikkei: BetaVector(per100BpsRate:  -3.20, per10PctOil: -1.80, per10PtVix:  -7.40, per5PctDxy:  1.10, per100BpsCredit: -3.50, per5PctFxCarry:  4.60),
         // Direct-level anchors (computed in native yield/index units, included here for completeness)
-        .us10y:  BetaVector(per100BpsRate:  20.00, per10PctOil:  1.60, per10PtVix:  -2.40, per5PctDxy:  2.00),
-        .us3m:   BetaVector(per100BpsRate:  13.00, per10PctOil:  0.70, per10PtVix:  -1.40, per5PctDxy:  1.40),
-        .vix:    BetaVector(per100BpsRate:  11.00, per10PctOil:  5.50, per10PtVix:  50.00, per5PctDxy:  7.00)
+        .us10y:  BetaVector(per100BpsRate:  20.00, per10PctOil:  1.60, per10PtVix:  -2.40, per5PctDxy:  2.00, per100BpsCredit: -3.60, per5PctFxCarry:  2.40),
+        .us3m:   BetaVector(per100BpsRate:  13.00, per10PctOil:  0.70, per10PtVix:  -1.40, per5PctDxy:  1.40, per100BpsCredit: -2.40, per5PctFxCarry:  1.40),
+        .vix:    BetaVector(per100BpsRate:  11.00, per10PctOil:  5.50, per10PtVix:  50.00, per5PctDxy:  7.00, per100BpsCredit: 22.00, per5PctFxCarry: -21.00)
     ]
+
+    private static func computeImpulse(
+        for asset: MacroAssetID,
+        basePrice: Double,
+        shocks: ShockParameters
+    ) -> AssetImpulseResult {
+        let safeBase = max(basePrice, 1e-6)
+        if shocks.isNeutral {
+            return AssetImpulseResult(
+                asset: asset,
+                baselinePrice: safeBase,
+                projectedPrice: safeBase,
+                projectedReturnPercent: 0.0,
+                projectedAbsoluteChange: 0.0,
+                rateContribution: 0.0,
+                oilContribution: 0.0,
+                vixContribution: 0.0,
+                dxyContribution: 0.0,
+                creditContribution: 0.0,
+                fxCarryContribution: 0.0
+            )
+        }
+
+        let rateUnit = shocks.rateShockBps / 100.0
+        let oilUnit = shocks.oilShockPercent / 10.0
+        let vixUnit = shocks.vixShockPoints / 10.0
+        let dxyUnit = shocks.dxyShockPercent / 5.0
+        let creditUnit = shocks.creditShockBps / 100.0
+        let fxCarryUnit = shocks.fxCarryShockPercent / 5.0
+
+        if asset == .us10y {
+            // Direct additive yield shock (in percentage points) + inflation, flight-to-safety, dollar, credit & carry pass-through
+            let directYieldDelta = shocks.rateShockBps / 100.0
+            let oilPassThrough = oilUnit * 0.07
+            let vixFlightToSafety = vixUnit * -0.10
+            let dxySpillover = dxyUnit * 0.10
+            let creditFlightToSafety = creditUnit * -0.18
+            let carrySpillover = fxCarryUnit * 0.12
+            let totalYieldDelta = directYieldDelta
+                + oilPassThrough
+                + vixFlightToSafety
+                + dxySpillover
+                + creditFlightToSafety
+                + carrySpillover
+            let projectedYield = min(max(safeBase + totalYieldDelta, 0.50), 12.0)
+            let realizedDelta = projectedYield - safeBase
+            let returnPct = (realizedDelta / safeBase) * 100.0
+            return AssetImpulseResult(
+                asset: asset,
+                baselinePrice: safeBase,
+                projectedPrice: projectedYield,
+                projectedReturnPercent: returnPct,
+                projectedAbsoluteChange: realizedDelta,
+                rateContribution: (directYieldDelta / safeBase) * 100.0,
+                oilContribution: (oilPassThrough / safeBase) * 100.0,
+                vixContribution: (vixFlightToSafety / safeBase) * 100.0,
+                dxyContribution: (dxySpillover / safeBase) * 100.0,
+                creditContribution: (creditFlightToSafety / safeBase) * 100.0,
+                fxCarryContribution: (carrySpillover / safeBase) * 100.0
+            )
+        } else if asset == .us3m {
+            // Front-end 3M T-bill tracks ~55% of parallel rate repricing plus inflation/safe-haven/credit pass-through
+            let directBillDelta = (shocks.rateShockBps / 100.0) * 0.55
+            let oilPassThrough = oilUnit * 0.03
+            let vixFlightToSafety = vixUnit * -0.06
+            let dxySpillover = dxyUnit * 0.06
+            let creditEasingPricing = creditUnit * -0.10
+            let carrySpillover = fxCarryUnit * 0.06
+            let totalBillDelta = directBillDelta
+                + oilPassThrough
+                + vixFlightToSafety
+                + dxySpillover
+                + creditEasingPricing
+                + carrySpillover
+            let projectedBill = min(max(safeBase + totalBillDelta, 0.10), 10.0)
+            let realizedDelta = projectedBill - safeBase
+            let returnPct = (realizedDelta / safeBase) * 100.0
+            return AssetImpulseResult(
+                asset: asset,
+                baselinePrice: safeBase,
+                projectedPrice: projectedBill,
+                projectedReturnPercent: returnPct,
+                projectedAbsoluteChange: realizedDelta,
+                rateContribution: (directBillDelta / safeBase) * 100.0,
+                oilContribution: (oilPassThrough / safeBase) * 100.0,
+                vixContribution: (vixFlightToSafety / safeBase) * 100.0,
+                dxyContribution: (dxySpillover / safeBase) * 100.0,
+                creditContribution: (creditEasingPricing / safeBase) * 100.0,
+                fxCarryContribution: (carrySpillover / safeBase) * 100.0
+            )
+        } else if asset == .vix {
+            // Direct additive VIX point shock + secondary rate/oil/dollar/credit/carry volatility spillover
+            let directVixDelta = shocks.vixShockPoints
+            let rateSpillover = rateUnit * 1.8
+            let oilSpillover = oilUnit * 0.85
+            let dxySpillover = dxyUnit * 1.40
+            let creditSpillover = creditUnit * 4.50
+            let carrySpillover = fxCarryUnit * -4.20
+            let totalVixDelta = directVixDelta
+                + rateSpillover
+                + oilSpillover
+                + dxySpillover
+                + creditSpillover
+                + carrySpillover
+            let projectedVix = min(max(safeBase + totalVixDelta, 9.0), 85.0)
+            let realizedDelta = projectedVix - safeBase
+            let returnPct = (realizedDelta / safeBase) * 100.0
+            return AssetImpulseResult(
+                asset: asset,
+                baselinePrice: safeBase,
+                projectedPrice: projectedVix,
+                projectedReturnPercent: returnPct,
+                projectedAbsoluteChange: realizedDelta,
+                rateContribution: (rateSpillover / safeBase) * 100.0,
+                oilContribution: (oilSpillover / safeBase) * 100.0,
+                vixContribution: (directVixDelta / safeBase) * 100.0,
+                dxyContribution: (dxySpillover / safeBase) * 100.0,
+                creditContribution: (creditSpillover / safeBase) * 100.0,
+                fxCarryContribution: (carrySpillover / safeBase) * 100.0
+            )
+        } else {
+            let beta = betas[asset] ?? BetaVector(
+                per100BpsRate: 0,
+                per10PctOil: 0,
+                per10PtVix: 0,
+                per5PctDxy: 0,
+                per100BpsCredit: 0,
+                per5PctFxCarry: 0
+            )
+            let ratePart = rateUnit * beta.per100BpsRate
+            let oilPart = oilUnit * beta.per10PctOil
+            let vixPart = vixUnit * beta.per10PtVix
+            let dxyPart = dxyUnit * beta.per5PctDxy
+            let creditPart = creditUnit * beta.per100BpsCredit
+            let carryPart = fxCarryUnit * beta.per5PctFxCarry
+            let rawReturnPct = ratePart + oilPart + vixPart + dxyPart + creditPart + carryPart
+            // Smooth convexity damping prevents implausible <-65% or >+90% artifacts under extreme 6-factor shocks
+            let dampedReturnPct = dampReturnPercent(rawReturnPct)
+            let projectedPrice = max(safeBase * (1.0 + dampedReturnPct / 100.0), safeBase * 0.15)
+            let actualReturnPct = ((projectedPrice - safeBase) / safeBase) * 100.0
+
+            return AssetImpulseResult(
+                asset: asset,
+                baselinePrice: safeBase,
+                projectedPrice: projectedPrice,
+                projectedReturnPercent: actualReturnPct,
+                projectedAbsoluteChange: projectedPrice - safeBase,
+                rateContribution: ratePart,
+                oilContribution: oilPart,
+                vixContribution: vixPart,
+                dxyContribution: dxyPart,
+                creditContribution: creditPart,
+                fxCarryContribution: carryPart
+            )
+        }
+    }
 
     public static func simulate(
         snapshot: MarketSnapshot,
         shocks: ShockParameters,
         now: Date = Date()
     ) -> StressSimulationResult {
-        let rateUnit = shocks.rateShockBps / 100.0
-        let oilUnit = shocks.oilShockPercent / 10.0
-        let vixUnit = shocks.vixShockPoints / 10.0
-        let dxyUnit = shocks.dxyShockPercent / 5.0
-
         let map = snapshot.quoteMap
         var impulses: [AssetImpulseResult] = []
         var stressedQuotes: [AssetQuote] = []
 
         for asset in MacroAssetID.allCases {
             let baseQuote = map[asset] ?? SnapshotStore.baselineQuote(for: asset, now: now)
-            let basePrice = max(baseQuote.price, 1e-6)
-
-            let impulse: AssetImpulseResult
-            if shocks.isNeutral {
-                impulse = AssetImpulseResult(
-                    asset: asset,
-                    baselinePrice: basePrice,
-                    projectedPrice: basePrice,
-                    projectedReturnPercent: 0.0,
-                    projectedAbsoluteChange: 0.0,
-                    rateContribution: 0.0,
-                    oilContribution: 0.0,
-                    vixContribution: 0.0,
-                    dxyContribution: 0.0
-                )
-            } else if asset == .us10y {
-                // Direct additive yield shock (in percentage points) + inflation, flight-to-safety & dollar pass-through
-                let directYieldDelta = shocks.rateShockBps / 100.0
-                let oilPassThrough = oilUnit * 0.07
-                let vixFlightToSafety = vixUnit * -0.10
-                let dxySpillover = dxyUnit * 0.10
-                let totalYieldDelta = directYieldDelta + oilPassThrough + vixFlightToSafety + dxySpillover
-                let projectedYield = min(max(basePrice + totalYieldDelta, 0.50), 12.0)
-                let realizedDelta = projectedYield - basePrice
-                let returnPct = (realizedDelta / basePrice) * 100.0
-                impulse = AssetImpulseResult(
-                    asset: asset,
-                    baselinePrice: basePrice,
-                    projectedPrice: projectedYield,
-                    projectedReturnPercent: returnPct,
-                    projectedAbsoluteChange: realizedDelta,
-                    rateContribution: (directYieldDelta / basePrice) * 100.0,
-                    oilContribution: (oilPassThrough / basePrice) * 100.0,
-                    vixContribution: (vixFlightToSafety / basePrice) * 100.0,
-                    dxyContribution: (dxySpillover / basePrice) * 100.0
-                )
-            } else if asset == .us3m {
-                // Front-end 3M T-bill tracks ~55% of parallel rate repricing plus modest inflation/safe-haven pass-through
-                let directBillDelta = (shocks.rateShockBps / 100.0) * 0.55
-                let oilPassThrough = oilUnit * 0.03
-                let vixFlightToSafety = vixUnit * -0.06
-                let dxySpillover = dxyUnit * 0.06
-                let totalBillDelta = directBillDelta + oilPassThrough + vixFlightToSafety + dxySpillover
-                let projectedBill = min(max(basePrice + totalBillDelta, 0.10), 10.0)
-                let realizedDelta = projectedBill - basePrice
-                let returnPct = (realizedDelta / basePrice) * 100.0
-                impulse = AssetImpulseResult(
-                    asset: asset,
-                    baselinePrice: basePrice,
-                    projectedPrice: projectedBill,
-                    projectedReturnPercent: returnPct,
-                    projectedAbsoluteChange: realizedDelta,
-                    rateContribution: (directBillDelta / basePrice) * 100.0,
-                    oilContribution: (oilPassThrough / basePrice) * 100.0,
-                    vixContribution: (vixFlightToSafety / basePrice) * 100.0,
-                    dxyContribution: (dxySpillover / basePrice) * 100.0
-                )
-            } else if asset == .vix {
-                // Direct additive VIX point shock + secondary rate/oil/dollar volatility spillover
-                let directVixDelta = shocks.vixShockPoints
-                let rateSpillover = rateUnit * 1.8
-                let oilSpillover = oilUnit * 0.85
-                let dxySpillover = dxyUnit * 1.40
-                let projectedVix = min(max(basePrice + directVixDelta + rateSpillover + oilSpillover + dxySpillover, 9.0), 85.0)
-                let realizedDelta = projectedVix - basePrice
-                let returnPct = (realizedDelta / basePrice) * 100.0
-                impulse = AssetImpulseResult(
-                    asset: asset,
-                    baselinePrice: basePrice,
-                    projectedPrice: projectedVix,
-                    projectedReturnPercent: returnPct,
-                    projectedAbsoluteChange: realizedDelta,
-                    rateContribution: (rateSpillover / basePrice) * 100.0,
-                    oilContribution: (oilSpillover / basePrice) * 100.0,
-                    vixContribution: (directVixDelta / basePrice) * 100.0,
-                    dxyContribution: (dxySpillover / basePrice) * 100.0
-                )
-            } else {
-                let beta = betas[asset] ?? BetaVector(per100BpsRate: 0, per10PctOil: 0, per10PtVix: 0, per5PctDxy: 0)
-                let ratePart = rateUnit * beta.per100BpsRate
-                let oilPart = oilUnit * beta.per10PctOil
-                let vixPart = vixUnit * beta.per10PtVix
-                let dxyPart = dxyUnit * beta.per5PctDxy
-                let rawReturnPct = ratePart + oilPart + vixPart + dxyPart
-                // Smooth convexity damping prevents implausible <-65% or >+90% artifacts under extreme 4-factor shocks
-                let dampedReturnPct = dampReturnPercent(rawReturnPct)
-                let projectedPrice = max(basePrice * (1.0 + dampedReturnPct / 100.0), basePrice * 0.15)
-                let actualReturnPct = ((projectedPrice - basePrice) / basePrice) * 100.0
-
-                impulse = AssetImpulseResult(
-                    asset: asset,
-                    baselinePrice: basePrice,
-                    projectedPrice: projectedPrice,
-                    projectedReturnPercent: actualReturnPct,
-                    projectedAbsoluteChange: projectedPrice - basePrice,
-                    rateContribution: ratePart,
-                    oilContribution: oilPart,
-                    vixContribution: vixPart,
-                    dxyContribution: dxyPart
-                )
-            }
-
+            let impulse = computeImpulse(for: asset, basePrice: baseQuote.price, shocks: shocks)
             impulses.append(impulse)
 
             let stressedChange1D = baseQuote.change1D + impulse.projectedAbsoluteChange
@@ -773,6 +1065,864 @@ public enum StressEngine: Sendable {
             hardestHit: hardestHit,
             topBeneficiary: topBeneficiary
         )
+    }
+
+    /// Returns the asset's modeled response to 4 canonical standardized single-factor shocks
+    /// (`+50bp US10Y`, `+10% WTI Oil`, `+5 pts VIX`, `+2% DXY`), sorted by sensitivity magnitude.
+    public static func singleFactorSensitivity(for asset: MacroAssetID) -> [MacroFactorSensitivity] {
+        let specs: [(id: String, en: String, zh: String, badge: String, shocks: ShockParameters)] = [
+            (
+                id: "rate_50bp",
+                en: "US 10Y Yield",
+                zh: "美债10年利率",
+                badge: "+50bp",
+                shocks: ShockParameters(rateShockBps: 50, oilShockPercent: 0, vixShockPoints: 0, dxyShockPercent: 0)
+            ),
+            (
+                id: "oil_10pct",
+                en: "WTI Crude Oil",
+                zh: "WTI 原油",
+                badge: "+10%",
+                shocks: ShockParameters(rateShockBps: 0, oilShockPercent: 10, vixShockPoints: 0, dxyShockPercent: 0)
+            ),
+            (
+                id: "vix_5pts",
+                en: "Volatility (VIX)",
+                zh: "恐慌指数 VIX",
+                badge: "+5 pts",
+                shocks: ShockParameters(rateShockBps: 0, oilShockPercent: 0, vixShockPoints: 5, dxyShockPercent: 0)
+            ),
+            (
+                id: "dxy_2pct",
+                en: "US Dollar (DXY)",
+                zh: "美元指数 DXY",
+                badge: "+2%",
+                shocks: ShockParameters(rateShockBps: 0, oilShockPercent: 0, vixShockPoints: 0, dxyShockPercent: 2.0)
+            )
+        ]
+
+        let indexed = specs.enumerated().map { idx, spec -> (Int, MacroFactorSensitivity) in
+            let impulse = computeImpulse(for: asset, basePrice: asset.fallbackPrice, shocks: spec.shocks)
+            let item = MacroFactorSensitivity(
+                id: spec.id,
+                factorEN: spec.en,
+                factorZH: spec.zh,
+                shockBadge: spec.badge,
+                estimatedMovePercent: impulse.projectedReturnPercent,
+                shockParams: spec.shocks
+            )
+            return (idx, item)
+        }
+
+        return indexed.sorted { lhs, rhs in
+            let magL = abs(lhs.1.estimatedMovePercent)
+            let magR = abs(rhs.1.estimatedMovePercent)
+            if abs(magL - magR) > 1e-6 {
+                return magL > magR
+            }
+            return lhs.0 < rhs.0
+        }.map(\.1)
+    }
+
+    // MARK: - v1.04 Historical Analog Cosine Matcher, Causal Transmission Chain & Portfolio Tilt Solutions
+
+    private struct AnalogTemplate: Sendable {
+        let id: String
+        let yearLabel: String
+        let titleEN: String
+        let titleZH: String
+        let regime: MacroRegime
+        let lessonEN: String
+        let lessonZH: String
+        let keyWinners: [MacroAssetID]
+        let keyLosers: [MacroAssetID]
+        let referenceShocks: ShockParameters
+    }
+
+    private static let canonicalAnalogs: [AnalogTemplate] = [
+        AnalogTemplate(
+            id: "analog_2008_gfc",
+            yearLabel: "2008",
+            titleEN: "2008 GFC Liquidity Shock",
+            titleZH: "2008 全球金融流动性危机",
+            regime: .panicFlush,
+            lessonEN: "Systemic credit freezing triggers violent USD funding squeezes and sovereign Treasury rallies while HY credit and small caps liquidate.",
+            lessonZH: "系统性信用冻结引发美元融资挤兑与长端美债大涨，高收益信用债、小盘股与周期商品同步深度去杠杆。",
+            keyWinners: [.tlt, .dxy, .gold],
+            keyLosers: [.hyg, .rut, .wti],
+            referenceShocks: ShockParameters(
+                rateShockBps: -110,
+                oilShockPercent: -40,
+                vixShockPoints: 35,
+                dxyShockPercent: 8.5,
+                creditShockBps: 240,
+                fxCarryShockPercent: -7.5
+            )
+        ),
+        AnalogTemplate(
+            id: "analog_2013_taper",
+            yearLabel: "2013",
+            titleEN: "2013 Taper Tantrum",
+            titleZH: "2013 缩表恐慌重定价",
+            regime: .reflation,
+            lessonEN: "Abrupt central-bank balance-sheet repricing drives real yields and DXY sharply higher, punishing long duration and precious metals.",
+            lessonZH: "央行退出宽松预期引发实际利率与美元同步抬升，长久期美债、黄金与白银首当其冲承压。",
+            keyWinners: [.dxy, .usdjpy, .usdcny],
+            keyLosers: [.tlt, .silver, .gold],
+            referenceShocks: ShockParameters(
+                rateShockBps: 105,
+                oilShockPercent: 4,
+                vixShockPoints: 6,
+                dxyShockPercent: 3.5,
+                creditShockBps: 45,
+                fxCarryShockPercent: 3.5
+            )
+        ),
+        AnalogTemplate(
+            id: "analog_2020_covid",
+            yearLabel: "2020",
+            titleEN: "2020 COVID Liquidity Freeze",
+            titleZH: "2020 疫情流动性冻结",
+            regime: .panicFlush,
+            lessonEN: "Global dash-for-cash collapses oil and risk beta simultaneously; sovereign duration and USD cash provide the sharpest shock absorption.",
+            lessonZH: "全球现金挤兑令原油与风险资产同步急挫，主权长债、通胀保护债与美元现金构成最强避险缓冲。",
+            keyWinners: [.tlt, .tip, .dxy],
+            keyLosers: [.wti, .btc, .rut],
+            referenceShocks: ShockParameters(
+                rateShockBps: -90,
+                oilShockPercent: -38,
+                vixShockPoints: 32,
+                dxyShockPercent: 5.0,
+                creditShockBps: 195,
+                fxCarryShockPercent: -3.5
+            )
+        ),
+        AnalogTemplate(
+            id: "analog_2022_inflation",
+            yearLabel: "2022",
+            titleEN: "2022 Inflation Tightening",
+            titleZH: "2022 激进加息通胀冲击",
+            regime: .panicFlush,
+            lessonEN: "Simultaneous rate hikes and energy spikes break the classic 60/40 bond hedge; energy commodities and USD dominate while duration and crypto slide.",
+            lessonZH: "激进加息与能源通胀冲击打破传统股债跷跷板，原油、天然气与美元领涨，长债与高久期成长股双杀。",
+            keyWinners: [.wti, .natgas, .dxy],
+            keyLosers: [.tlt, .eth, .btc],
+            referenceShocks: ShockParameters(
+                rateShockBps: 135,
+                oilShockPercent: 35,
+                vixShockPoints: 12,
+                dxyShockPercent: 8.0,
+                creditShockBps: 95,
+                fxCarryShockPercent: 6.5
+            )
+        ),
+        AnalogTemplate(
+            id: "analog_2023_banks",
+            yearLabel: "2023",
+            titleEN: "2023 Regional Bank Credit Crunch",
+            titleZH: "2023 区域银行信用紧缩",
+            regime: .stagflation,
+            lessonEN: "Funding-stress credit widening sparks rapid front-end easing repricing: Treasuries and gold surge while small caps and HY credit lag.",
+            lessonZH: "银行体系信用利差走阔倒逼市场押注降息，美债与黄金迅速走强，高收益信用债与罗素小盘股显著承压。",
+            keyWinners: [.tlt, .gold, .tip],
+            keyLosers: [.rut, .hyg, .wti],
+            referenceShocks: ShockParameters(
+                rateShockBps: -65,
+                oilShockPercent: -10,
+                vixShockPoints: 13,
+                dxyShockPercent: -1.5,
+                creditShockBps: 165,
+                fxCarryShockPercent: -3.0
+            )
+        ),
+        AnalogTemplate(
+            id: "analog_2024_yen_carry",
+            yearLabel: "2024",
+            titleEN: "2024 Yen Carry Unwind",
+            titleZH: "2024 日元套息平仓风暴",
+            regime: .panicFlush,
+            lessonEN: "Violent JPY appreciation forces crowded funding-trade liquidation across Nikkei, semiconductors, and crypto while Treasuries and gold catch bids.",
+            lessonZH: "日元急剧升值触发全球套息资金去杠杆，日经、半导体与加密资产剧烈回调，长债与黄金发挥避险对冲。",
+            keyWinners: [.tlt, .gold, .eurusd],
+            keyLosers: [.nikkei, .usdjpy, .sox],
+            referenceShocks: ShockParameters(
+                rateShockBps: -25,
+                oilShockPercent: -8,
+                vixShockPoints: 22,
+                dxyShockPercent: -4.5,
+                creditShockBps: 65,
+                fxCarryShockPercent: -8.5
+            )
+        )
+    ]
+
+    private static func normalizedShockVector(_ shocks: ShockParameters, includePro: Bool) -> [Double] {
+        let core = [
+            shocks.rateShockBps / 100.0,
+            shocks.oilShockPercent / 30.0,
+            shocks.vixShockPoints / 20.0,
+            shocks.dxyShockPercent / 5.0
+        ]
+        guard includePro else { return core }
+        return core + [
+            shocks.creditShockBps / 150.0,
+            shocks.fxCarryShockPercent / 6.0
+        ]
+    }
+
+    /// Matches the active 6-factor shock vector against 6 canonical historical macro episodes using
+    /// normalized cosine similarity with smooth magnitude alignment. Returns top 3 informative baseline
+    /// episodes when `shocks.isNeutral`, or all 6 sorted descending by `matchPercent` when active.
+    public static func matchHistoricalAnalogs(for shocks: ShockParameters) -> [HistoricalAnalogMatch] {
+        if shocks.isNeutral {
+            let baselineOrder: [(String, Int)] = [
+                ("analog_2022_inflation", 62),
+                ("analog_2024_yen_carry", 54),
+                ("analog_2023_banks", 46)
+            ]
+            return baselineOrder.compactMap { id, baselinePct in
+                guard let template = canonicalAnalogs.first(where: { $0.id == id }) else {
+                    return nil
+                }
+                return HistoricalAnalogMatch(
+                    id: template.id,
+                    yearLabel: template.yearLabel,
+                    titleEN: template.titleEN,
+                    titleZH: template.titleZH,
+                    matchPercent: baselinePct,
+                    regime: template.regime,
+                    lessonEN: template.lessonEN,
+                    lessonZH: template.lessonZH,
+                    keyWinners: template.keyWinners,
+                    keyLosers: template.keyLosers,
+                    referenceShocks: template.referenceShocks
+                )
+            }
+        }
+
+        let includePro = shocks.hasProShocks
+        let inputVec = normalizedShockVector(shocks, includePro: includePro)
+        let inputNorm = sqrt(inputVec.reduce(0.0) { $0 + ($1 * $1) })
+
+        let scored: [(Int, HistoricalAnalogMatch)] = canonicalAnalogs.enumerated().map { idx, template in
+            let refVec = normalizedShockVector(template.referenceShocks, includePro: includePro)
+            let refNorm = sqrt(refVec.reduce(0.0) { $0 + ($1 * $1) })
+
+            let dot = zip(inputVec, refVec).reduce(0.0) { $0 + ($1.0 * $1.1) }
+            let cosine: Double
+            if inputNorm > 1e-9 && refNorm > 1e-9 {
+                cosine = min(max(dot / (inputNorm * refNorm), -1.0), 1.0)
+            } else {
+                cosine = 0.0
+            }
+
+            let pctDouble: Double
+            if cosine <= 0.0 {
+                pctDouble = max(0.0, (cosine + 1.0) * 15.0)
+            } else {
+                let magSim = 1.0 / (1.0 + abs(inputNorm - refNorm) / max(refNorm, 0.5))
+                let combined = 0.86 * cosine + 0.14 * cosine * magSim
+                let ceiling = includePro ? 99.0 : 97.0
+                pctDouble = 15.0 + (ceiling - 15.0) * combined
+            }
+
+            let match = HistoricalAnalogMatch(
+                id: template.id,
+                yearLabel: template.yearLabel,
+                titleEN: template.titleEN,
+                titleZH: template.titleZH,
+                matchPercent: min(max(Int(pctDouble.rounded()), 0), 99),
+                regime: template.regime,
+                lessonEN: template.lessonEN,
+                lessonZH: template.lessonZH,
+                keyWinners: template.keyWinners,
+                keyLosers: template.keyLosers,
+                referenceShocks: template.referenceShocks
+            )
+            return (idx, match)
+        }
+
+        return scored.sorted { lhs, rhs in
+            if lhs.1.matchPercent != rhs.1.matchPercent {
+                return lhs.1.matchPercent > rhs.1.matchPercent
+            }
+            return lhs.0 < rhs.0
+        }.map(\.1)
+    }
+
+    private enum DominantShockFactor: Sendable {
+        case rate
+        case oil
+        case vix
+        case dxy
+        case credit
+        case fxCarry
+    }
+
+    private static func uniqueAssets(_ assets: [MacroAssetID], limit: Int = 4) -> [MacroAssetID] {
+        var seen: Set<MacroAssetID> = []
+        var result: [MacroAssetID] = []
+        for asset in assets where seen.insert(asset).inserted {
+            result.append(asset)
+            if result.count >= limit { break }
+        }
+        return result
+    }
+
+    /// Builds a crisp 3-stage interactive causal transmission chain (`0: Trigger → 1: Channel → 2: Asset Impact`)
+    /// tailored to whichever of the 6 shock variables currently dominates, or the live macro regime when neutral.
+    public static func causalTransmissionChain(
+        for shocks: ShockParameters,
+        simulation: StressSimulationResult
+    ) -> [TransmissionNode] {
+        if shocks.isNeutral {
+            switch simulation.projectedRegime.regime {
+            case .expansion:
+                return [
+                    TransmissionNode(
+                        id: "neutral_exp_0",
+                        stageIndex: 0,
+                        titleEN: "Accommodative Yield & USD Base",
+                        titleZH: "温和利率与宽松美元底座",
+                        detailEN: "Contained US10Y yields and benign dollar funding reduce global discount-rate pressure across risk markets.",
+                        detailZH: "美债长端利率受控叠加美元流动性充裕，降低全球风险资产贴现率约束。",
+                        linkedAssets: [.us10y, .dxy, .us3m]
+                    ),
+                    TransmissionNode(
+                        id: "neutral_exp_1",
+                        stageIndex: 1,
+                        titleEN: "Broadening Risk-Budget Expansion",
+                        titleZH: "跨资产风险预算扩散",
+                        detailEN: "Low implied volatility and tight credit spreads encourage institutional leverage into cyclical equities and growth.",
+                        detailZH: "低波动率与收窄的信用利差推动机构扩表，资金向周期小盘与成长科技扩散。",
+                        linkedAssets: [.vix, .hyg, .lqd]
+                    ),
+                    TransmissionNode(
+                        id: "neutral_exp_2",
+                        stageIndex: 2,
+                        titleEN: "Growth, Semis & Crypto Leadership",
+                        titleZH: "科技半导体与加密资产领跑",
+                        detailEN: "Long-duration AI leaders, small-cap breadth, and liquid digital assets capture the strongest upside elasticity.",
+                        detailZH: "纳指科技、费城半导体、罗素小盘与比特币在流动性扩张期展现最强上行弹性。",
+                        linkedAssets: [.ndx, .sox, .rut, .btc]
+                    )
+                ]
+            case .reflation:
+                return [
+                    TransmissionNode(
+                        id: "neutral_ref_0",
+                        stageIndex: 0,
+                        titleEN: "Resilient Growth Lifting Real Yields",
+                        titleZH: "增长韧性推升实际利率",
+                        detailEN: "Firm nominal activity and commodity demand hold US10Y yields and energy inputs elevated above neutral.",
+                        detailZH: "强劲名义增长与实物需求支撑美债收益率与商品价格维持高位。",
+                        linkedAssets: [.us10y, .wti, .copper]
+                    ),
+                    TransmissionNode(
+                        id: "neutral_ref_1",
+                        stageIndex: 1,
+                        titleEN: "Rate Differentials & Cyclical Rotation",
+                        titleZH: "利差扩张与周期风格切换",
+                        detailEN: "Wider US yield spreads support DXY and USD/JPY carry while testing long-duration Treasury multiples.",
+                        detailZH: "美债利差走阔支撑美元与套息交易，同时压缩长久期国债估值空间。",
+                        linkedAssets: [.dxy, .usdjpy, .tlt, .tip]
+                    ),
+                    TransmissionNode(
+                        id: "neutral_ref_2",
+                        stageIndex: 2,
+                        titleEN: "Real-Economy & Exporter Outperformance",
+                        titleZH: "实物资产与盈利主线占优",
+                        detailEN: "Cyclical equities, exporters, and energy/industrial metals outpace long-duration sovereign bonds.",
+                        detailZH: "周期股、日股出口龙头与能源工业金属相对跑赢长久期无息资产。",
+                        linkedAssets: [.spx, .nikkei, .copper, .silver]
+                    )
+                ]
+            case .stagflation:
+                return [
+                    TransmissionNode(
+                        id: "neutral_stag_0",
+                        stageIndex: 0,
+                        titleEN: "Sticky Real-Asset & Cost Pressure",
+                        titleZH: "实物通胀与成本粘性施压",
+                        detailEN: "Elevated energy or inflation breakevens tax corporate margins even as growth momentum cools.",
+                        detailZH: "能源价格与通胀预期保持粘性，在经济放缓阶段持续挤压企业盈利空间。",
+                        linkedAssets: [.wti, .natgas, .tip]
+                    ),
+                    TransmissionNode(
+                        id: "neutral_stag_1",
+                        stageIndex: 1,
+                        titleEN: "Policy Dilemma & Margin Compression",
+                        titleZH: "政策两难与风险溢价抬升",
+                        detailEN: "Central banks face constrained easing room, widening credit spreads and weighing on cyclical small caps.",
+                        detailZH: "央行宽松空间受制于通胀粘性，信用利差承压并拖累周期小盘股表现。",
+                        linkedAssets: [.us10y, .hyg, .rut, .vix]
+                    ),
+                    TransmissionNode(
+                        id: "neutral_stag_2",
+                        stageIndex: 2,
+                        titleEN: "Bullion, TIPS & Quality Defense",
+                        titleZH: "黄金通胀债与优质防御占优",
+                        detailEN: "Gold, TIPS inflation protection, and high-grade balance sheets absorb macro friction best.",
+                        detailZH: "黄金、抗通胀美债 TIP 与高评级资产在滞胀环境中提供关键防御缓冲。",
+                        linkedAssets: [.gold, .tip, .tlt, .lqd]
+                    )
+                ]
+            case .panicFlush:
+                return [
+                    TransmissionNode(
+                        id: "neutral_pan_0",
+                        stageIndex: 0,
+                        titleEN: "Elevated Yields & Funding Tightness",
+                        titleZH: "高利率与美元融资趋紧",
+                        detailEN: "High US10Y yields, firm DXY, and elevated VIX combine to restrict marginal global liquidity.",
+                        detailZH: "高企的10年美债、强势美元与抬升的 VIX 共振，收紧全球边际美元流动性。",
+                        linkedAssets: [.us10y, .dxy, .vix]
+                    ),
+                    TransmissionNode(
+                        id: "neutral_pan_1",
+                        stageIndex: 1,
+                        titleEN: "Cross-Asset Risk-Budget Deleveraging",
+                        titleZH: "跨资产风险预算收缩",
+                        detailEN: "Higher volatility and credit-spread pressure compel systematic funds to trim crowded beta and carry exposures.",
+                        detailZH: "波动率放大与信用利差走阔迫使系统化资金同步削减高 Beta 与套息敞口。",
+                        linkedAssets: [.hyg, .lqd, .usdjpy]
+                    ),
+                    TransmissionNode(
+                        id: "neutral_pan_2",
+                        stageIndex: 2,
+                        titleEN: "High-Beta Drawdown vs Haven Cushion",
+                        titleZH: "高弹性回撤与避险资产分化",
+                        detailEN: "High-beta tech, small caps, and crypto absorb heaviest drawdowns while gold, duration, and USD cash cushion portfolios.",
+                        detailZH: "高 Beta 科技、小盘股与加密资产承压显著，黄金、国债与美元现金构成主要防线。",
+                        linkedAssets: [.gold, .tlt, .ndx, .btc]
+                    )
+                ]
+            }
+        }
+
+        let rankings: [(DominantShockFactor, Double)] = [
+            (.rate, abs(shocks.rateShockBps) / 100.0),
+            (.oil, abs(shocks.oilShockPercent) / 30.0),
+            (.vix, abs(shocks.vixShockPoints) / 20.0),
+            (.dxy, abs(shocks.dxyShockPercent) / 5.0),
+            (.credit, abs(shocks.creditShockBps) / 150.0),
+            (.fxCarry, abs(shocks.fxCarryShockPercent) / 6.0)
+        ]
+        let dominant = rankings.max(by: { $0.1 < $1.1 })?.0 ?? .rate
+
+        let best = simulation.topBeneficiary
+        let worst = simulation.hardestHit
+        let dynamicImpactAssets: [MacroAssetID] = uniqueAssets(
+            [best?.asset, worst?.asset].compactMap { $0 },
+            limit: 2
+        )
+        let dynamicSuffixEN: String
+        let dynamicSuffixZH: String
+        if let best, let worst {
+            let bestPct = MacroFormatting.signedPercent(best.projectedReturnPercent, decimals: 1)
+            let worstPct = MacroFormatting.signedPercent(worst.projectedReturnPercent, decimals: 1)
+            dynamicSuffixEN = " Modeled lead: \(best.asset.shortTicker) (\(bestPct)) vs largest drag \(worst.asset.shortTicker) (\(worstPct))."
+            dynamicSuffixZH = " 模型测算领涨 \(best.asset.shortTicker)（\(bestPct)），承压最大 \(worst.asset.shortTicker)（\(worstPct)）。"
+        } else {
+            dynamicSuffixEN = ""
+            dynamicSuffixZH = ""
+        }
+
+        switch dominant {
+        case .rate:
+            let rising = shocks.rateShockBps >= 0
+            let bpsText = String(format: "%+.0f bps", shocks.rateShockBps)
+            return [
+                TransmissionNode(
+                    id: "chain_rate_0",
+                    stageIndex: 0,
+                    titleEN: rising ? "Yield Curve Repricing (\(bpsText))" : "Duration Relief Rally (\(bpsText))",
+                    titleZH: rising ? "美债利率急升重定价（\(bpsText)）" : "利率下行宽松脉冲（\(bpsText)）",
+                    detailEN: rising
+                        ? "Exogenous US10Y shock (\(bpsText)) pushes the risk-free discount rate abruptly higher across the Treasury curve."
+                        : "Falling US10Y yields (\(bpsText)) compress risk-free discount rates and loosen global financial conditions.",
+                    detailZH: rising
+                        ? "美债10年外生冲击（\(bpsText)）直接抬升全球无风险贴现率，利率曲线整体上移。"
+                        : "美债10年利率回落（\(bpsText)）有效降低远期现金流贴现率，释放流动性估值空间。",
+                    linkedAssets: [.us10y, .us3m, .tlt, .tip]
+                ),
+                TransmissionNode(
+                    id: "chain_rate_1",
+                    stageIndex: 1,
+                    titleEN: rising ? "Discount-Rate & USD Spread Squeeze" : "Real-Rate Compression & Multiple Expansion",
+                    titleZH: rising ? "贴现率抬升与美元利差抽水" : "实际利率回落与估值修复",
+                    detailEN: rising
+                        ? "Wider US yield differentials strengthen DXY and USD/JPY while eroding equity P/E multiples and IG bond duration."
+                        : "Lower real yields soften the US dollar, easing offshore FX funding pressure and revitalizing long-duration valuations.",
+                    detailZH: rising
+                        ? "美欧与美日利差拉大推高美元与套息汇率，同时压制科技成长估值与投资级债券久期。"
+                        : "实际利率下行令美元走软、离岸融资舒缓，推动长久期资产估值弹性修复。",
+                    linkedAssets: [.dxy, .eurusd, .lqd, .usdjpy]
+                ),
+                TransmissionNode(
+                    id: "chain_rate_2",
+                    stageIndex: 2,
+                    titleEN: rising ? "Long-Duration & Gold Compression" : "Bonds, Gold & Tech Broad Rebound",
+                    titleZH: rising ? "长债黄金与成长股承压" : "长债黄金与科技成长共振走强",
+                    detailEN: (rising
+                        ? "20Y+ Treasuries, non-yielding metals, and high-duration tech/crypto absorb the sharpest rate-driven drawdown."
+                        : "Long-duration Treasuries, gold/silver, and Nasdaq/crypto assets capture amplified upside leverage.")
+                        + dynamicSuffixEN,
+                    detailZH: (rising
+                        ? "20年+长债、黄金白银与高久期科技/加密资产承受最显著的利率贴现压力。"
+                        : "长端美债、黄金白银以及纳指与比特币同步受益于利率下行带来的估值扩张。")
+                        + dynamicSuffixZH,
+                    linkedAssets: uniqueAssets(dynamicImpactAssets + [.tlt, .gold, .ndx, .btc])
+                )
+            ]
+
+        case .oil:
+            let spiking = shocks.oilShockPercent >= 0
+            let oilText = String(format: "%+.0f%%", shocks.oilShockPercent)
+            return [
+                TransmissionNode(
+                    id: "chain_oil_0",
+                    stageIndex: 0,
+                    titleEN: spiking ? "Energy Supply Shock (WTI \(oilText))" : "Disinflationary Energy Drop (\(oilText))",
+                    titleZH: spiking ? "原油供给冲击（WTI \(oilText)）" : "能源回落去通胀（\(oilText)）",
+                    detailEN: spiking
+                        ? "Crude oil surging \(oilText) cascades across global fuel, natural gas, and industrial input pricing."
+                        : "WTI retreating \(oilText) eases global energy costs and removes headline inflation tail risk.",
+                    detailZH: spiking
+                        ? "WTI 原油飙升 \(oilText) 迅速传导至天然气与全球工业能源成本端。"
+                        : "WTI 原油回落 \(oilText) 显著缓解全球能源成本与通胀尾部压力。",
+                    linkedAssets: [.wti, .natgas, .copper]
+                ),
+                TransmissionNode(
+                    id: "chain_oil_1",
+                    stageIndex: 1,
+                    titleEN: spiking ? "Inflation Breakevens & Margin Tax" : "Real-Income Boost & Policy Flexibility",
+                    titleZH: spiking ? "通胀盈亏平衡抬升与利润税" : "居民实际收入改善与政策松绑",
+                    detailEN: spiking
+                        ? "Higher inflation expectations lift US10Y yields and TIPS breakevens while taxing energy-importing Europe, Japan, and consumers."
+                        : "Cooling headline inflation anchors long-end yields lower, granting central banks room to support growth.",
+                    detailZH: spiking
+                        ? "通胀预期抬升推高美债与抗通胀债需求，同时对欧洲、日本等原油净进口国形成增长税。"
+                        : "名义通胀降温压低长端美债压力，为央行货币政策转向与企业毛利率改善创造空间。",
+                    linkedAssets: [.tip, .us10y, .eurusd, .nikkei]
+                ),
+                TransmissionNode(
+                    id: "chain_oil_2",
+                    stageIndex: 2,
+                    titleEN: spiking ? "Real Assets Gain vs Cyclical Margin Drag" : "Equities & Rate-Sensitive Relief",
+                    titleZH: spiking ? "能源贵金属占优与下游承压" : "权益估值与消费周期修复",
+                    detailEN: (spiking
+                        ? "Energy producers, TIPS, and precious metals hedge stagflation friction while semis, airlines/small caps, and importers lag."
+                        : "Growth equities, semiconductors, and energy-importing markets rally as cost pressure dissipates.")
+                        + dynamicSuffixEN,
+                    detailZH: (spiking
+                        ? "原油、天然气、黄金与抗通胀债发挥滞胀对冲，而半导体、小盘股及进口型股指承压。"
+                        : "科技成长、半导体与制造业股指在去通胀红利下迎来盈利预期与估值双击。")
+                        + dynamicSuffixZH,
+                    linkedAssets: uniqueAssets(dynamicImpactAssets + [.wti, .natgas, .gold, .sox])
+                )
+            ]
+
+        case .vix:
+            let spiking = shocks.vixShockPoints >= 0
+            let vixText = String(format: "%+.0f pts", shocks.vixShockPoints)
+            return [
+                TransmissionNode(
+                    id: "chain_vix_0",
+                    stageIndex: 0,
+                    titleEN: spiking ? "Implied Volatility Spike (VIX \(vixText))" : "Volatility Compression (VIX \(vixText))",
+                    titleZH: spiking ? "隐含波动率骤升（VIX \(vixText)）" : "波动率收敛（VIX \(vixText)）",
+                    detailEN: spiking
+                        ? "VIX leaping \(vixText) triggers dealer negative-gamma hedging and systematic vol-control de-risking."
+                        : "VIX normalizing \(vixText) unlocks systematic risk-parity and volatility-targeting re-leveraging.",
+                    detailZH: spiking
+                        ? "VIX 急升 \(vixText) 触发期权做市商负 Gamma 对冲与波动率目标基金被动降仓。"
+                        : "VIX 回落 \(vixText) 释放系统化风控额度，驱动风险平价与机构资金重新加仓。",
+                    linkedAssets: [.vix, .spx, .ndx]
+                ),
+                TransmissionNode(
+                    id: "chain_vix_1",
+                    stageIndex: 1,
+                    titleEN: spiking ? "Cross-Asset Margin Calls & Haven Bid" : "Credit Healing & Carry Re-Entry",
+                    titleZH: spiking ? "跨资产保证金去杠杆与避险回流" : "信用修复与风险溢价回落",
+                    detailEN: spiking
+                        ? "Portfolio VaR breaches compress credit bids, unwind yen carry funding, and redirect flows into sovereign duration and gold."
+                        : "Calmer option skews tighten HY spreads and restore offshore appetite for cyclical growth and digital assets.",
+                    detailZH: spiking
+                        ? "组合风控阈值触发信用债抛压与日元套息回补，避险资金涌向长端美债与黄金。"
+                        : "尾部风险溢价收敛带动高收益债企稳，资金重新配置成长股与高弹性资产。",
+                    linkedAssets: [.hyg, .usdjpy, .tlt, .gold]
+                ),
+                TransmissionNode(
+                    id: "chain_vix_2",
+                    stageIndex: 2,
+                    titleEN: spiking ? "High-Beta Flush vs Treasury/Gold Shield" : "Broad Risk-On Beta Expansion",
+                    titleZH: spiking ? "高 Beta 出清与美债黄金护盘" : "风险资产全面弹性扩张",
+                    detailEN: (spiking
+                        ? "Crypto, semiconductors, and small caps suffer largest beta drawdowns while TLT, TIP, and gold stabilize portfolios."
+                        : "Semiconductors, small caps, and crypto outperform as implied tail hedging unwinds.")
+                        + dynamicSuffixEN,
+                    detailZH: (spiking
+                        ? "加密资产、半导体与罗素小盘跌幅居前，长债 TLT、抗通胀债与黄金提供核心下行保护。"
+                        : "半导体、罗素2000与加密资产在避险对冲盘平仓推动下领涨全场。")
+                        + dynamicSuffixZH,
+                    linkedAssets: uniqueAssets(dynamicImpactAssets + [.sox, .btc, .tlt, .gold])
+                )
+            ]
+
+        case .dxy:
+            let stronger = shocks.dxyShockPercent >= 0
+            let dxyText = String(format: "%+.1f%%", shocks.dxyShockPercent)
+            return [
+                TransmissionNode(
+                    id: "chain_dxy_0",
+                    stageIndex: 0,
+                    titleEN: stronger ? "Dollar Funding Squeeze (DXY \(dxyText))" : "Broad Dollar Retracement (\(dxyText))",
+                    titleZH: stronger ? "强势美元抽水冲击（DXY \(dxyText)）" : "美元指数走软（\(dxyText)）",
+                    detailEN: stronger
+                        ? "A \(dxyText) greenback surge tightens offshore Eurodollar liquidity and pressures G10 and Asian FX pairs."
+                        : "A \(dxyText) dollar retreat loosens offshore USD debt-service costs and sparks global liquidity relief.",
+                    detailZH: stronger
+                        ? "美元指数走强 \(dxyText) 收紧离岸美元融资环境，欧元与人民币汇率同步承压。"
+                        : "美元回落 \(dxyText) 有效缓解全球离岸美元债务与融资约束，释放跨市场流动性。",
+                    linkedAssets: [.dxy, .eurusd, .usdcny, .usdjpy]
+                ),
+                TransmissionNode(
+                    id: "chain_dxy_1",
+                    stageIndex: 1,
+                    titleEN: stronger ? "Offshore FX & Commodity Headwind" : "Hard-Asset & EM Capital Inflow",
+                    titleZH: stronger ? "非美汇率与美元计价商品承压" : "实物资产与离岸股市资金回流",
+                    detailEN: stronger
+                        ? "USD-denominated metals become costlier abroad while multinational tech and offshore HK/China equities face FX drag."
+                        : "Weaker greenback lowers local-currency bullion costs and triggers rapid inflows into offshore tech and commodities.",
+                    detailZH: stronger
+                        ? "以美元计价的金银铜海外采购成本抬升，离岸中概与跨国科技巨头面临汇兑逆风。"
+                        : "弱美元降低非美买家购入大宗商品成本，驱动外资回流港股科技与贵金属板块。",
+                    linkedAssets: [.gold, .silver, .copper, .hstech]
+                ),
+                TransmissionNode(
+                    id: "chain_dxy_2",
+                    stageIndex: 2,
+                    titleEN: stronger ? "Precious Metals, EM & Crypto Drag" : "Gold, Silver, HSTECH & BTC Surge",
+                    titleZH: stronger ? "贵金属离岸科技与加密走弱" : "黄金白银恒科与比特币共振走强",
+                    detailEN: (stronger
+                        ? "Gold, silver, Hang Seng Tech, and Bitcoin face acute dollar-liquidity headwinds while DXY cash dominates."
+                        : "Bullion, silver, offshore tech, and Bitcoin post outsized rallies on expanding global dollar liquidity.")
+                        + dynamicSuffixEN,
+                    detailZH: (stronger
+                        ? "黄金、白银、恒生科技与比特币对强美元弹性最负，美元现金成为主要避风港。"
+                        : "黄金、白银、恒生科技与比特币在弱美元周期中展现最干净的正向弹性。")
+                        + dynamicSuffixZH,
+                    linkedAssets: uniqueAssets(dynamicImpactAssets + [.gold, .silver, .hstech, .btc])
+                )
+            ]
+
+        case .credit:
+            let widening = shocks.creditShockBps >= 0
+            let hyText = String(format: "%+.0f bps", shocks.creditShockBps)
+            return [
+                TransmissionNode(
+                    id: "chain_credit_0",
+                    stageIndex: 0,
+                    titleEN: widening ? "HY Credit Spread Blowout (\(hyText))" : "Credit Spread Compression (\(hyText))",
+                    titleZH: widening ? "高收益信用利差走阔（\(hyText)）" : "信用利差收窄修复（\(hyText)）",
+                    detailEN: widening
+                        ? "High-yield corporate spreads widening \(hyText) signal tighter bank lending standards and rising refinancing stress."
+                        : "HY credit spreads tightening \(hyText) reflect healthy corporate balance sheets and open primary debt issuance.",
+                    detailZH: widening
+                        ? "高收益信用利差骤扩 \(hyText) 暴露银行信贷收紧与再融资压力升温。"
+                        : "高收益信用利差收窄 \(hyText) 表明企业再融资渠道畅通，信用风险偏好修复。",
+                    linkedAssets: [.hyg, .lqd, .vix]
+                ),
+                TransmissionNode(
+                    id: "chain_credit_1",
+                    stageIndex: 1,
+                    titleEN: widening ? "Refinancing Wall & Flight-to-Quality" : "Balance-Sheet Relief & Cyclical Bid",
+                    titleZH: widening ? "再融资壁垒与资金逃向无风险债" : "小盘再融资解压与周期回暖",
+                    detailEN: widening
+                        ? "Floating-rate leveraged borrowers face immediate funding stress while institutions rotate from corporate risk into sovereign Treasuries."
+                        : "Cheaper corporate debt boosts small-cap earnings visibility and pulls capital out of ultra-defensive sovereign hedges.",
+                    detailZH: widening
+                        ? "高杠杆与浮息企业首当其冲承压，机构从信用债撤离并转向主权美债避险。"
+                        : "发债融资成本回落提振小盘股与周期板块盈利预期，避险长债吸引力边际下降。",
+                    linkedAssets: [.rut, .tlt, .tip, .us10y]
+                ),
+                TransmissionNode(
+                    id: "chain_credit_2",
+                    stageIndex: 2,
+                    titleEN: widening ? "Small Caps & HY Lag; Treasuries Rally" : "HY Credit & Russell 2000 Outperform",
+                    titleZH: widening ? "小盘与信用债领跌，美债黄金走强" : "高收益债与罗素小盘弹性领跑",
+                    detailEN: (widening
+                        ? "Russell 2000, HYG, and high-beta crypto take sharpest hits as sovereign TLT and gold capture safety bids."
+                        : "Small caps, high-yield credit, and cyclical metals rally strongly as default risk fades.")
+                        + dynamicSuffixEN,
+                    detailZH: (widening
+                        ? "罗素2000、高收益债 HYG 与加密资产承受最大拖累，美债 TLT 与黄金获得避险买盘。"
+                        : "罗素2000、HYG 与工业金属在信用违约担忧消退后展现显著修复动能。")
+                        + dynamicSuffixZH,
+                    linkedAssets: uniqueAssets(dynamicImpactAssets + [.rut, .hyg, .tlt, .gold])
+                )
+            ]
+
+        case .fxCarry:
+            let unwind = shocks.fxCarryShockPercent < 0
+            let carryText = String(format: "%+.1f%%", shocks.fxCarryShockPercent)
+            return [
+                TransmissionNode(
+                    id: "chain_carry_0",
+                    stageIndex: 0,
+                    titleEN: unwind ? "Violent Yen Carry Unwind (\(carryText))" : "Yen Carry Expansion (\(carryText))",
+                    titleZH: unwind ? "日元套息平仓风暴（\(carryText)）" : "日元套息资金扩张（\(carryText)）",
+                    detailEN: unwind
+                        ? "USD/JPY plunging \(carryText) forces rapid short-yen covering as BOJ/Fed rate-spread expectations compress."
+                        : "USD/JPY advancing \(carryText) re-opens low-cost yen funding channels across global cross-asset desks.",
+                    detailZH: unwind
+                        ? "美元/日元急挫 \(carryText) 触发全球空日元套息仓位踩踏回补，美日利差预期迅速收窄。"
+                        : "美元/日元走高 \(carryText) 重新打开低息日元融资通道，跨境套息流动性回流全球风险市场。",
+                    linkedAssets: [.usdjpy, .nikkei, .usdcny]
+                ),
+                TransmissionNode(
+                    id: "chain_carry_1",
+                    stageIndex: 1,
+                    titleEN: unwind ? "Crowded Leverage Margin Liquidation" : "Export Earnings & Global Liquidity Lift",
+                    titleZH: unwind ? "拥挤杠杆仓位连锁去杠杆" : "日企汇兑利好与风险偏好扩散",
+                    detailEN: unwind
+                        ? "Rising funding-currency costs trigger mechanical margin calls across yen-funded Japanese exporters, US AI semis, and 24/7 crypto."
+                        : "Softer yen lifts Japanese exporter earnings while expanding offshore risk budgets for tech and crypto.",
+                    detailZH: unwind
+                        ? "融资货币骤然升值引发保证金追缴，资金被迫同步抛售日股出口龙头、美股半导体与加密资产。"
+                        : "温和弱日元改善日本出口龙头利润，同时为美股科技与加密资产注入边际套息买盘。",
+                    linkedAssets: [.vix, .sox, .ndx, .tlt]
+                ),
+                TransmissionNode(
+                    id: "chain_carry_2",
+                    stageIndex: 2,
+                    titleEN: unwind ? "Nikkei, Semis & Crypto Flush; Havens Bid" : "Nikkei, Tech & Crypto Carry Tailwind",
+                    titleZH: unwind ? "日经半导体加密回调，长债黄金避险" : "日经科技与加密受益套息顺风",
+                    detailEN: (unwind
+                        ? "Nikkei 225, USD/JPY, semiconductors, and crypto absorb immediate deleveraging while TLT and gold cushion drawdowns."
+                        : "Japanese equities, semiconductors, and high-beta digital assets lead as funding volatility recedes.")
+                        + dynamicSuffixEN,
+                    detailZH: (unwind
+                        ? "日经225、美元/日元、费城半导体与加密资产承压最深，长端美债与黄金提供稳健对冲。"
+                        : "日经225、科技半导体与加密资产在套息融资扩张期获得显著顺风支撑。")
+                        + dynamicSuffixZH,
+                    linkedAssets: uniqueAssets(dynamicImpactAssets + [.nikkei, .usdjpy, .sox, .tlt])
+                )
+            ]
+        }
+    }
+
+    /// Evaluates 3 distinct institutional educational mix templates — Defensive Shield, Balanced All-Weather,
+    /// and Opportunistic Convexity — returning exact projected impact & delta versus the user's current mix
+    /// under the active 6-factor simulation (strictly educational, not investment advice).
+    public static func portfolioTiltSolutions(
+        currentMix: EducationalAssetMix,
+        simulation: StressSimulationResult
+    ) -> [PortfolioTiltSolution] {
+        let currentImpact = simulateEducationalMix(mix: currentMix, simulation: simulation).totalImpactPercent
+        let shocks = simulation.shocks
+        let isInflationTightening = shocks.rateShockBps >= 40.0 || shocks.oilShockPercent >= 20.0
+        let isConstructiveEasing = !shocks.isNeutral && (
+            simulation.projectedRegime.regime == .expansion
+                || (shocks.rateShockBps <= -35.0 && shocks.vixShockPoints <= 0.0 && shocks.creditShockBps <= 20.0)
+        )
+
+        let defensiveMix: EducationalAssetMix
+        let defensiveRationaleEN: String
+        let defensiveRationaleZH: String
+        if isInflationTightening {
+            defensiveMix = EducationalAssetMix(
+                equitiesTech: 15.0,
+                goldCommodities: 40.0,
+                treasuriesCash: 45.0,
+                digitalAssets: 0.0
+            )
+            defensiveRationaleEN = "Educational inflation-shield template: shifts away from high-beta tech/crypto toward real-asset commodities and cash-buffered Treasuries."
+            defensiveRationaleZH = "教学抗通胀防御模板：降低高弹性科技与加密权重，提高实物商品与低波现金美债缓冲。"
+        } else {
+            defensiveMix = EducationalAssetMix(
+                equitiesTech: 15.0,
+                goldCommodities: 30.0,
+                treasuriesCash: 55.0,
+                digitalAssets: 0.0
+            )
+            defensiveRationaleEN = "Educational drawdown-cushion template: maximizes sovereign Treasury & gold ballast while minimizing equity/crypto tail beta."
+            defensiveRationaleZH = "教学回撤防御模板：强化美债久期与黄金避险压舱石，大幅压降权益与加密尾部波动。"
+        }
+
+        let allWeatherMix = EducationalAssetMix(
+            equitiesTech: 30.0,
+            goldCommodities: 25.0,
+            treasuriesCash: 40.0,
+            digitalAssets: 5.0
+        )
+        let allWeatherRationaleEN = "Educational risk-parity balance: spreads sensitivity evenly across growth, real-asset inflation hedge, sovereign duration, and capped liquidity beta."
+        let allWeatherRationaleZH = "教学全天候均衡模板：在权益成长、黄金商品、主权美债与小比例数字弹性之间保持风险平衡。"
+
+        let convexityMix: EducationalAssetMix
+        let convexityRationaleEN: String
+        let convexityRationaleZH: String
+        if isConstructiveEasing {
+            convexityMix = EducationalAssetMix(
+                equitiesTech: 55.0,
+                goldCommodities: 15.0,
+                treasuriesCash: 10.0,
+                digitalAssets: 20.0
+            )
+            convexityRationaleEN = "Educational upside-elasticity template: tilts toward Nasdaq/semis and digital liquidity proxies when easing tailwinds dominate."
+            convexityRationaleZH = "教学顺风弹性模板：在利率宽松与低波动共振期放大科技半导体与高流动性资产弹性。"
+        } else {
+            convexityMix = EducationalAssetMix(
+                equitiesTech: 45.0,
+                goldCommodities: 25.0,
+                treasuriesCash: 15.0,
+                digitalAssets: 15.0
+            )
+            convexityRationaleEN = "Educational barbell template: pairs core growth & digital convexity with a 40% combined bullion and Treasury stabilizer."
+            convexityRationaleZH = "教学杠铃进取模板：以核心成长与加密弹性搭配 40% 黄金和美债稳定器，兼顾回撤与反弹。"
+        }
+
+        let specs: [(id: String, styleEN: String, styleZH: String, ratEN: String, ratZH: String, mix: EducationalAssetMix)] = [
+            (
+                id: "defensive_shield",
+                styleEN: "Defensive Shield",
+                styleZH: "防御盾牌配置",
+                ratEN: defensiveRationaleEN,
+                ratZH: defensiveRationaleZH,
+                mix: defensiveMix.normalized()
+            ),
+            (
+                id: "balanced_all_weather",
+                styleEN: "Balanced All-Weather",
+                styleZH: "均衡全天候配置",
+                ratEN: allWeatherRationaleEN,
+                ratZH: allWeatherRationaleZH,
+                mix: allWeatherMix.normalized()
+            ),
+            (
+                id: "opportunistic_convexity",
+                styleEN: "Opportunistic Convexity",
+                styleZH: "进取弹性配置",
+                ratEN: convexityRationaleEN,
+                ratZH: convexityRationaleZH,
+                mix: convexityMix.normalized()
+            )
+        ]
+
+        return specs.map { spec in
+            let projected = simulateEducationalMix(mix: spec.mix, simulation: simulation).totalImpactPercent
+            return PortfolioTiltSolution(
+                id: spec.id,
+                styleEN: spec.styleEN,
+                styleZH: spec.styleZH,
+                rationaleEN: spec.ratEN,
+                rationaleZH: spec.ratZH,
+                suggestedMix: spec.mix,
+                projectedImpactPercent: projected,
+                improvementVsCurrentPercent: projected - currentImpact
+            )
+        }
     }
 
     /// Computes educational directional portfolio sensitivity across 4 macro asset buckets

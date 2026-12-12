@@ -2,6 +2,7 @@ import Foundation
 
 public enum AssetCategory: String, CaseIterable, Codable, Identifiable, Hashable, Sendable {
     case rates
+    case credit
     case fx
     case volatility
     case commodities
@@ -13,6 +14,7 @@ public enum AssetCategory: String, CaseIterable, Codable, Identifiable, Hashable
     public var titleEN: String {
         switch self {
         case .rates: return "RATES"
+        case .credit: return "CREDIT"
         case .fx: return "FX"
         case .volatility: return "VOL"
         case .commodities: return "CMDTY"
@@ -24,6 +26,7 @@ public enum AssetCategory: String, CaseIterable, Codable, Identifiable, Hashable
     public var titleZH: String {
         switch self {
         case .rates: return "利率"
+        case .credit: return "信用债"
         case .fx: return "外汇"
         case .volatility: return "波动"
         case .commodities: return "商品"
@@ -42,6 +45,7 @@ public enum AssetUnit: String, Codable, Hashable, Sendable {
     case usd
     case hkd
     case jpy
+    case cny
     case points
 }
 
@@ -62,6 +66,14 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
     case usdjpy = "JPY=X"
     case eth = "ETH-USD"
     case tlt = "TLT"
+    case tip = "TIP"
+    case lqd = "LQD"
+    case eurusd = "EURUSD=X"
+    case usdcny = "CNY=X"
+    case silver = "SI=F"
+    case natgas = "NG=F"
+    case rut = "^RUT"
+    case nikkei = "^N225"
 
     public var id: String { rawValue }
 
@@ -85,6 +97,14 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .usdjpy: return "USDJPY"
         case .eth: return "ETH"
         case .tlt: return "TLT"
+        case .tip: return "TIP"
+        case .lqd: return "LQD"
+        case .eurusd: return "EURUSD"
+        case .usdcny: return "USDCNY"
+        case .silver: return "SILVER"
+        case .natgas: return "NATGAS"
+        case .rut: return "RUT"
+        case .nikkei: return "NIKKEI"
         }
     }
 
@@ -106,6 +126,14 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .usdjpy: return "USD / JPY Carry"
         case .eth: return "Ethereum"
         case .tlt: return "20Y+ Treasury ETF"
+        case .tip: return "US TIPS Inflation Bonds"
+        case .lqd: return "IG Corporate Credit ETF"
+        case .eurusd: return "Euro / US Dollar"
+        case .usdcny: return "USD / Chinese Yuan"
+        case .silver: return "COMEX Silver Futures"
+        case .natgas: return "NYMEX Natural Gas"
+        case .rut: return "Russell 2000 Small Caps"
+        case .nikkei: return "Nikkei 225 Japan"
         }
     }
 
@@ -127,6 +155,14 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .usdjpy: return "美元/日元套息"
         case .eth: return "以太坊"
         case .tlt: return "20年+长债ETF"
+        case .tip: return "美国通胀保值债 TIPS"
+        case .lqd: return "投资级企业债 LQD"
+        case .eurusd: return "欧元 / 美元"
+        case .usdcny: return "美元 / 人民币"
+        case .silver: return "COMEX 白银期货"
+        case .natgas: return "NYMEX 天然气期货"
+        case .rut: return "罗素 2000 小盘股"
+        case .nikkei: return "日经 225 指数"
         }
     }
 
@@ -149,6 +185,14 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .usdjpy: return "USD/JPY"
         case .eth: return "Ethereum"
         case .tlt: return "20Y Bond"
+        case .tip: return "US TIPS Bond"
+        case .lqd: return "IG Corp Bond"
+        case .eurusd: return "EUR/USD"
+        case .usdcny: return "USD/CNY"
+        case .silver: return "Silver Futures"
+        case .natgas: return "Natural Gas"
+        case .rut: return "Russell 2000"
+        case .nikkei: return "Nikkei 225"
         }
     }
 
@@ -170,16 +214,25 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .usdjpy: return "美元日元"
         case .eth: return "以太坊"
         case .tlt: return "长债TLT"
+        case .tip: return "美通胀债"
+        case .lqd: return "投资级债"
+        case .eurusd: return "欧元美元"
+        case .usdcny: return "美元人民币"
+        case .silver: return "白银期货"
+        case .natgas: return "天然气"
+        case .rut: return "罗素2000"
+        case .nikkei: return "日经 225"
         }
     }
 
     public var category: AssetCategory {
         switch self {
-        case .us10y, .us3m, .hyg, .tlt: return .rates
-        case .dxy, .usdjpy: return .fx
+        case .us10y, .us3m, .tlt, .tip: return .rates
+        case .hyg, .lqd: return .credit
+        case .dxy, .usdjpy, .eurusd, .usdcny: return .fx
         case .vix: return .volatility
-        case .gold, .wti, .copper: return .commodities
-        case .ndx, .sox, .spx, .hstech: return .equities
+        case .gold, .wti, .copper, .silver, .natgas: return .commodities
+        case .ndx, .sox, .spx, .hstech, .rut, .nikkei: return .equities
         case .btc, .eth: return .crypto
         }
     }
@@ -187,17 +240,18 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
     public var unit: AssetUnit {
         switch self {
         case .us10y, .us3m: return .percent
-        case .gold, .wti, .btc, .hyg, .copper, .eth, .tlt: return .usd
+        case .gold, .wti, .btc, .hyg, .copper, .eth, .tlt, .tip, .lqd, .silver, .natgas: return .usd
         case .hstech: return .hkd
-        case .usdjpy: return .jpy
-        case .dxy, .vix, .ndx, .sox, .spx: return .points
+        case .usdjpy, .nikkei: return .jpy
+        case .usdcny: return .cny
+        case .dxy, .vix, .ndx, .sox, .spx, .eurusd, .rut: return .points
         }
     }
 
     /// Indicates whether rising values generally represent tighter financial conditions or macro stress.
     public var isTighteningIndicator: Bool {
         switch self {
-        case .us10y, .us3m, .dxy, .vix, .usdjpy: return true
+        case .us10y, .us3m, .dxy, .vix, .usdjpy, .usdcny: return true
         default: return false
         }
     }
@@ -220,6 +274,14 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .usdjpy: return 161.21
         case .eth: return 1414.59
         case .tlt: return 81.94
+        case .tip: return 104.90
+        case .lqd: return 103.79
+        case .eurusd: return 1.0791
+        case .usdcny: return 6.6762
+        case .silver: return 43.68
+        case .natgas: return 3.971
+        case .rut: return 2646.16
+        case .nikkei: return 57564.61
         }
     }
 
@@ -241,6 +303,14 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .usdjpy: return 158.71
         case .eth: return 2055.88
         case .tlt: return 80.92
+        case .tip: return 104.95
+        case .lqd: return 103.75
+        case .eurusd: return 1.0892
+        case .usdcny: return 6.6781
+        case .silver: return 43.90
+        case .natgas: return 3.974
+        case .rut: return 2653.03
+        case .nikkei: return 59814.04
         }
     }
 
@@ -279,6 +349,22 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
             return [2180.0, 2135.0, 2090.0, 2040.0, 2075.0, 1985.0, 1920.0, 1870.0, 1945.0, 1890.0, 1840.0, 1795.0, 1825.0, 1760.0, 1715.0, 1740.0, 1810.0, 1885.0, 1940.0, 2010.0, 2055.88, 1414.59]
         case .tlt:
             return [84.80, 85.15, 84.90, 84.70, 83.85, 83.55, 82.80, 82.30, 82.55, 82.75, 82.95, 83.10, 84.20, 84.05, 84.15, 84.55, 83.60, 83.40, 82.45, 81.85, 80.92, 81.94]
+        case .tip:
+            return [106.45, 106.60, 106.50, 106.40, 106.05, 105.90, 105.55, 105.30, 105.45, 105.60, 105.75, 105.85, 106.15, 106.05, 106.10, 106.25, 105.80, 105.65, 105.35, 105.12, 104.95, 104.90]
+        case .lqd:
+            return [105.45, 105.58, 105.42, 105.34, 104.96, 104.78, 104.38, 104.14, 104.30, 104.48, 104.60, 104.68, 105.02, 104.90, 104.95, 105.12, 104.62, 104.45, 104.08, 103.88, 103.75, 103.79]
+        case .eurusd:
+            return [1.1085, 1.1060, 1.1038, 1.1016, 1.0992, 1.0968, 1.0945, 1.0908, 1.0896, 1.0920, 1.0894, 1.0868, 1.0904, 1.0932, 1.0918, 1.0894, 1.0876, 1.0865, 1.0846, 1.0835, 1.0892, 1.0791]
+        case .usdcny:
+            return [6.6120, 6.6185, 6.6240, 6.6290, 6.6345, 6.6410, 6.6465, 6.6540, 6.6510, 6.6475, 6.6530, 6.6590, 6.6525, 6.6490, 6.6545, 6.6610, 6.6655, 6.6680, 6.6725, 6.6750, 6.6781, 6.6762]
+        case .silver:
+            return [48.95, 48.60, 48.10, 47.75, 47.20, 46.65, 46.20, 45.75, 46.15, 45.65, 45.30, 44.95, 44.60, 45.05, 44.75, 44.30, 44.10, 43.85, 44.90, 44.35, 43.90, 43.68]
+        case .natgas:
+            return [3.620, 3.655, 3.690, 3.645, 3.710, 3.760, 3.815, 3.870, 3.830, 3.795, 3.840, 3.890, 3.925, 3.880, 3.910, 3.945, 3.990, 3.960, 4.015, 3.988, 3.974, 3.971]
+        case .rut:
+            return [2788.40, 2772.10, 2754.60, 2765.20, 2741.80, 2722.50, 2705.90, 2692.40, 2710.80, 2726.30, 2735.10, 2714.50, 2691.20, 2678.60, 2696.40, 2708.10, 2681.50, 2648.90, 2642.10, 2658.40, 2653.03, 2646.16]
+        case .nikkei:
+            return [59920.00, 60140.50, 59880.20, 60050.80, 59790.40, 59510.00, 59280.60, 59040.20, 59360.00, 59620.40, 59890.10, 59640.80, 59210.50, 58980.00, 59310.40, 59590.20, 59420.60, 59150.80, 59480.20, 59720.50, 59814.04, 57564.61]
         }
     }
 
@@ -316,6 +402,22 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
             return "High-beta smart-contract liquidity proxy. Amplifies marginal risk-on capital velocity and on-chain financial conditions."
         case .tlt:
             return "Long-duration (20Y+) US Treasury bond proxy. Captures fiscal term-premium shifts and serves as a classic deflationary shock buffer."
+        case .tip:
+            return "US Treasury Inflation-Protected Securities proxy. Tracks real yields and market-implied inflation breakevens relative to nominal bonds."
+        case .lqd:
+            return "Investment-grade US corporate bond benchmark. Balances long-duration rate sensitivity with blue-chip corporate credit spreads."
+        case .eurusd:
+            return "Most liquid global FX pair (~58% of DXY). Reflects Fed–ECB policy differentials, European energy terms of trade, and global risk flows."
+        case .usdcny:
+            return "Managed renminbi anchor bridging US–China rate differentials, Asian export competitiveness, and emerging-market FX stability."
+        case .silver:
+            return "Dual-nature precious and industrial metal. Amplifies gold monetary trends alongside solar/AI electrification demand via the Gold/Silver ratio."
+        case .natgas:
+            return "Regional power-grid and winter heating energy pulse. Tracks LNG export balances, AI data-center power load, and weather shocks."
+        case .rut:
+            return "US domestic small-cap breadth benchmark. Highly sensitive to regional bank credit conditions, floating-rate debt costs, and cyclical expansion."
+        case .nikkei:
+            return "Japan flagship equity index capturing global export beta, yen-carry sensitivity, corporate governance reform, and BoJ policy shifts."
         }
     }
 
@@ -353,31 +455,232 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
             return "高弹性智能合约生态流动性代理，对全球边际风险偏好与链上金融条件变化具有放大效应。"
         case .tlt:
             return "20年期以上超长久期美债代理，灵敏反映财政期限溢价变化并在通缩/衰退冲击中提供久期缓冲。"
+        case .tip:
+            return "美国通胀保值国债（TIPS）核心基准，通过与名义长债的相对表现刻画实际利率与盈亏平衡通胀预期。"
+        case .lqd:
+            return "美国投资级企业债风向标，融合长端利率久期敏感度与优质蓝筹企业信用利差定价。"
+        case .eurusd:
+            return "全球流动性最高的外汇货币对（占 DXY 近 58% 权重），直接映射欧美利差、能源贸易条件与美元周期。"
+        case .usdcny:
+            return "人民币汇率核心锚点，集中体现中美利差、亚洲出口竞争力以及新兴市场外资流动性松紧。"
+        case .silver:
+            return "兼具贵金属避险与光伏/工业属性的高弹性品种，通过金银比放大反映通胀与制造业景气共振。"
+        case .natgas:
+            return "北美电力与冬季供暖核心能源脉搏，反映 LNG 出口供需、数据中心用电负荷与季节性气候冲击。"
+        case .rut:
+            return "美国本土中小盘风险广度基准，对再融资利率、区域银行信用供给及实体经济扩张弹性极高。"
+        case .nikkei:
+            return "日本旗舰股市基准，融合全球出口景气、日元汇率弹性、企业治理改革与日央行政策路径。"
         }
     }
 
     public var correlatedPeers: [MacroAssetID] {
         switch self {
-        case .us10y: return [.dxy, .tlt, .gold]
-        case .dxy: return [.us10y, .usdjpy, .gold]
-        case .vix: return [.spx, .hyg, .ndx]
-        case .gold: return [.us10y, .dxy, .copper]
-        case .wti: return [.us10y, .copper, .gold]
+        case .us10y: return [.tlt, .dxy, .tip]
+        case .dxy: return [.eurusd, .us10y, .gold]
+        case .vix: return [.spx, .hyg, .rut]
+        case .gold: return [.silver, .tip, .dxy]
+        case .wti: return [.natgas, .copper, .us10y]
         case .ndx: return [.sox, .spx, .us10y]
-        case .sox: return [.ndx, .copper, .spx]
+        case .sox: return [.ndx, .nikkei, .copper]
         case .btc: return [.eth, .ndx, .dxy]
-        case .spx: return [.ndx, .hyg, .vix]
-        case .hstech: return [.dxy, .sox, .copper]
+        case .spx: return [.ndx, .rut, .hyg]
+        case .hstech: return [.usdcny, .copper, .sox]
         case .us3m: return [.us10y, .dxy, .tlt]
-        case .hyg: return [.spx, .vix, .us10y]
-        case .copper: return [.gold, .wti, .sox]
-        case .usdjpy: return [.us10y, .dxy, .vix]
-        case .eth: return [.btc, .ndx, .dxy]
-        case .tlt: return [.us10y, .us3m, .gold]
+        case .hyg: return [.lqd, .rut, .spx]
+        case .copper: return [.silver, .wti, .hstech]
+        case .usdjpy: return [.nikkei, .us10y, .dxy]
+        case .eth: return [.btc, .ndx, .rut]
+        case .tlt: return [.us10y, .lqd, .tip]
+        case .tip: return [.tlt, .lqd, .gold]
+        case .lqd: return [.tlt, .hyg, .tip]
+        case .eurusd: return [.dxy, .gold, .us10y]
+        case .usdcny: return [.dxy, .hstech, .eurusd]
+        case .silver: return [.gold, .copper, .dxy]
+        case .natgas: return [.wti, .tip, .copper]
+        case .rut: return [.spx, .hyg, .vix]
+        case .nikkei: return [.usdjpy, .sox, .spx]
         }
     }
 
-    /// Concise educational 4-quadrant historical behavior playbook for each of the 16 benchmarks.
+    /// Top 4 strongest positive/inverse institutional peer relationships across all 24 benchmarks
+    /// powering the AssetDetailSheet interactive Peer Correlation Web.
+    public static func peerRelationships(
+        for asset: MacroAssetID
+    ) -> [(peer: MacroAssetID, correlation: Double, rationaleEN: String, rationaleZH: String)] {
+        switch asset {
+        case .us10y:
+            return [
+                (.tlt, -0.94, "Inverse bond-price duration mechanics", "长债价格与收益率高度负相关"),
+                (.lqd, -0.78, "IG corporate duration tracks Treasury curve", "投资级企业债久期紧贴美债利率"),
+                (.tip, -0.72, "Real-yield component drives TIPS repricing", "实际利率抬升直接压制通胀债估值"),
+                (.dxy, 0.64, "Wider US yield differentials attract USD flows", "美债利差走阔吸引全球美元买盘")
+            ]
+        case .dxy:
+            return [
+                (.eurusd, -0.96, "EUR comprises ~58% of the DXY basket", "欧元在美元指数篮子中占近58%权重"),
+                (.usdcny, 0.72, "Stronger broad dollar lifts USD/CNY pressure", "强美元同步推升美元兑人民币压力"),
+                (.gold, -0.66, "Dollar-denominated bullion responds inversely", "以美元计价的黄金呈显著反向联动"),
+                (.usdjpy, 0.65, "Trans-Pacific rate spreads anchor USD/JPY", "美日利差与强美元共振推升汇率")
+            ]
+        case .vix:
+            return [
+                (.spx, -0.82, "Put-hedging demand surges during equity drawdowns", "标普回撤直接触发机构看跌期权对冲"),
+                (.rut, -0.78, "Small caps carry high sensitivity to vol spikes", "小盘股对隐含波动率飙升高度敏感"),
+                (.hyg, -0.74, "Credit spreads widen alongside implied vol", "波动率跳升往往伴随高收益利差走阔"),
+                (.ndx, -0.71, "Long-duration tech de-risks rapidly on VIX spikes", "恐慌升温加速长久期科技板块降杠杆")
+            ]
+        case .gold:
+            return [
+                (.silver, 0.86, "Precious-metal complex led by monetary bids", "贵金属板块受避险与货币属性高度共振"),
+                (.tip, 0.69, "Lower real yields lift TIPS and bullion together", "实际利率下行同步提振 TIPS 与黄金"),
+                (.dxy, -0.66, "Weaker greenback boosts non-USD gold demand", "弱美元降低非美资金配置黄金成本"),
+                (.eurusd, 0.62, "EUR strength aligns with softer dollar gold bids", "欧元走强对应弱美元环境利好黄金")
+            ]
+        case .wti:
+            return [
+                (.copper, 0.62, "Shared global industrial & restocking cycle", "同受全球工业补库与制造景气周期驱动"),
+                (.natgas, 0.54, "Broad energy complex & power-input substitution", "大能源板块联动与电力燃料替代效应"),
+                (.us10y, 0.44, "Higher energy lifts headline inflation expectations", "油价上行推升名义通胀预期与长债利率"),
+                (.tip, 0.42, "Energy inflation feeds directly into CPI resets", "能源涨价直接传导至通胀保值债票息")
+            ]
+        case .ndx:
+            return [
+                (.spx, 0.93, "Mega-cap tech drives core S&P 500 capitalization", "科技巨头占据标普500核心权重与盈利引擎"),
+                (.sox, 0.85, "AI semiconductor hardware leads Nasdaq beta", "AI 算力半导体周期直接牵动纳指弹性"),
+                (.vix, -0.71, "Volatility compression fuels growth multiple bids", "波动率收敛释放长久期成长估值空间"),
+                (.btc, 0.61, "High-beta global liquidity positioning overlap", "与比特币共享全球边际流动性风险偏好")
+            ]
+        case .sox:
+            return [
+                (.ndx, 0.85, "Core AI hardware engine inside Nasdaq 100", "作为纳斯达克核心算力硬件风向标高度联动"),
+                (.spx, 0.78, "Cyclical leadership barometer for broad equities", "引领美股大盘周期与资本开支景气预期"),
+                (.nikkei, 0.74, "Japan semiconductor equipment & export overlap", "日经成分与日本半导体设备供应链高度重合"),
+                (.copper, 0.58, "Electrification & data-center physical buildout", "算力基建与电网铜耗形成实物景气共振")
+            ]
+        case .btc:
+            return [
+                (.eth, 0.88, "Primary digital-asset liquidity anchor", "主导加密资产整体风险预算与流动性周期"),
+                (.ndx, 0.61, "Shared high-beta sensitivity to dollar liquidity", "与纳指同享美元流动性与风险偏好弹性"),
+                (.dxy, -0.54, "Stronger USD tightens global offshore crypto flows", "强美元收紧离岸流动性压制加密估值"),
+                (.rut, 0.52, "High-beta risk appetite across domestic & crypto", "共同反映市场边际高风险偏好扩张与收缩")
+            ]
+        case .spx:
+            return [
+                (.ndx, 0.93, "Large-cap growth leadership anchors broad US beta", "科技大盘与标普宽基走势高度同频"),
+                (.rut, 0.84, "US domestic earnings & cyclical breadth link", "与罗素2000共同刻画美股企业盈利广度"),
+                (.vix, -0.82, "Direct inverse link via S&P 500 option skew", "与自身隐含波动率 VIX 呈现经典强负相关"),
+                (.hyg, 0.76, "Corporate earnings health anchors HY credit", "企业盈利稳健同步支撑高收益信用表现")
+            ]
+        case .hstech:
+            return [
+                (.usdcny, -0.68, "Yuan firmness relieves offshore China outflow pressure", "人民币走强缓解离岸中概与港股外资压力"),
+                (.copper, 0.57, "China manufacturing & stimulus impulse barometer", "同步映射中国稳增长政策与工业需求预期"),
+                (.dxy, -0.55, "Weaker USD unlocks offshore EM equity multiples", "弱美元环境打开离岸科技估值修复空间"),
+                (.sox, 0.49, "Global AI hardware & cloud platform sentiment", "受全球 AI 算力与互联网资本开支情绪传导")
+            ]
+        case .us3m:
+            return [
+                (.us10y, 0.68, "Front-end policy rate anchors overall curve level", "短端政策利率中枢牵引整条美债曲线"),
+                (.tlt, -0.62, "Restrictive front-end rates cap long-bond rallies", "短端利率维持高位限制超长债估值反弹"),
+                (.dxy, 0.58, "Cash carry advantage supports dollar funding bids", "高无风险现金票息直接强化美元套息优势"),
+                (.usdjpy, 0.56, "Short-end US–Japan carry differential driver", "美日短端利差是日元套息交易核心引擎")
+            ]
+        case .hyg:
+            return [
+                (.lqd, 0.79, "Shared corporate bond flows & credit cycle", "共享企业债市场资金流与宏观信用周期"),
+                (.spx, 0.76, "Default risk mirrors broad corporate equity health", "高收益违约溢价与美股企业盈利高度同步"),
+                (.rut, 0.75, "Leveraged small caps share refinancing sensitivity", "中小盘企业与高收益发行人共享再融资周期"),
+                (.vix, -0.74, "Credit spreads widen swiftly during vol stress", "波动率跃升迅速引发信用利差走阔抛压")
+            ]
+        case .copper:
+            return [
+                (.silver, 0.69, "Industrial electrification & base-precious bridge", "同受光伏电网等工业金属需求高度联动"),
+                (.wti, 0.62, "Global manufacturing & cyclical growth barometer", "与原油共同锚定全球实体工业扩张动能"),
+                (.sox, 0.58, "AI data-center power & hardware buildout cycle", "算力中心电力配套与半导体周期相互印证"),
+                (.hstech, 0.57, "Tracks Asian industrial demand & China stimulus", "紧密映射亚洲制造业景气与政策脉冲")
+            ]
+        case .usdjpy:
+            return [
+                (.nikkei, 0.72, "Weaker yen boosts Japanese exporter earnings", "日元走弱显著增厚日本出口企业盈利预期"),
+                (.us10y, 0.69, "US–JGB 10Y spread drives carry positioning", "美日10年国债利差主导跨境套息资金方向"),
+                (.dxy, 0.65, "JPY is the second-largest DXY constituent (~13.6%)", "日元为美元指数第二大权重货币（约13.6%）"),
+                (.us3m, 0.56, "Policy-rate carry wedge sustains USD/JPY demand", "短端政策利差决定日元融资套息吸引力")
+            ]
+        case .eth:
+            return [
+                (.btc, 0.88, "High-beta follower of Bitcoin liquidity cycles", "高度跟随比特币引领的加密流动性周期"),
+                (.ndx, 0.58, "Tracks global growth & speculative risk appetite", "同步反映美股成长与全球高风险偏好"),
+                (.rut, 0.54, "Marginal liquidity beta across high-vol risk tiers", "与中小盘共享边际流动性的高弹性特征"),
+                (.dxy, -0.51, "Tighter dollar funding compresses on-chain beta", "强美元收紧风险预算压制链上资产估值")
+            ]
+        case .tlt:
+            return [
+                (.us10y, -0.94, "Direct inverse long-duration yield sensitivity", "与10年美债收益率呈现极强反向久期关系"),
+                (.lqd, 0.87, "IG corporate bonds inherit long-end rate duration", "投资级企业债共享长久期无风险利率波动"),
+                (.tip, 0.82, "Real-rate movements lift nominal & TIPS together", "实际利率回落同步驱动长债与通胀债走强"),
+                (.gold, 0.54, "Falling long yields lower bullion opportunity cost", "长端利率下行降低持有黄金的机会成本")
+            ]
+        case .tip:
+            return [
+                (.tlt, 0.82, "Shared Treasury duration & real-rate anchor", "共享美债无风险久期与实际利率下行红利"),
+                (.lqd, 0.79, "High-grade fixed-income rate sensitivity overlap", "与投资级债券高度共享利率久期波动"),
+                (.us10y, -0.72, "Rising real yields weigh on TIPS bond prices", "实际利率走高直接压制通胀保值债价格"),
+                (.gold, 0.69, "Twin real-rate hedges against monetary debasement", "与黄金构成抗通胀与实际利率下行双引擎")
+            ]
+        case .lqd:
+            return [
+                (.tlt, 0.87, "Long IG corporate duration tracks Treasury curve", "长久期投资级债高度跟随美债基准走势"),
+                (.tip, 0.79, "Rate-sensitive institutional fixed-income flows", "与通胀保值债共享机构固收配置资金流"),
+                (.hyg, 0.79, "Corporate credit spread cycle co-movement", "受宏观企业信用利差周期共同驱动"),
+                (.us10y, -0.78, "Higher 10Y discount rates weigh directly on LQD", "10年美债收益率上行直接造成价格回撤")
+            ]
+        case .eurusd:
+            return [
+                (.dxy, -0.96, "Mirror image of the trade-weighted US Dollar Index", "与美元指数呈现近乎完全镜像负相关"),
+                (.usdcny, -0.68, "Global USD cycles steer EUR and CNY together", "受全球美元强弱周期反向同步牵引"),
+                (.gold, 0.62, "Stronger euro coincides with supportive bullion FX", "欧元走强对应弱美元环境提振黄金定价"),
+                (.us10y, -0.58, "Higher US yields widen Fed–ECB spread against EUR", "美债走高拉大欧美利差压制欧元汇率")
+            ]
+        case .usdcny:
+            return [
+                (.dxy, 0.72, "Broad dollar strength pressures Asian FX fixings", "强美元同步推升亚洲外汇及人民币汇价压力"),
+                (.hstech, -0.68, "Softer yuan weighs on offshore China equity multiples", "人民币承压往往抑制离岸港股科技估值"),
+                (.eurusd, -0.68, "Shared inverse sensitivity to US dollar cycles", "与欧元共同受美元周期反向牵引"),
+                (.usdjpy, 0.61, "Regional Asian FX cross-currency co-movement", "亚洲核心货币在美元周期中存在联动外溢")
+            ]
+        case .silver:
+            return [
+                (.gold, 0.86, "High-beta precious-metal sibling via Gold/Silver", "作为高弹性贵金属与黄金保持核心强正相关"),
+                (.copper, 0.69, "Solar & industrial electrification demand overlap", "兼具光伏与工业导电属性，与铜高度共振"),
+                (.dxy, -0.63, "Dollar strength pressures commodity metal pricing", "强美元压制工业与贵金属整体计价中枢"),
+                (.tip, 0.55, "Real-rate easing supports hard-asset inflation bids", "实际利率下行同步提振白银实物抗通胀需求")
+            ]
+        case .natgas:
+            return [
+                (.wti, 0.54, "Energy complex co-movement & thermal substitution", "大能源板块联动与电力燃料边际替代"),
+                (.tip, 0.34, "Utility & heating bills pass through to headline CPI", "电价与取暖成本波动传导至名义通胀预期"),
+                (.copper, 0.32, "Power-grid & data-center electrification demand", "算力中心用电负荷与电网基建周期交集"),
+                (.dxy, -0.28, "USD-priced global LNG export competitiveness", "美元强弱影响全球 LNG 出口定价竞争力")
+            ]
+        case .rut:
+            return [
+                (.spx, 0.84, "Domestic US cyclical breadth & earnings beta", "与标普500共同反映美国本土盈利广度"),
+                (.vix, -0.78, "Small caps de-risk sharpest during volatility spikes", "波动率跃升阶段小盘股风险出清最为剧烈"),
+                (.hyg, 0.75, "Higher floating-rate leverage links small caps & HY", "浮息债务占比高使小盘股紧贴高收益信用"),
+                (.ndx, 0.73, "Broad US equity risk-on capital rotation", "与纳指共享美股风险偏好与流动性扩张")
+            ]
+        case .nikkei:
+            return [
+                (.sox, 0.74, "Semiconductor equipment & global AI export link", "受日本半导体设备权重与全球算力周期驱动"),
+                (.usdjpy, 0.72, "Yen depreciation boosts Nikkei exporter EPS", "日元贬值直接抬升日企海外营收换算盈利"),
+                (.spx, 0.71, "Global developed-market equity allocation beta", "与标普500共享全球发达市场机构权益配置"),
+                (.vix, -0.65, "Global vol spikes trigger yen carry & Nikkei unwinds", "恐慌升温叠加日元平仓易放大日股回撤")
+            ]
+        }
+    }
+
+    /// Concise educational 4-quadrant historical behavior playbook for each of the 24 benchmarks.
     public func regimePlaybook(for regime: MacroRegime, isChinese: Bool) -> String {
         switch (self, regime) {
         // US10Y
@@ -539,7 +842,92 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
             return isChinese ? "一旦恐慌转向增长衰退与避险买盘，超长久期美债往往展现突出的组合缓冲属性。" : "Once stress shifts toward growth fear, long-duration Treasuries often provide strong defensive convexity."
         case (.tlt, .reflation):
             return isChinese ? "长久期资产在再通胀象限最为敏感：利率上行直接转化为显著久期价格回撤。" : "High duration sensitivity makes 20Y+ Treasuries most vulnerable when reflation lifts long yields."
+
+        // TIP
+        case (.tip, .expansion):
+            return isChinese ? "实际利率缓步下行推动 TIPS 稳健修复，整体温和落后高弹性权益但回撤可控。" : "Gradually declining real yields support steady TIPS appreciation with low drawdown volatility."
+        case (.tip, .stagflation):
+            return isChinese ? "通胀保值债的核心主场：CPI 指数化本金补偿与偏低实际利率使其显著跑赢名义长债。" : "Classic relative-strength quadrant: inflation indexation lets TIPS outperform nominal duration."
+        case (.tip, .panicFlush):
+            return isChinese ? "初期随实际利率跃升短暂承压，随后在衰退避险买盘与降息定价中企稳回升。" : "Briefly pressured by acute real-rate spikes before stabilizing on safe-haven policy easing bids."
+        case (.tip, .reflation):
+            return isChinese ? "盈亏平衡通胀走阔提供缓冲，但实际利率走高仍对久期形成结构性阻力。" : "Wider inflation breakevens cushion nominal losses, though firmer real yields cap price upside."
+
+        // LQD
+        case (.lqd, .expansion):
+            return isChinese ? "利率温和下行叠加投资级信用利差收窄，LQD 兼具票息与久期资本利得。" : "Orderly yields and tight investment-grade spreads deliver balanced carry and price gains."
+        case (.lqd, .stagflation):
+            return isChinese ? "长端利率粘性与温和信用利差走阔相互叠加，投资级债多呈区间承压整理。" : "Sticky long yields and modest spread widening keep investment-grade returns range-bound."
+        case (.lqd, .panicFlush):
+            return isChinese ? "流动性紧张初期随信用利差回调，但在国债避险回流后往往快于高收益债企稳。" : "Faces initial spread widening during liquidity squeezes before Treasury bids stabilize quality credit."
+        case (.lqd, .reflation):
+            return isChinese ? "较高久期敞口使 LQD 对收益率上行敏感，表现通常弱于短久期与高收益信用债。" : "Longer rate duration makes IG corporate credit lag shorter-duration high yield during reflation."
+
+        // EURUSD
+        case (.eurusd, .expansion):
+            return isChinese ? "全球风险偏好回暖叠加美联储宽松周期，弱美元环境往往推动欧元稳步走强。" : "Broad risk appetite and softer US rate differentials typically support steady euro appreciation."
+        case (.eurusd, .stagflation):
+            return isChinese ? "欧洲能源输入敏感度叠加欧美滞胀博弈，欧元易呈偏弱震荡格局。" : "Energy-import sensitivity and uneven growth weigh on EUR upside during stagflationary spells."
+        case (.eurusd, .panicFlush):
+            return isChinese ? "全球美元现金回补与避险需求主导外汇市场，欧元兑美元往往承受快速下行压力。" : "Global USD liquidity demand and risk aversion typically press EUR/USD sharply lower."
+        case (.eurusd, .reflation):
+            return isChinese ? "美国名义增长与美债利差优势突出，压制欧元在欧美利差走阔背景下震荡偏弱。" : "Wider US yield differentials and resilient American growth tend to cap EUR/USD rallies."
+
+        // USDCNY
+        case (.usdcny, .expansion):
+            return isChinese ? "美元走软与跨境资本回流新兴市场，人民币汇价趋稳偏强并提振离岸资产。" : "Softer greenback and renewed EM inflows anchor yuan strength and ease offshore financial conditions."
+        case (.usdcny, .stagflation):
+            return isChinese ? "外需降温与中美利差博弈并存，汇价依托政策逆周期调节维持有序区间波动。" : "External trade headwinds meet managed FX policy stability, keeping USD/CNY in controlled bands."
+        case (.usdcny, .panicFlush):
+            return isChinese ? "强美元避险潮加大离岸人民币贬值张力，汇价往往上探政策防线区间。" : "Global dollar squeezes lift USD/CNY toward managed upper bands as capital turns defensive."
+        case (.usdcny, .reflation):
+            return isChinese ? "美债收益率上行扩大中美利差，推动美元/人民币偏强运行并制约离岸风险偏好。" : "Higher US yields widen rate differentials, keeping upward pressure on USD/CNY."
+
+        // SILVER
+        case (.silver, .expansion):
+            return isChinese ? "货币宽松与光伏/制造业复苏共振，白银常以更高 Beta 跑赢黄金并压缩金银比。" : "Monetary easing plus industrial electrification fuel high-beta rallies that compress Gold/Silver."
+        case (.silver, .stagflation):
+            return isChinese ? "抗通胀贵金属属性提供支撑，但工业需求放缓使其弹性略逊于纯避险黄金。" : "Precious-metal inflation bids offer support, though softer manufacturing makes silver trail gold."
+        case (.silver, .panicFlush):
+            return isChinese ? "工业属性叠加高杠杆持仓在去杠杆期引发急跌，金银比往往迅速冲高至极端避险区。" : "Industrial beta and leveraged positioning drive sharp drawdowns, pushing Gold/Silver to extremes."
+        case (.silver, .reflation):
+            return isChinese ? "制造业补库与通胀升温形成双轮驱动，白银在实物再通胀周期中弹性显著。" : "Industrial restocking and rising inflation expectations unlock outsized cyclical silver momentum."
+
+        // NATGAS
+        case (.natgas, .expansion):
+            return isChinese ? "工业与数据中心用电需求稳步扩张，气价走势更多由库存与季节性气候节奏主导。" : "Steady industrial and power-grid load supports demand, while inventories and weather steer swings."
+        case (.natgas, .stagflation):
+            return isChinese ? "能源供给瓶颈叠加电力成本传导，天然气飙升易成为放大滞胀压力的重要推手。" : "Supply bottlenecks and power-cost pass-through can amplify headline inflation and margin strain."
+        case (.natgas, .panicFlush):
+            return isChinese ? "工业发电需求预期下修叠加大宗去杠杆，气价波动率放大且易向边际成本回落。" : "Lower industrial power projections and commodity deleveraging weigh on prompt natural gas."
+        case (.natgas, .reflation):
+            return isChinese ? "制造业高负荷运转与 LNG 全球贸易活跃，为天然气价格提供较强周期底部支撑。" : "Firm industrial utilization and active global LNG flows underpin constructive cyclical pricing."
+
+        // RUT
+        case (.rut, .expansion):
+            return isChinese ? "融资成本下行与经济广度扩散共振，小盘股往往迎来估值与盈利双重修复领跑。" : "Easier financing and broadening domestic growth historically spark vigorous small-cap leadership."
+        case (.rut, .stagflation):
+            return isChinese ? "成本黏性与较高浮息债务负担挤压盈利，罗素 2000 往往显著跑输大盘质量龙头。" : "Cost stickiness and floating-rate debt sensitivity cause small caps to lag quality large caps."
+        case (.rut, .panicFlush):
+            return isChinese ? "信用利差走阔与区域银行惜贷直接冲击中小盘融资，回撤幅度常大于标普 500。" : "Tighter bank credit and wider HY spreads weigh disproportionately on leveraged small caps."
+        case (.rut, .reflation):
+            return isChinese ? "本土周期与金融工业权重受益名义增长，但需密切观察高利率对再融资的压制阈值。" : "Domestic cyclical weights gain from nominal growth, tempered when yields tighten refinancing."
+
+        // NIKKEI
+        case (.nikkei, .expansion):
+            return isChinese ? "全球风险偏好回暖与科技出口链扩张驱动外资流入，日股多呈现稳健趋势上行。" : "Global equity breadth and semiconductor export momentum attract steady foreign inflows into Tokyo."
+        case (.nikkei, .stagflation):
+            return isChinese ? "全球贸易放缓叠加输入性通胀压力，日股表现高度取决于日元汇率与企业回购支撑。" : "Global trade drag and import costs challenge margins, shifting focus to yen trends and buybacks."
+        case (.nikkei, .panicFlush):
+            return isChinese ? "日元套息急剧平仓叠加日元飙升形成双重打击，日经 225 常承受跨市场放大波动。" : "Abrupt yen appreciation during carry unwinds compounds global equity selloffs in Tokyo."
+        case (.nikkei, .reflation):
+            return isChinese ? "名义通胀回归、弱日元增厚出口盈利叠加日企治理改革，往往成为日股相对强势象限。" : "Domestic nominal reflation, firmer USD/JPY, and governance reforms historically favor Nikkei beta."
         }
+    }
+
+    /// Convenience alias forwarding directly to `regimePlaybook(for:isChinese:)`.
+    public func playbook(for regime: MacroRegime, isChinese: Bool) -> String {
+        regimePlaybook(for: regime, isChinese: isChinese)
     }
 
     /// Primary 8 assets shown in the 8x8 correlation heatmap and Morning Brief grid.

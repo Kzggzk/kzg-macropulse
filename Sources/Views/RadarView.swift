@@ -5,6 +5,7 @@ import SwiftUI
 public struct RadarView: View {
     @ObservedObject var viewModel: MacroPulseViewModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var quickInspectorAsset: MacroAssetID = .us10y
 
     public init(viewModel: MacroPulseViewModel) {
         self.viewModel = viewModel
@@ -76,7 +77,7 @@ public struct RadarView: View {
                     }
                     if horizontalSizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
-                            VStack(spacing: 20) {
+                            VStack(spacing: 18) {
                                 regimeCompassCard
                                 triadMetricsRow
                                 if !assessment.breadthMetrics.isEmpty {
@@ -86,8 +87,11 @@ public struct RadarView: View {
                             }
                             .frame(maxWidth: .infinity)
 
-                            assetPulseGridSection
-                                .frame(maxWidth: .infinity)
+                            VStack(spacing: 18) {
+                                iPadQuickInspectorCard
+                                assetPulseGridSection
+                            }
+                            .frame(maxWidth: .infinity)
                         }
                     } else {
                         regimeCompassCard
@@ -112,6 +116,14 @@ public struct RadarView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $viewModel.showAlertsSheet) {
                 MacroAlertsSheet(viewModel: viewModel)
+                    .environment(\.locale, viewModel.locale)
+                    .preferredColorScheme(viewModel.preferredColorScheme)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(ObsidianTheme.bgDeep)
+            }
+            .sheet(item: $viewModel.selectedEncyclopediaRegime) { regime in
+                QuadrantEncyclopediaSheet(initialRegime: regime, viewModel: viewModel)
                     .environment(\.locale, viewModel.locale)
                     .preferredColorScheme(viewModel.preferredColorScheme)
                     .presentationDetents([.large])
@@ -489,6 +501,9 @@ public struct RadarView: View {
             .accessibilityHint(l10n.a11yCompassHint)
             .accessibilityIdentifier("radar_regime_compass")
 
+            // v1.04 Tappable 4-Quadrant Encyclopedia Bar (Q1 / Q2 / Q3 / Q4)
+            quadrantEncyclopediaBar
+
             // Interactive 30-Day Regime Replay Scrubber
             if !assessment.trajectory.isEmpty {
                 trajectoryScrubberSection
@@ -550,6 +565,88 @@ public struct RadarView: View {
                 )
                 .allowsHitTesting(false)
         )
+    }
+
+    private var orderedCompassQuadrants: [MacroRegime] {
+        [.expansion, .stagflation, .panicFlush, .reflation]
+    }
+
+    private func quadrantShortCode(_ regime: MacroRegime) -> String {
+        switch regime {
+        case .expansion: return "Q1"
+        case .stagflation: return "Q2"
+        case .panicFlush: return "Q3"
+        case .reflation: return "Q4"
+        }
+    }
+
+    private func quadrantPillCaption(_ regime: MacroRegime) -> String {
+        switch regime {
+        case .expansion: return l10n.isChinese ? "扩张" : "Expansion"
+        case .stagflation: return l10n.isChinese ? "滞胀" : "Stagflation"
+        case .panicFlush: return l10n.isChinese ? "出清" : "Deleveraging"
+        case .reflation: return l10n.isChinese ? "再通胀" : "Reflation"
+        }
+    }
+
+    private var quadrantEncyclopediaBar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Text(l10n.quadrantEncyclopediaTitle)
+                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "book.pages")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+            }
+
+            HStack(spacing: 6) {
+                ForEach(orderedCompassQuadrants) { regime in
+                    let isActive = regime == displayedRegime
+                    let color = ObsidianTheme.regimeColor(regime)
+                    Button {
+                        HapticsManager.shared.playSelection()
+                        viewModel.selectedEncyclopediaRegime = regime
+                    } label: {
+                        VStack(spacing: 3) {
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(color)
+                                    .frame(width: 5, height: 5)
+                                Text(quadrantShortCode(regime))
+                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(isActive ? color : ObsidianTheme.textPrimary)
+                                    .lineLimit(1)
+                            }
+                            Text(quadrantPillCaption(regime))
+                                .font(.system(size: 9.5, weight: isActive ? .semibold : .medium))
+                                .foregroundStyle(isActive ? ObsidianTheme.textPrimary : ObsidianTheme.textSecondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.70)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .padding(.horizontal, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(isActive ? color.opacity(0.12) : ObsidianTheme.anodizedSlate)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .strokeBorder(isActive ? color.opacity(0.45) : ObsidianTheme.hairline, lineWidth: isActive ? 0.75 : 0.5)
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityAddTraits(isActive ? .isSelected : [])
+                    .accessibilityLabel("\(quadrantShortCode(regime)) \(l10n.regimeTitle(regime))")
+                    .accessibilityIdentifier("compass_quadrant_\(regime.rawValue)")
+                }
+            }
+        }
     }
 
     private var trajectoryScrubberSection: some View {
@@ -1036,10 +1133,12 @@ public struct RadarView: View {
         }
     }
 
-    // MARK: - Macro Breadth & Cross-Market Depth Ribbon
+    // MARK: - Macro Breadth & Cross-Market Depth Ribbon (8 Live Institutional Gauges)
 
     private var macroBreadthSection: some View {
         let metrics = assessment.breadthMetrics
+        let columnStarts = Array(stride(from: 0, to: metrics.count, by: 2))
+
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(l10n.macroBreadthTitle)
@@ -1051,30 +1150,52 @@ public struct RadarView: View {
                 Spacer(minLength: 6)
                 Text("\(metrics.count)")
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.champagne)
+                    .contentTransition(.numericText())
             }
 
-            let rowStarts = Array(stride(from: 0, to: metrics.count, by: 2))
-            VStack(spacing: 0) {
-                ForEach(Array(rowStarts.enumerated()), id: \.offset) { rowIdx, start in
-                    if rowIdx > 0 {
-                        HairlineDivider()
+            if horizontalSizeClass == .regular {
+                // iPad Regular-Width: Adaptive 2×4 Unified Swiss Hairline Ledger
+                VStack(spacing: 0) {
+                    ForEach(Array(columnStarts.enumerated()), id: \.offset) { rowIdx, start in
+                        if rowIdx > 0 {
+                            HairlineDivider()
+                        }
+                        HStack(spacing: 0) {
+                            breadthMetricCell(metrics[start])
+                            if start + 1 < metrics.count {
+                                HairlineDivider(axis: .vertical)
+                                    .padding(.vertical, 6)
+                                breadthMetricCell(metrics[start + 1])
+                            } else {
+                                Color.clear
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
                     }
-                    HStack(spacing: 0) {
-                        breadthMetricCell(metrics[start])
-                        if start + 1 < metrics.count {
-                            HairlineDivider(axis: .vertical)
-                                .padding(.vertical, 6)
-                            breadthMetricCell(metrics[start + 1])
-                        } else {
-                            Color.clear
-                                .frame(maxWidth: .infinity)
+                }
+                .obsidianCard(padding: 0, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+            } else {
+                // iPhone Compact-Width: Sleek 2-Row Horizontal Scroll Deck (4×2 gauges, zero truncation & compact vertical profile)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(Array(columnStarts.enumerated()), id: \.offset) { _, start in
+                            VStack(spacing: 0) {
+                                breadthMetricCell(metrics[start])
+                                if start + 1 < metrics.count {
+                                    HairlineDivider()
+                                    breadthMetricCell(metrics[start + 1])
+                                }
+                            }
+                            .frame(width: 174)
+                            .obsidianCard(padding: 0, cornerRadius: 18, background: ObsidianTheme.milledGraphite)
                         }
                     }
-                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 2)
                 }
             }
-            .obsidianCard(padding: 0, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
         }
         .accessibilityIdentifier("radar_breadth_ribbon")
     }
@@ -1091,6 +1212,7 @@ public struct RadarView: View {
         }()
 
         return Button {
+            quickInspectorAsset = metric.linkedAsset
             viewModel.selectAsset(metric.linkedAsset)
         } label: {
             VStack(alignment: .leading, spacing: 5) {
@@ -1103,7 +1225,7 @@ public struct RadarView: View {
                         .tracking(0.55)
                         .foregroundStyle(ObsidianTheme.textMuted)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.76)
                     Spacer(minLength: 4)
                     Image(systemName: "arrow.up.right")
                         .font(.system(size: 8.5, weight: .semibold))
@@ -1116,24 +1238,24 @@ public struct RadarView: View {
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.78)
+                    .minimumScaleFactor(0.76)
                     .contentTransition(.numericText())
 
                 Text(metric.title(isChinese: l10n.isChinese))
                     .font(.system(size: 10.5, weight: .regular))
                     .foregroundStyle(ObsidianTheme.textSecondary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.80)
+                    .minimumScaleFactor(0.78)
 
                 Text(metric.status(isChinese: l10n.isChinese))
                     .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(statusColor)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.78)
+                    .minimumScaleFactor(0.76)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
-            .padding(.vertical, 13)
+            .padding(.vertical, 12)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1161,6 +1283,7 @@ public struct RadarView: View {
             VStack(spacing: 10) {
                 ForEach(assessment.divergences.prefix(3)) { signal in
                     DivergenceSignalCard(signal: signal, l10n: l10n) {
+                        quickInspectorAsset = signal.primaryAsset
                         viewModel.selectAsset(signal.primaryAsset)
                     }
                 }
@@ -1168,7 +1291,220 @@ public struct RadarView: View {
         }
     }
 
-    // MARK: - 16-Asset Global Pulse Grid / Translucent Heatmap
+    // MARK: - v1.04 iPad Dual-Pane Inline Quick Inspector Card
+
+    private var quickInspectorCandidates: [MacroAssetID] {
+        let seeds: [MacroAssetID] = viewModel.pinnedAssets + [.us10y, .gold, .ndx, .btc, .usdjpy, .vix, .silver, .nikkei]
+        var seen = Set<MacroAssetID>()
+        var result: [MacroAssetID] = []
+        for asset in seeds where seen.insert(asset).inserted {
+            result.append(asset)
+            if result.count >= 8 { break }
+        }
+        return result
+    }
+
+    private var iPadQuickInspectorCard: some View {
+        let quote = viewModel.quote(for: quickInspectorAsset)
+        let rsi = TechnicalIndicators.relativeStrengthIndex(points: quote.history, period: 14)
+        let zScore = TechnicalIndicators.zScore30D(points: quote.history, spotPrice: quote.price)
+        let delta1DColor = ObsidianTheme.deltaColor(quote.change1D)
+        let delta30DColor = ObsidianTheme.deltaColor(quote.change30DPercent)
+        let rsiColor: Color = rsi >= 70.0 ? ObsidianTheme.crimson : (rsi <= 30.0 ? ObsidianTheme.emerald : ObsidianTheme.champagne)
+        let zColor: Color = abs(zScore) >= 1.5
+            ? (zScore > 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson)
+            : ObsidianTheme.textPrimary
+
+        let points = quote.history
+        let closes = points.map(\.close)
+        let rawMin = closes.min() ?? quote.price
+        let rawMax = closes.max() ?? quote.price
+        let span = max(rawMax - rawMin, max(abs(quote.price) * 0.005, 0.01))
+        let yLow = rawMin - span * 0.14
+        let yHigh = rawMax + span * 0.14
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l10n.ipadQuickInspectorTitle)
+                        .font(ObsidianTypography.monographEyebrow)
+                        .tracking(1.0)
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .lineLimit(1)
+                    Text("\(quickInspectorAsset.shortTicker) · \(l10n.assetName(quickInspectorAsset))")
+                        .font(ObsidianTypography.editorialSubhead)
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                }
+
+                Spacer(minLength: 6)
+
+                Button {
+                    viewModel.selectAsset(quickInspectorAsset)
+                } label: {
+                    HStack(spacing: 4.5) {
+                        Text(l10n.ipadOpenFullDetail)
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .lineLimit(1)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 9.5, weight: .bold))
+                    }
+                    .foregroundStyle(ObsidianTheme.champagneInk)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6.5)
+                    .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityIdentifier("ipad_quick_inspector_open_detail")
+            }
+
+            // Quick Benchmark Switcher Strip
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5.5) {
+                    ForEach(quickInspectorCandidates) { candidate in
+                        let isSelected = candidate == quickInspectorAsset
+                        Button {
+                            HapticsManager.shared.playSelection()
+                            withAnimation(ObsidianMotion.horologySnap) {
+                                quickInspectorAsset = candidate
+                            }
+                        } label: {
+                            Text(candidate.shortTicker)
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                                .lineLimit(1)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4.5)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(isSelected ? ObsidianTheme.champagne : ObsidianTheme.anodizedSlate)
+                                )
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(isSelected ? Color.clear : ObsidianTheme.hairline, lineWidth: 0.5)
+                                )
+                        }
+                        .buttonStyle(NoDimPillButtonStyle())
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityIdentifier("ipad_inspector_chip_\(candidate.shortTicker)")
+                    }
+                }
+            }
+
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(MacroFormatting.price(quote.price, asset: quickInspectorAsset, compact: false))
+                        .font(.system(size: 28, weight: .light, design: .default))
+                        .tracking(-0.6)
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.76)
+                        .contentTransition(.numericText())
+
+                    Text(l10n.categoryTitle(quickInspectorAsset.category))
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .tracking(0.6)
+                        .foregroundStyle(ObsidianTheme.categoryAccent(quickInspectorAsset.category))
+                }
+
+                Spacer(minLength: 8)
+
+                if points.count >= 2 {
+                    Chart(points) { point in
+                        AreaMark(
+                            x: .value("T", point.date),
+                            yStart: .value("Low", yLow),
+                            yEnd: .value("Close", point.close)
+                        )
+                        .interpolationMethod(.catmullRom)
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [delta30DColor.opacity(0.22), delta30DColor.opacity(0.0)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+
+                        LineMark(
+                            x: .value("T", point.date),
+                            y: .value("Close", point.close)
+                        )
+                        .interpolationMethod(.catmullRom)
+                        .lineStyle(StrokeStyle(lineWidth: 1.7, lineCap: .round))
+                        .foregroundStyle(delta30DColor)
+                    }
+                    .chartXAxis(.hidden)
+                    .chartYAxis(.hidden)
+                    .chartYScale(domain: yLow...yHigh)
+                    .frame(width: 148, height: 42)
+                }
+            }
+
+            HairlineDivider()
+
+            HStack(spacing: 0) {
+                quickInspectorStatCell(
+                    label: l10n.detailRsiLabel,
+                    value: String(format: "%.1f", rsi),
+                    color: rsiColor
+                )
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 2)
+                quickInspectorStatCell(
+                    label: l10n.detailZScoreLabel,
+                    value: String(format: "%+.2fσ", zScore),
+                    color: zColor
+                )
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 2)
+                quickInspectorStatCell(
+                    label: l10n.oneDayLabel,
+                    value: MacroFormatting.primaryDelta(for: quote),
+                    color: delta1DColor
+                )
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 2)
+                quickInspectorStatCell(
+                    label: l10n.thirtyDayLabel,
+                    value: MacroFormatting.signedPercent(quote.change30DPercent, decimals: 1),
+                    color: delta30DColor
+                )
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .obsidianCard(
+            padding: 16,
+            cornerRadius: 20,
+            accentBorder: ObsidianTheme.champagneHairline,
+            background: ObsidianTheme.milledGraphite
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("radar_ipad_quick_inspector")
+    }
+
+    private func quickInspectorStatCell(label: String, value: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                .tracking(0.5)
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+            Text(value)
+                .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+                .contentTransition(.numericText())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+    }
+
+    // MARK: - 24-Asset Global Pulse Grid / Translucent Heatmap
 
     private var assetPulseGridSection: some View {
         let visibleAssets = viewModel.filteredOrderedAssets
@@ -1270,7 +1606,7 @@ public struct RadarView: View {
                 )
             }
 
-            // 16-Benchmark Asset Category Filter Strip
+            // 24-Benchmark 7-Class Asset Category Filter Strip
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     categoryFilterPill(
@@ -1309,7 +1645,10 @@ public struct RadarView: View {
                             metricPeriod: viewModel.radarMetricPeriod,
                             isPinned: viewModel.isPinned(assetID),
                             l10n: l10n,
-                            onTap: { viewModel.selectAsset(assetID) },
+                            onTap: {
+                                quickInspectorAsset = assetID
+                                viewModel.selectAsset(assetID)
+                            },
                             onTogglePin: { viewModel.togglePin(assetID) }
                         )
                     }
@@ -1330,7 +1669,10 @@ public struct RadarView: View {
                                 metricPeriod: viewModel.radarMetricPeriod,
                                 isPinned: viewModel.isPinned(assetID),
                                 l10n: l10n,
-                                onTap: { viewModel.selectAsset(assetID) },
+                                onTap: {
+                                    quickInspectorAsset = assetID
+                                    viewModel.selectAsset(assetID)
+                                },
                                 onTogglePin: { viewModel.togglePin(assetID) }
                             )
                         }
@@ -1797,13 +2139,14 @@ private struct RegimeCompassCanvas: View {
 private struct CompassBeaconPulseView: View {
     let accent: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulseActive = false
 
     var body: some View {
         ZStack {
-            Circle()
-                .fill(accent.opacity(pulseActive ? 0.10 : 0.28))
-                .frame(width: pulseActive ? 32 : 16, height: pulseActive ? 32 : 16)
+            HorologicalPulseHalo(
+                color: accent,
+                size: 38,
+                isActive: !reduceMotion
+            )
             Circle()
                 .strokeBorder(accent.opacity(0.75), lineWidth: 1.0)
                 .frame(width: 15, height: 15)
@@ -1814,13 +2157,6 @@ private struct CompassBeaconPulseView: View {
             Circle()
                 .fill(Color(hex: 0xFCFBF8))
                 .frame(width: 3, height: 3)
-        }
-        .onAppear {
-            if !reduceMotion && !pulseActive {
-                withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
-                    pulseActive = true
-                }
-            }
         }
     }
 }
@@ -1991,6 +2327,7 @@ private struct AssetPulseTile: View {
                         .foregroundStyle(ObsidianTheme.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.80)
+                        .contentTransition(.numericText())
 
                     if points.count >= 2 {
                         Chart(points) { point in
@@ -2029,6 +2366,7 @@ private struct AssetPulseTile: View {
                             .foregroundStyle(deltaColor)
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
+                            .contentTransition(.numericText())
 
                         Spacer(minLength: 2)
 
@@ -2112,6 +2450,7 @@ private struct AssetHeatmapTile: View {
                         .foregroundStyle(accentText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
+                        .contentTransition(.numericText())
 
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(MacroFormatting.price(quote.price, asset: quote.asset, compact: true))
@@ -2174,3 +2513,350 @@ private struct AssetHeatmapTile: View {
         }
     }
 }
+
+// MARK: - v1.04 Interactive 4-Quadrant Macro Encyclopedia Sheet
+
+@MainActor
+private struct QuadrantEncyclopediaSheet: View {
+    @ObservedObject var viewModel: MacroPulseViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var activeRegime: MacroRegime
+
+    init(initialRegime: MacroRegime, viewModel: MacroPulseViewModel) {
+        self.viewModel = viewModel
+        _activeRegime = State(initialValue: initialRegime)
+    }
+
+    private var l10n: L10n { viewModel.l10n }
+    private var profile: QuadrantProfile { activeRegime.encyclopediaProfile }
+    private var accent: Color { ObsidianTheme.regimeColor(activeRegime) }
+    private var isLiveRegime: Bool { activeRegime == viewModel.assessment.regime }
+    private var orderedQuadrants: [MacroRegime] { [.expansion, .stagflation, .panicFlush, .reflation] }
+
+    private func shortCode(for regime: MacroRegime) -> String {
+        switch regime {
+        case .expansion: return "Q1"
+        case .stagflation: return "Q2"
+        case .panicFlush: return "Q3"
+        case .reflation: return "Q4"
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    quadrantSwitcherBar
+                    heroOverviewCard
+                    mechanismCard
+                    favoredVulnerableSection
+                    watchTriggersCard
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 42)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
+            }
+            .background(ObsidianTheme.bgDeep.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(l10n.quadrantEncyclopediaTitle)
+                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(l10n.closeButton) {
+                        dismiss()
+                    }
+                    .font(.system(.subheadline, design: .default).weight(.semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .accessibilityIdentifier("quadrant_encyclopedia_close")
+                }
+            }
+            .toolbarBackground(ObsidianTheme.bgDeep, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+        }
+        .preferredColorScheme(viewModel.preferredColorScheme)
+        .presentationBackground(ObsidianTheme.bgDeep)
+    }
+
+    private var quadrantSwitcherBar: some View {
+        HStack(spacing: 4) {
+            ForEach(orderedQuadrants) { regime in
+                let isSelected = regime == activeRegime
+                let color = ObsidianTheme.regimeColor(regime)
+                Button {
+                    HapticsManager.shared.playSelection()
+                    withAnimation(ObsidianMotion.horologySnap) {
+                        activeRegime = regime
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(isSelected ? ObsidianTheme.champagneInk : color)
+                            .frame(width: 5, height: 5)
+                        Text(shortCode(for: regime))
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(isSelected ? ObsidianTheme.champagne : Color.clear)
+                    )
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("encyclopedia_tab_\(regime.rawValue)")
+            }
+        }
+        .padding(3)
+        .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+        )
+    }
+
+    private var heroOverviewCard: some View {
+        let shareFrac = min(max(Double(profile.historicalFrequencyPercent) / 100.0, 0.05), 1.0)
+        let tagline = l10n.isChinese ? profile.taglineZH : profile.taglineEN
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(accent)
+                        .frame(width: 6, height: 6)
+                    Text(activeRegime.code)
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .tracking(0.5)
+                        .foregroundStyle(accent)
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(accent.opacity(0.12), in: Capsule(style: .continuous))
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(accent.opacity(0.32), lineWidth: 0.5)
+                )
+
+                if isLiveRegime {
+                    Text(l10n.currentLabel)
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .tracking(0.5)
+                        .foregroundStyle(ObsidianTheme.champagneInk)
+                        .padding(.horizontal, 7.5)
+                        .padding(.vertical, 3.5)
+                        .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+                }
+
+                Spacer(minLength: 4)
+            }
+
+            Text(l10n.regimeTitle(activeRegime))
+                .font(ObsidianTypography.mastheadTitle)
+                .tracking(-0.3)
+                .foregroundStyle(ObsidianTheme.textPrimary)
+
+            Text(tagline)
+                .font(.system(size: 13.5, weight: .medium))
+                .lineSpacing(3)
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HairlineDivider()
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(l10n.quadrantHistoricalShare)
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                    Spacer()
+                    Text("\(profile.historicalFrequencyPercent)%")
+                        .font(.system(size: 18, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(accent)
+                        .contentTransition(.numericText())
+                }
+
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule(style: .continuous)
+                            .fill(ObsidianTheme.anodizedSlate)
+                        Capsule(style: .continuous)
+                            .fill(accent)
+                            .frame(width: max(geo.size.width * CGFloat(shareFrac), 8))
+                    }
+                }
+                .frame(height: 4)
+            }
+        }
+        .obsidianCard(
+            padding: 18,
+            cornerRadius: 22,
+            accentBorder: accent.opacity(0.35),
+            background: ObsidianTheme.milledGraphite
+        )
+    }
+
+    private var mechanismCard: some View {
+        let mechanism = l10n.isChinese ? profile.macroMechanismZH : profile.macroMechanismEN
+        return VStack(alignment: .leading, spacing: 9) {
+            Text(l10n.quadrantMechanismTitle)
+                .font(ObsidianTypography.monographEyebrow)
+                .tracking(1.0)
+                .foregroundStyle(ObsidianTheme.champagne)
+
+            Text(mechanism)
+                .font(ObsidianTypography.editorialBody)
+                .lineSpacing(4.0)
+                .foregroundStyle(ObsidianTheme.textPrimary.opacity(0.92))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    private var favoredVulnerableSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(l10n.quadrantTapAssetHint)
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .foregroundStyle(ObsidianTheme.textMuted)
+
+            assetBucketCard(
+                title: l10n.quadrantFavoredAssets,
+                assets: profile.favoredAssets,
+                tone: ObsidianTheme.emerald,
+                icon: "arrow.up.right.circle.fill"
+            )
+
+            assetBucketCard(
+                title: l10n.quadrantVulnerableAssets,
+                assets: profile.vulnerableAssets,
+                tone: ObsidianTheme.crimson,
+                icon: "arrow.down.right.circle.fill"
+            )
+        }
+    }
+
+    private func assetBucketCard(
+        title: String,
+        assets: [MacroAssetID],
+        tone: Color,
+        icon: String
+    ) -> some View {
+        let columns = [
+            GridItem(.flexible(), spacing: 8),
+            GridItem(.flexible(), spacing: 8)
+        ]
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(tone)
+                Text(title)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.85)
+                    .foregroundStyle(tone)
+                    .lineLimit(1)
+            }
+
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(assets) { asset in
+                    let quote = viewModel.quote(for: asset)
+                    let deltaColor = ObsidianTheme.deltaColor(quote.change1D)
+                    Button {
+                        jumpToAssetDetail(asset)
+                    } label: {
+                        HStack(alignment: .center, spacing: 6) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(asset.shortTicker)
+                                    .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(ObsidianTheme.textPrimary)
+                                    .lineLimit(1)
+                                Text(l10n.assetCompactName(asset))
+                                    .font(.system(size: 9.5, weight: .regular))
+                                    .foregroundStyle(ObsidianTheme.textSecondary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.80)
+                            }
+                            Spacer(minLength: 2)
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(MacroFormatting.primaryDelta(for: quote))
+                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(deltaColor)
+                                    .lineLimit(1)
+                                Image(systemName: "arrow.up.right")
+                                    .font(.system(size: 8.5, weight: .semibold))
+                                    .foregroundStyle(ObsidianTheme.champagne)
+                            }
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(tone.opacity(0.26), lineWidth: 0.6)
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityIdentifier("encyclopedia_asset_\(asset.shortTicker)")
+                }
+            }
+        }
+        .obsidianCard(padding: 15, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    private var watchTriggersCard: some View {
+        let triggers = l10n.isChinese ? profile.keyWatchTriggersZH : profile.keyWatchTriggersEN
+        return VStack(alignment: .leading, spacing: 11) {
+            Text(l10n.quadrantWatchTriggers)
+                .font(ObsidianTypography.monographEyebrow)
+                .tracking(1.0)
+                .foregroundStyle(ObsidianTheme.champagne)
+
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(triggers.enumerated()), id: \.offset) { idx, item in
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(String(format: "%02d", idx + 1))
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(ObsidianTheme.champagne)
+                            .padding(.top, 2)
+                        Text(item)
+                            .font(ObsidianTypography.editorialBody)
+                            .lineSpacing(3.0)
+                            .foregroundStyle(ObsidianTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if idx < triggers.count - 1 {
+                        HairlineDivider()
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    private func jumpToAssetDetail(_ asset: MacroAssetID) {
+        let vm = viewModel
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            vm.selectAsset(asset)
+        }
+    }
+}
+

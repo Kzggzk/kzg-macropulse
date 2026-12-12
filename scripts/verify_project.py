@@ -13,7 +13,9 @@ import os
 import plistlib
 import re
 import struct
+import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
@@ -400,6 +402,12 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "MacroAlertDirection",
         "ScenarioComparisonEngine",
         "BriefPosterPage",
+        "ObsidianMotion",
+        "QuadrantProfile",
+        "HistoricalAnalogMatch",
+        "TransmissionNode",
+        "PortfolioTiltSolution",
+        "MacroFactorSensitivity",
     ]
     swift_builtins = {"self", "Self", "Type", "allCases", "init"}
     unresolved_count = 0
@@ -471,6 +479,19 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "sheet_poster_theme_",
         "chart_tf_",
         "compass_step_",
+        "compass_quadrant_",
+        "encyclopedia_tab_",
+        "encyclopedia_asset_",
+        "breadth_metric_",
+        "ipad_inspector_chip_",
+        "asset_sensitivity_",
+        "asset_peer_chip_",
+        "analog_load_",
+        "transmission_node_",
+        "transmission_asset_",
+        "tilt_apply_",
+        "impulse_cat_",
+        "compare_cat_",
         "radar_cat_",
         "crisis_",
         "theme_option_",
@@ -649,7 +670,7 @@ def verify_plists_assets_and_metadata(report: VerificationReport) -> None:
         if not fp.exists() or len(fp.read_text(encoding="utf-8").strip()) < 100:
             report.fail(f"Missing or incomplete {extra}")
 
-    # CI workflow verification
+    # CI workflow verification (including bash -n on every run block & iPad Pro Dual-Pane step)
     ci_path = ROOT / ".github/workflows/ios-ci.yml"
     if not ci_path.exists():
         report.fail("Missing .github/workflows/ios-ci.yml")
@@ -659,6 +680,8 @@ def verify_plists_assets_and_metadata(report: VerificationReport) -> None:
             "macos-15",
             "xcodegen",
             "xcodebuild test",
+            "testCaptureIPadDualPaneCommandDeck",
+            "TestResultsIPad.xcresult",
             "BUILD_CERTIFICATE_BASE64",
             "P12_PASSWORD",
             "PROVISIONING_PROFILE_APP_BASE64",
@@ -673,11 +696,68 @@ def verify_plists_assets_and_metadata(report: VerificationReport) -> None:
         ]:
             if req not in ci_text:
                 report.fail(f"ios-ci.yml missing required entry: {req}")
-        report.ok("ASO metadata (en-US & zh-Hans limits) and macos-15 CI/TestFlight workflow verified")
+
+        if re.search(r"\$\(\s*python3\s+-\s+<<", ci_text):
+            report.fail("ios-ci.yml contains macOS Bash 3.2 $(python3 - <<...) heredoc-in-subshell trap")
+
+        ci_lines = ci_text.splitlines()
+        run_blocks: List[Tuple[str, str]] = []
+        idx = 0
+        cur_step = "unnamed"
+        while idx < len(ci_lines):
+            line = ci_lines[idx]
+            m_step = re.match(r"^\s*-\s*name:\s*(.+)$", line)
+            if m_step:
+                cur_step = m_step.group(1).strip()
+            m_multi = re.match(r"^(\s*)run:\s*\|\s*$", line)
+            m_single = re.match(r"^(\s*)run:\s*(.+)$", line)
+            if m_multi:
+                base_indent = len(m_multi.group(1))
+                idx += 1
+                body: List[str] = []
+                block_indent: Optional[int] = None
+                while idx < len(ci_lines):
+                    bl = ci_lines[idx]
+                    if bl.strip() == "":
+                        body.append("")
+                        idx += 1
+                        continue
+                    indent = len(bl) - len(bl.lstrip(" "))
+                    if indent <= base_indent:
+                        break
+                    if block_indent is None:
+                        block_indent = indent
+                    body.append(bl[block_indent:] if len(bl) >= block_indent else bl.lstrip(" "))
+                    idx += 1
+                run_blocks.append((cur_step, "\n".join(body)))
+                continue
+            elif m_single and not m_single.group(2).strip().startswith("|"):
+                run_blocks.append((cur_step, m_single.group(2).strip()))
+            idx += 1
+
+        bash_failures = 0
+        for step_name, script in run_blocks:
+            cleaned = re.sub(r"\$\{\{[^}]+\}\}", "PLACEHOLDER", script)
+            with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False, encoding="utf-8") as tf:
+                tf.write(cleaned + "\n")
+                tmp_path = tf.name
+            try:
+                res = subprocess.run(["bash", "-n", tmp_path], capture_output=True, text=True)
+                if res.returncode != 0:
+                    report.fail(f"ios-ci.yml bash -n syntax error in '{step_name}': {res.stderr.strip()}")
+                    bash_failures += 1
+            finally:
+                os.unlink(tmp_path)
+
+        if bash_failures == 0:
+            report.ok(
+                f"ASO metadata (en-US & zh-Hans limits) and macos-15 CI/TestFlight + iPad Pro workflow "
+                f"verified ({len(run_blocks)}/{len(run_blocks)} run blocks bash -n PASS, 0 Bash 3.2 traps)"
+            )
 
 
 def verify_quantitative_engines(report: VerificationReport) -> None:
-    """Independently verifies RegimeEngine & StressEngine mathematical properties across all 16 benchmarks."""
+    """Independently verifies RegimeEngine & StressEngine mathematical properties across all 24 benchmarks."""
     # 1. Verify StressEngine 8x8 correlation matrix extracted directly from Swift source
     stress_src = (ROOT / "Sources/Engine/StressEngine.swift").read_text(encoding="utf-8")
     matrix_match = re.search(
@@ -742,16 +822,17 @@ def verify_quantitative_engines(report: VerificationReport) -> None:
     else:
         report.ok(f"Quantitative 8x8 correlation matrix verified symmetric & positive semi-definite (min λ = {min_eig:.4f})")
 
-    # 2. Verify Dec-2026 baseline snapshot for all 16 MacroAsset benchmarks
+    # 2. Verify Dec-2026 baseline snapshot for all 24 MacroAsset benchmarks
     asset_src = (ROOT / "Shared/Models/MacroAsset.swift").read_text(encoding="utf-8")
     fallback_prices = dict(re.findall(r"case \.(\w+): return ([0-9.]+)", asset_src.split("fallbackPreviousClose")[0]))
     expected_cases = {
         "us10y", "dxy", "vix", "gold", "wti", "ndx", "sox", "btc", "spx", "hstech",
         "us3m", "hyg", "copper", "usdjpy", "eth", "tlt",
+        "tip", "lqd", "eurusd", "usdcny", "silver", "natgas", "rut", "nikkei",
     }
     missing_prices = sorted(expected_cases - set(fallback_prices.keys()))
-    if len(fallback_prices) < 16 or missing_prices:
-        report.fail(f"Expected all 16 fallback prices in MacroAsset.swift, found {len(fallback_prices)} (missing: {missing_prices})")
+    if len(fallback_prices) < 24 or missing_prices:
+        report.fail(f"Expected all 24 fallback prices in MacroAsset.swift, found {len(fallback_prices)} (missing: {missing_prices})")
     else:
         closes_section = asset_src.split("fallback30DCloses")[1].split("driverSummaryEN")[0]
         checked_cases: Set[str] = set()
@@ -765,16 +846,17 @@ def verify_quantitative_engines(report: VerificationReport) -> None:
         if missing_closes:
             report.fail(f"Missing fallback30DCloses series for MacroAsset cases: {missing_closes}")
         else:
-            report.ok("All 16 MacroAsset fallback30DCloses series align cleanly with fallbackPrice")
+            report.ok("All 24 MacroAsset fallback30DCloses series align cleanly with fallbackPrice")
 
 
 def verify_live_yahoo_schema(report: VerificationReport) -> None:
-    """Verifies all 16 Yahoo Finance v8 benchmarks plus US-safe Coinbase & Kraken BTC + ETH fallbacks."""
+    """Verifies all 24 Yahoo Finance v8 benchmarks plus US-safe Coinbase & Kraken BTC + ETH fallbacks."""
     import urllib.parse
 
     tickers = [
         "^TNX", "DX-Y.NYB", "^VIX", "GC=F", "CL=F", "^NDX", "^SOX", "BTC-USD", "^GSPC", "3033.HK",
         "^IRX", "HYG", "HG=F", "JPY=X", "ETH-USD", "TLT",
+        "TIP", "LQD", "EURUSD=X", "CNY=X", "SI=F", "NG=F", "^RUT", "^N225",
     ]
     live_ok = 0
     for sym in tickers:
@@ -803,7 +885,7 @@ def verify_live_yahoo_schema(report: VerificationReport) -> None:
     )
     for url in crypto_fallback_urls:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "MacroPulse/1.03", "Accept": "application/json"})
+            req = urllib.request.Request(url, headers={"User-Agent": "MacroPulse/1.04", "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=7) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
             if "data" in payload or ("result" in payload and not payload.get("error")):
@@ -1044,7 +1126,8 @@ def verify_v101_rpi_invariants(groups: Dict[str, List[Path]], report: Verificati
     checks = [
         ('MARKETING_VERSION: "1.01"' in proj_src
          or 'MARKETING_VERSION: "1.02"' in proj_src
-         or 'MARKETING_VERSION: "1.03"' in proj_src,
+         or 'MARKETING_VERSION: "1.03"' in proj_src
+         or 'MARKETING_VERSION: "1.04"' in proj_src,
          'v1.01 RPI: project.yml must set MARKETING_VERSION >= "1.01"'),
         (attr_path.exists() and "RegimeAttributionEngine" in attr_path.read_text(encoding="utf-8") and "Sendable" in attr_path.read_text(encoding="utf-8"),
          "v1.01 RPI: Shared/Engine/RegimeAttributionEngine.swift missing or lacks Sendable RegimeAttributionEngine"),
@@ -1090,7 +1173,7 @@ def verify_v101_rpi_invariants(groups: Dict[str, List[Path]], report: Verificati
 
 
 def verify_v102_9round_rpi_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
-    """Verifies MacroPulse v1.02 (9-Round RPI) invariants across 16 benchmarks, dual Light/Dark theme, 6 widgets, KZG Monograph, crises, scrubber, ±1σ bands & >=110 tests."""
+    """Verifies MacroPulse v1.02 (9-Round RPI) invariants across core 16+ benchmarks, dual Light/Dark theme, 6 widgets, KZG Monograph, crises, scrubber, ±1σ bands & >=110 tests."""
     proj_src = (ROOT / "project.yml").read_text(encoding="utf-8")
     asset_src = (ROOT / "Shared/Models/MacroAsset.swift").read_text(encoding="utf-8")
     regime_models_src = (ROOT / "Shared/Models/RegimeModels.swift").read_text(encoding="utf-8")
@@ -1131,7 +1214,9 @@ def verify_v102_9round_rpi_invariants(groups: Dict[str, List[Path]], report: Ver
     build_num = int(build_match.group(1)) if build_match else 0
 
     checks = [
-        (('MARKETING_VERSION: "1.02"' in proj_src or 'MARKETING_VERSION: "1.03"' in proj_src)
+        (('MARKETING_VERSION: "1.02"' in proj_src
+          or 'MARKETING_VERSION: "1.03"' in proj_src
+          or 'MARKETING_VERSION: "1.04"' in proj_src)
          and build_num >= 18
          and 'id: "release_1_02"' in changelog_src,
          'v1.02 RPI: project.yml must set MARKETING_VERSION >= "1.02", CURRENT_PROJECT_VERSION >= 18, and preserve release_1_02 in MacroPulseChangelog'),
@@ -1158,7 +1243,7 @@ def verify_v102_9round_rpi_invariants(groups: Dict[str, List[Path]], report: Ver
          "v1.02 RPI: MacroPulseWidget.swift must support all 6 widget families (accessoryCircular/Rectangular/Inline + systemSmall/Medium/Large)"),
         ("historicalCrises" in stress_engine_src and "StressEngine.historicalCrises" in stress_view_src
          and "func recentEvents(" in event_src and "viewModel.recentEvents" in cal_view_src,
-         "v1.02 RPI: historicalCrises or 72h recentEvents missing from Engine/Models/Views"),
+         "v1.02 RPI: historicalCrises or recentEvents missing from Engine/Models/Views"),
         ('"asset_chart_band_toggle"' in detail_src and "±1σ" in detail_src
          and '"compass_step_' in radar_src and "selectTrajectoryCheckpoint(" in radar_src
          and "func selectTrajectoryCheckpoint(" in vm_src,
@@ -1213,15 +1298,14 @@ def verify_v102_9round_rpi_invariants(groups: Dict[str, List[Path]], report: Ver
 
     if not failed_any:
         report.ok(
-            f"v1.02 (9-Round RPI) invariants preserved: Build {build_num} (>=18), 16 benchmarks + playbooks, "
-            f"dual Light Ivory (#F6F2EA) / Dark Obsidian (#09090B) theme (0 dark locks), KZGMonographSeal + kzgLens, "
-            f"6 Widget families, historicalCrises + 72h recentEvents + ±1σ band + 30D scrubber, "
+            f"v1.02 (9-Round RPI) invariants preserved: Build {build_num} (>=18), dual Light Ivory (#F6F2EA) / Dark Obsidian (#09090B) "
+            f"theme (0 dark locks), KZGMonographSeal + kzgLens, 6 Widget families, historicalCrises + recentEvents + ±1σ band + 30D scrubber, "
             f"Light UITests 14-16, 0 Sliders, 0 pure black, 0 confidence-scale bugs, and {len(test_methods)} unit tests"
         )
 
 
 def verify_v103_institutional_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
-    """Verifies MacroPulse v1.03 invariants: MacroAlertEngine, ScenarioComparisonEngine, MacroAlertsSheet, BriefPosterPage, Widget deep-links & >=146 unit tests."""
+    """Verifies MacroPulse v1.03 invariants preserved: MacroAlertEngine, ScenarioComparisonEngine, MacroAlertsSheet, BriefPosterPage, Widget deep-links & >=146 unit tests."""
     proj_src = (ROOT / "project.yml").read_text(encoding="utf-8")
     changelog_src = (ROOT / "Shared/Models/MacroPulseChangelog.swift").read_text(encoding="utf-8")
     snapshot_store_src = (ROOT / "Shared/Persistence/SnapshotStore.swift").read_text(encoding="utf-8")
@@ -1258,11 +1342,10 @@ def verify_v103_institutional_invariants(groups: Dict[str, List[Path]], report: 
     build_num = int(build_match.group(1)) if build_match else 0
 
     checks = [
-        ('MARKETING_VERSION: "1.03"' in proj_src
+        (('MARKETING_VERSION: "1.03"' in proj_src or 'MARKETING_VERSION: "1.04"' in proj_src)
          and build_num >= 19
-         and 'currentVersion: String = "1.03"' in changelog_src
          and 'id: "release_1_03"' in changelog_src,
-         'v1.03: project.yml must set MARKETING_VERSION: "1.03", CURRENT_PROJECT_VERSION >= 19, and MacroPulseChangelog must expose currentVersion "1.03" + release_1_03'),
+         'v1.03: project.yml must set MARKETING_VERSION >= "1.03", CURRENT_PROJECT_VERSION >= 19, and preserve release_1_03 in MacroPulseChangelog'),
         (alert_imports == ["Foundation"]
          and all(tok in alert_engine_src for tok in (
              "enum MacroAlertMetric",
@@ -1330,10 +1413,171 @@ def verify_v103_institutional_invariants(groups: Dict[str, List[Path]], report: 
 
     if not failed_any:
         report.ok(
-            f"v1.03 Institutional Command invariants verified: MARKETING_VERSION 1.03 (Build {build_num}), "
+            f"v1.03 Institutional Command invariants preserved: Build {build_num} (>=19), "
             f"Foundation-only MacroAlertEngine + SnapshotStore sync, ScenarioComparisonEngine A vs B, "
             f"@MainActor MacroAlertsSheet, BriefPosterPage dual-page scorecard, Widget deep-links, "
             f"and {len(test_methods)} deterministic unit tests"
+        )
+
+
+def verify_v104_megawave_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
+    """Verifies MacroPulse v1.04 (Build #23) invariants: 24 assets/7 classes, 8 breadth gauges, RSI/Z-Score/Vol, verified Dec 9 FOMC + 2027 calendar, 6-factor Stress/Analogs/Causal/Tilts, 27 alerts, iPad Pro Dual-Pane UITests & >=180 unit tests."""
+    proj_src = (ROOT / "project.yml").read_text(encoding="utf-8")
+    asset_src = (ROOT / "Shared/Models/MacroAsset.swift").read_text(encoding="utf-8")
+    tech_src = (ROOT / "Shared/Engine/TechnicalIndicators.swift").read_text(encoding="utf-8")
+    regime_models_src = (ROOT / "Shared/Models/RegimeModels.swift").read_text(encoding="utf-8")
+    regime_engine_src = (ROOT / "Shared/Engine/RegimeEngine.swift").read_text(encoding="utf-8")
+    alert_src = (ROOT / "Shared/Engine/MacroAlertEngine.swift").read_text(encoding="utf-8")
+    changelog_src = (ROOT / "Shared/Models/MacroPulseChangelog.swift").read_text(encoding="utf-8")
+    event_src = (ROOT / "Sources/Models/MacroEvent.swift").read_text(encoding="utf-8")
+    stress_engine_src = (ROOT / "Sources/Engine/StressEngine.swift").read_text(encoding="utf-8")
+    theme_src = (ROOT / "Sources/DesignSystem/ObsidianTheme.swift").read_text(encoding="utf-8")
+    vm_src = (ROOT / "Sources/ViewModels/MacroPulseViewModel.swift").read_text(encoding="utf-8")
+    radar_src = (ROOT / "Sources/Views/RadarView.swift").read_text(encoding="utf-8")
+    detail_src = (ROOT / "Sources/Views/AssetDetailSheet.swift").read_text(encoding="utf-8")
+    stress_view_src = (ROOT / "Sources/Views/StressLabView.swift").read_text(encoding="utf-8")
+    cal_view_src = (ROOT / "Sources/Views/MacroCalendarView.swift").read_text(encoding="utf-8")
+    tests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["Tests"])
+    uitests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["UITests"])
+
+    required_8_new_assets = [
+        'case tip = "TIP"',
+        'case lqd = "LQD"',
+        'case eurusd = "EURUSD=X"',
+        'case usdcny = "CNY=X"',
+        'case silver = "SI=F"',
+        'case natgas = "NG=F"',
+        'case rut = "^RUT"',
+        'case nikkei = "^N225"',
+    ]
+
+    build_match = re.search(r'CURRENT_PROJECT_VERSION:\s*"(\d+)"', proj_src)
+    build_num = int(build_match.group(1)) if build_match else 0
+
+    bogus_dec16_fomc = bool(
+        re.search(r'code:\s*"FOMC".*?year:\s*2026,\s*month:\s*12,\s*day:\s*16', event_src, flags=re.DOTALL)
+    )
+
+    checks = [
+        ('MARKETING_VERSION: "1.04"' in proj_src
+         and build_num >= 23
+         and 'currentVersion: String = "1.04"' in changelog_src
+         and 'id: "release_1_04"' in changelog_src,
+         'v1.04: project.yml must set MARKETING_VERSION: "1.04", CURRENT_PROJECT_VERSION >= 23, and MacroPulseChangelog must expose currentVersion "1.04" + release_1_04'),
+        (all(tok in asset_src for tok in required_8_new_assets)
+         and "case credit" in asset_src
+         and "case cny" in asset_src
+         and "func peerRelationships(" in asset_src
+         and "func playbook(" in asset_src,
+         "v1.04: Shared/Models/MacroAsset.swift missing one or more of the 8 new benchmarks, AssetCategory.credit, AssetUnit.cny, peerRelationships(for:), or playbook(for:isChinese:)"),
+        ("func relativeStrengthIndex(" in tech_src
+         and "func zScore30D(" in tech_src
+         and "func annualizedVolatilityPercent(" in tech_src,
+         "v1.04: Shared/Engine/TechnicalIndicators.swift missing relativeStrengthIndex, zScore30D, or annualizedVolatilityPercent"),
+        ("struct QuadrantProfile" in regime_models_src
+         and "var encyclopediaProfile: QuadrantProfile" in regime_models_src
+         and all(g in regime_engine_src for g in (
+             '"breadth_gold_silver"', '"breadth_rut_spx"', '"breadth_hyg_lqd"', '"breadth_tip_tlt"'
+         )),
+         "v1.04: QuadrantProfile/encyclopediaProfile or 4 new MacroBreadthMetric gauges missing from RegimeModels/RegimeEngine"),
+        (not bogus_dec16_fomc
+         and 'id: "fomc_dec_2026"' in event_src
+         and "year: 2026, month: 12, day: 9, hourUTC: 19, minuteUTC: 0" in event_src
+         and 'id: "ppi_nov_2026"' in event_src
+         and 'id: "boe_dec_2026"' in event_src
+         and 'id: "ecb_dec_2026"' in event_src
+         and 'id: "boj_dec_2026"' in event_src
+         and 'id: "pce_nov_2026"' in event_src
+         and 'id: "fomc_jan_2027"' in event_src
+         and 'id: "fomc_nov_2027"' in event_src
+         and "withinHours: Double = 168.0" in event_src,
+         "v1.04: Sources/Models/MacroEvent.swift missing verified Dec 9 2026 FOMC, Dec 15-23 catalysts, revised 2027 FOMC schedule, 168h default recent window, or still contains bogus Dec 16 FOMC"),
+        (all(tok in stress_engine_src for tok in (
+            "creditShockBps",
+            "fxCarryShockPercent",
+            "hasProShocks",
+            "struct MacroFactorSensitivity",
+            "struct HistoricalAnalogMatch",
+            "struct TransmissionNode",
+            "struct PortfolioTiltSolution",
+            "func singleFactorSensitivity(",
+            "func matchHistoricalAnalogs(",
+            "func causalTransmissionChain(",
+            "func portfolioTiltSolutions(",
+        )),
+         "v1.04: Sources/Engine/StressEngine.swift missing 6-factor Pro shocks, singleFactorSensitivity, HistoricalAnalogMatch, TransmissionNode, or PortfolioTiltSolution APIs"),
+        ("enum ObsidianMotion" in theme_src
+         and "struct HorologicalPulseHalo" in theme_src
+         and "accessibilityReduceMotion" in theme_src,
+         "v1.04: Sources/DesignSystem/ObsidianTheme.swift missing ObsidianMotion or reduce-motion-safe HorologicalPulseHalo"),
+        ("case goldSilverRatio" in alert_src
+         and "case tip" in alert_src
+         and "case nikkei" in alert_src,
+         "v1.04: Shared/Engine/MacroAlertEngine.swift missing 27-metric expansion (8 new assets + goldSilverRatio)"),
+        (all(tok in vm_src for tok in (
+            "func setCreditShock(",
+            "func setFxCarryShock(",
+            "var historicalAnalogs:",
+            "var transmissionChain:",
+            "var portfolioTiltSolutions:",
+            "func drillIntoPeerAsset(",
+            "func popPeerAsset(",
+            "assetNavigationStack",
+            "selectedEncyclopediaRegime",
+        )),
+         "v1.04: Sources/ViewModels/MacroPulseViewModel.swift missing Pro shock setters, analog/causal/tilt properties, or peer navigation stack"),
+        ('"compass_quadrant_' in radar_src
+         and '"quadrant_encyclopedia_close"' in radar_src
+         and '"radar_ipad_quick_inspector"' in radar_src
+         and '"asset_detail_back_peer"' in detail_src
+         and '"asset_stat_extremes"' in detail_src
+         and '"asset_macro_sensitivity"' in detail_src
+         and '"asset_peer_web"' in detail_src
+         and '"stress_pro_vars_toggle"' in stress_view_src
+         and '"stress_analog_transmission_card"' in stress_view_src
+         and '"transmission_node_' in stress_view_src
+         and '"tilt_apply_' in stress_view_src
+         and "calendarRecentWindow7D" in cal_view_src,
+         "v1.04: Views missing one or more required v1.04 interactive explorer or iPad Dual-Pane identifiers"),
+        (all(cap in uitests_src for cap in (
+            '"20_v104_quadrant_encyclopedia"',
+            '"21_v104_detail_rabbit_hole"',
+            '"22_v104_analog_transmission"',
+            '"ipad_01_radar_duo_dark"',
+            '"ipad_02_radar_duo_light"',
+            "func testCaptureV104BlackHoleDepth()",
+            "func testCaptureIPadDualPaneCommandDeck()",
+        )),
+         "v1.04: UITests/MacroPulseUITests/MacroPulseUITests.swift missing v1.04 Black Hole depth or iPad Pro Dual-Pane captures"),
+        (all(tn in tests_src for tn in (
+            "testTwentyFourBenchmarkEnumCompletenessAndSevenCategories",
+            "testTechnicalIndicatorsRSIMonotonicUptrendDowntrendAndEdgeCases",
+            "testVerifiedMacroCalendarDec2026ExactDatesAndZeroBogusDec16FOMC",
+            "testStressEngineMatchHistoricalAnalogsNonNeutralReturnsSixSortedAndExactCrisesHit90Plus",
+            "testStressEngineCausalTransmissionChainThreeStagesForNeutralAndAllSixFactors",
+            "testStressEnginePortfolioTiltSolutionsThreeTemplatesAndExactImprovementDelta",
+            "testViewModelPeerAssetNavigationStackDrillPopAndClearOnDismiss",
+        )),
+         "v1.04: MacroPulseTests.swift missing required v1.04 unit tests"),
+    ]
+
+    failed_any = False
+    for ok_flag, err_msg in checks:
+        if not ok_flag:
+            report.fail(err_msg)
+            failed_any = True
+
+    test_methods = re.findall(r"\bfunc\s+(test[A-Za-z0-9_]+)\s*\(", tests_src)
+    if len(test_methods) < 180:
+        report.fail(f"Expected >=180 deterministic unit tests for v1.04, found {len(test_methods)}")
+        failed_any = True
+
+    if not failed_any:
+        report.ok(
+            f"v1.04 Mega-Wave invariants verified: MARKETING_VERSION 1.04 (Build {build_num}), "
+            f"24 benchmarks / 7 classes / 8 breadth gauges, RSI/Z-Score/Vol, verified Dec 9 FOMC & 2027 schedule, "
+            f"6-factor Stress Lab + Analog Matcher + Causal Tree + 3 Tilts, 27 alerts, ObsidianMotion, "
+            f"iPad Pro Dual-Pane UITests, and {len(test_methods)} deterministic unit tests"
         )
 
 
@@ -1365,6 +1609,7 @@ def main() -> int:
     verify_v101_rpi_invariants(groups, report)
     verify_v102_9round_rpi_invariants(groups, report)
     verify_v103_institutional_invariants(groups, report)
+    verify_v104_megawave_invariants(groups, report)
     verify_live_yahoo_schema(report)
 
     print("=" * 72)

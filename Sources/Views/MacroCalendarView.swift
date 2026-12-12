@@ -187,8 +187,9 @@ public struct MacroCalendarView: View {
                     .tracking(-0.8)
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.champagne)
+                    .contentTransition(.numericText())
                     .lineLimit(1)
-                    .minimumScaleFactor(0.72)
+                    .minimumScaleFactor(0.68)
 
                 Spacer(minLength: 6)
 
@@ -197,7 +198,7 @@ public struct MacroCalendarView: View {
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textSecondary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.78)
                     .fixedSize(horizontal: true, vertical: false)
             }
 
@@ -227,7 +228,9 @@ public struct MacroCalendarView: View {
                         .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.textMuted)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.78)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer(minLength: 6)
@@ -379,7 +382,7 @@ public struct MacroCalendarView: View {
         .accessibilityIdentifier(id)
     }
 
-    // MARK: - Collapsible Recent Releases (72h) Post-Event Review Strip
+    // MARK: - Collapsible Recent Releases (7D / 168h) Post-Event Review Strip
 
     private func recentReleasesSection(events: [MacroEvent], now: Date) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -394,17 +397,18 @@ public struct MacroCalendarView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(ObsidianTheme.champagne)
 
-                    Text(l10n.recentReleasesTitle)
+                    Text(l10n.calendarRecentWindow7D)
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .tracking(0.85)
                         .foregroundStyle(ObsidianTheme.textPrimary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(0.82)
 
                     Text("\(events.count)")
                         .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.champagneInk)
+                        .contentTransition(.numericText())
                         .padding(.horizontal, 6.5)
                         .padding(.vertical, 2)
                         .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
@@ -603,8 +607,9 @@ private struct MacroEventRowCard: View {
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.champagne)
+                    .contentTransition(.numericText())
                     .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.82)
                     .fixedSize(horizontal: true, vertical: false)
             }
 
@@ -628,7 +633,7 @@ private struct MacroEventRowCard: View {
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textMuted)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.82)
                     .fixedSize(horizontal: true, vertical: false)
 
                 Text("·")
@@ -638,7 +643,7 @@ private struct MacroEventRowCard: View {
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textSecondary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.82)
+                    .minimumScaleFactor(0.80)
             }
 
             // Volatility Meter + Borderless Editorial Checklist Disclosure
@@ -654,6 +659,7 @@ private struct MacroEventRowCard: View {
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(volAccent)
+                        .contentTransition(.numericText())
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(l10n.volImpactMeterLabel)

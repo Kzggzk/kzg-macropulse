@@ -163,6 +163,11 @@ public enum RegimeAttributionEngine: Sendable {
         let usdjpy = priceAndChanges(for: .usdjpy, in: map)
         let eth = priceAndChanges(for: .eth, in: map)
         let tlt = priceAndChanges(for: .tlt, in: map)
+        let tip = priceAndChanges(for: .tip, in: map)
+        let lqd = priceAndChanges(for: .lqd, in: map)
+        let eurusd = priceAndChanges(for: .eurusd, in: map)
+        let rut = priceAndChanges(for: .rut, in: map)
+        let nikkei = priceAndChanges(for: .nikkei, in: map)
 
         // 1. Liquidity attribution (exact 1:1 decomposition of RegimeEngine.evaluateCore rawLiquidity - 52.0)
         let yieldLevelTerm = (4.25 - tnx.price) * 11.5
@@ -179,6 +184,8 @@ public enum RegimeAttributionEngine: Sendable {
             max: 5.0
         )
         let ethLiquidityTerm = clamp(eth.change30D * 0.10, min: -5.0, max: 5.0)
+        let lqdCreditTerm = clamp(lqd.change30D * 0.45, min: -4.0, max: 4.0)
+        let eurusdLiquidityTerm = clamp(eurusd.change30D * 0.45, min: -4.0, max: 4.0)
 
         let rawLiquidityFactors: [RegimeFactorContribution] = [
             RegimeFactorContribution(
@@ -252,6 +259,24 @@ public enum RegimeAttributionEngine: Sendable {
                 labelZH: "ETH 链上流动性",
                 observedTag: MacroFormatting.signedPercent(eth.change30D, decimals: 1),
                 pointsDelta: ethLiquidityTerm
+            ),
+            RegimeFactorContribution(
+                id: "liq_lqd",
+                dimension: .liquidity,
+                asset: .lqd,
+                labelEN: "LQD IG Credit Flow",
+                labelZH: "LQD 投资级信用流",
+                observedTag: MacroFormatting.signedPercent(lqd.change30D, decimals: 1),
+                pointsDelta: lqdCreditTerm
+            ),
+            RegimeFactorContribution(
+                id: "liq_eurusd",
+                dimension: .liquidity,
+                asset: .eurusd,
+                labelEN: "EUR/USD FX Liquidity",
+                labelZH: "欧元/美元流动性",
+                observedTag: String(format: "%.4f", eurusd.price),
+                pointsDelta: eurusdLiquidityTerm
             )
         ]
 
@@ -267,6 +292,8 @@ public enum RegimeAttributionEngine: Sendable {
             ? clamp(curveSlopeBps * 0.07, min: -8.0, max: 0.0)
             : clamp(curveSlopeBps * 0.035, min: 0.0, max: 5.0)
         let normalizedSlope = abs(curveSlopeBps) < 0.5 ? 0.0 : curveSlopeBps
+        let rutGrowthTerm = clamp(rut.change30D * 0.70 + rut.change1D * 0.55, min: -9.0, max: 9.0)
+        let nikkeiGrowthTerm = clamp(nikkei.change30D * 0.45, min: -6.0, max: 6.0)
 
         let rawGrowthFactors: [RegimeFactorContribution] = [
             RegimeFactorContribution(
@@ -340,6 +367,24 @@ public enum RegimeAttributionEngine: Sendable {
                 labelZH: "美债 10Y-3M 利差",
                 observedTag: String(format: "%+.0fbp", normalizedSlope),
                 pointsDelta: curveSlopeGrowthTerm
+            ),
+            RegimeFactorContribution(
+                id: "gro_rut",
+                dimension: .growth,
+                asset: .rut,
+                labelEN: "Russell 2000 Breadth",
+                labelZH: "罗素2000 小盘动能",
+                observedTag: MacroFormatting.signedPercent(rut.change30D, decimals: 1),
+                pointsDelta: rutGrowthTerm
+            ),
+            RegimeFactorContribution(
+                id: "gro_nikkei",
+                dimension: .growth,
+                asset: .nikkei,
+                labelEN: "Nikkei 225 Export Pulse",
+                labelZH: "日经225 出口动能",
+                observedTag: MacroFormatting.signedPercent(nikkei.change30D, decimals: 1),
+                pointsDelta: nikkeiGrowthTerm
             )
         ]
 
@@ -371,6 +416,16 @@ public enum RegimeAttributionEngine: Sendable {
             max(0.0, -tlt.change30D) * 1.05 + max(0.0, -tlt.change1D) * 0.80,
             min: 0.0,
             max: 9.0
+        )
+        let igCreditStress = clamp(
+            max(0.0, -lqd.change30D) * 0.85 + max(0.0, -lqd.change1D) * 0.60,
+            min: 0.0,
+            max: 6.0
+        )
+        let tipBreakevenStress = clamp(
+            max(0.0, (tip.change30D - tlt.change30D) - 1.0) * 0.95 + max(0.0, -tip.change30D) * 0.60,
+            min: 0.0,
+            max: 6.0
         )
 
         let rawStressFactors: [RegimeFactorContribution] = [
@@ -436,6 +491,24 @@ public enum RegimeAttributionEngine: Sendable {
                 labelZH: "长债久期回撤",
                 observedTag: MacroFormatting.signedPercent(tlt.change30D, decimals: 1),
                 pointsDelta: tltBondStress
+            ),
+            RegimeFactorContribution(
+                id: "str_lqd",
+                dimension: .stress,
+                asset: .lqd,
+                labelEN: "LQD IG Credit Pressure",
+                labelZH: "投资级信用压力",
+                observedTag: MacroFormatting.signedPercent(lqd.change30D, decimals: 1),
+                pointsDelta: igCreditStress
+            ),
+            RegimeFactorContribution(
+                id: "str_tip",
+                dimension: .stress,
+                asset: .tip,
+                labelEN: "TIPS Inflation Breakeven",
+                labelZH: "TIPS 通胀粘性压力",
+                observedTag: MacroFormatting.signedPercent(tip.change30D - tlt.change30D, decimals: 1),
+                pointsDelta: tipBreakevenStress
             )
         ]
 

@@ -165,6 +165,7 @@ public enum ObsidianTheme: Sendable {
     public static func categoryAccent(_ category: AssetCategory) -> Color {
         switch category {
         case .rates: return textSecondary
+        case .credit: return violet
         case .fx: return champagne
         case .volatility: return crimson
         case .commodities: return champagneSoft
@@ -423,7 +424,7 @@ public struct KZGMonographSeal: View {
                         .minimumScaleFactor(0.85)
                 }
 
-                Text(isChinese ? "独立宏观量化研究 · 瑞士精工版式" : "SWISS MONOGRAPH TELEMETRY · EDITION 1.02")
+                Text(isChinese ? "独立宏观量化研究 · 瑞士精工版式" : "SWISS MONOGRAPH TELEMETRY · EDITION 1.04")
                     .font(.system(size: 7.5, weight: .medium, design: .monospaced))
                     .tracking(isChinese ? 0.3 : 0.7)
                     .foregroundStyle(secondaryInk)
@@ -749,5 +750,121 @@ public struct NoDimPillButtonStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Luxury Horological Motion System (v1.04)
+
+public enum ObsidianMotion: Sendable {
+    /// Crisp mechanical escapement detent for pills, toggles, faders & interactive chips.
+    public static var horologySnap: Animation {
+        .spring(response: 0.32, dampingFraction: 0.84, blendDuration: 0.08)
+    }
+
+    /// Measured architectural reveal for expandable drawers, analog panels & encyclopedia sheets.
+    public static var cardReveal: Animation {
+        .spring(response: 0.44, dampingFraction: 0.88, blendDuration: 0.10)
+    }
+
+    /// Serene slow horological breathing oscillation for live Radar compass beacons & status halos.
+    public static var radarBreathing: Animation {
+        .easeInOut(duration: 2.8).repeatForever(autoreverses: true)
+    }
+
+    /// Smooth tabular numeral roll paired with `.contentTransition(.numericText())`.
+    public static var numericRoll: Animation {
+        .spring(response: 0.28, dampingFraction: 0.92)
+    }
+}
+
+/// Subtle concentric breathing halo for the live Radar Compass beacon & active status indicators.
+/// Automatically stays serene when Accessibility Reduce Motion is enabled or during `-UITestMode` runs.
+@MainActor
+public struct HorologicalPulseHalo: View {
+    public let color: Color
+    public let size: CGFloat
+    public let isActive: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isBreathing: Bool = false
+
+    public init(
+        color: Color = ObsidianTheme.champagne,
+        size: CGFloat = 28,
+        isActive: Bool = true
+    ) {
+        self.color = color
+        self.size = max(size, 8)
+        self.isActive = isActive
+    }
+
+    private var shouldAnimate: Bool {
+        isActive && !reduceMotion && !ProcessInfo.processInfo.arguments.contains("-UITestMode")
+    }
+
+    private var isLight: Bool {
+        colorScheme == .light
+    }
+
+    public var body: some View {
+        ZStack {
+            // Soft outer horological atmosphere wash
+            Circle()
+                .fill(
+                    color.opacity(
+                        isLight
+                            ? (isBreathing ? 0.15 : 0.07)
+                            : (isBreathing ? 0.19 : 0.08)
+                    )
+                )
+                .scaleEffect(isBreathing ? 1.24 : 0.92)
+
+            // Outer concentric escapement pulse ring
+            Circle()
+                .strokeBorder(
+                    color.opacity(
+                        isLight
+                            ? (isBreathing ? 0.36 : 0.18)
+                            : (isBreathing ? 0.44 : 0.22)
+                    ),
+                    lineWidth: 0.75
+                )
+                .scaleEffect(isBreathing ? 1.28 : 0.95)
+
+            // Calibrated inner horological hairline ring
+            Circle()
+                .strokeBorder(
+                    color.opacity(
+                        isLight
+                            ? (isBreathing ? 0.48 : 0.30)
+                            : (isBreathing ? 0.56 : 0.34)
+                    ),
+                    lineWidth: 0.65
+                )
+                .padding(size * 0.16)
+                .scaleEffect(isBreathing ? 1.06 : 0.97)
+        }
+        .frame(width: size, height: size)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear {
+            syncBreathingState()
+        }
+        .onChange(of: shouldAnimate) { _, _ in
+            syncBreathingState()
+        }
+    }
+
+    private func syncBreathingState() {
+        if shouldAnimate {
+            withAnimation(ObsidianMotion.radarBreathing) {
+                isBreathing = true
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.15)) {
+                isBreathing = false
+            }
+        }
     }
 }

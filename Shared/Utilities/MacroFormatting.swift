@@ -8,15 +8,19 @@ public enum MacroFormatting: Sendable {
             return String(format: "%.2f%%", value)
         case .dxy, .vix:
             return String(format: "%.2f", value)
+        case .eurusd:
+            return String(format: "%.4f", value)
         case .usdjpy:
             return "¥" + grouped(value, decimals: compact ? 1 : 2)
-        case .wti, .hyg, .copper, .tlt:
+        case .usdcny:
+            return "¥" + grouped(value, decimals: compact ? 2 : 3)
+        case .wti, .hyg, .copper, .tlt, .tip, .lqd, .silver, .natgas:
             return "$" + grouped(value, decimals: 2)
         case .gold:
             return "$" + grouped(value, decimals: compact ? 0 : 1)
         case .btc, .eth:
             return "$" + grouped(value, decimals: compact ? 0 : 2)
-        case .ndx, .sox, .spx:
+        case .ndx, .sox, .spx, .rut, .nikkei:
             return grouped(value, decimals: compact ? 0 : 2)
         case .hstech:
             return "HK$" + grouped(value, decimals: 2)

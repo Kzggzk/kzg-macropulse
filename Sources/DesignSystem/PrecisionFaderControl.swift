@@ -199,6 +199,7 @@ public struct PrecisionFaderControl: View {
     let showZeroNotch: Bool
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDragging: Bool = false
 
     private let thumbWidth: CGFloat = 22
@@ -208,6 +209,10 @@ public struct PrecisionFaderControl: View {
 
     private var isLight: Bool {
         colorScheme == .light
+    }
+
+    private var dragMotion: Animation {
+        reduceMotion ? .easeOut(duration: 0.12) : ObsidianMotion.horologySnap
     }
 
     public init(
@@ -258,9 +263,9 @@ public struct PrecisionFaderControl: View {
             let thumbBottomColor = isDragging
                 ? (isLight ? Color(hex: 0xD8B46E) : ObsidianTheme.darkChampagne)
                 : (isLight ? Color(hex: 0xE9E2D4) : Color(hex: 0xCECFD6))
-            let thumbShadowColor = isLight
-                ? Color(hex: 0x14151A).opacity(0.18)
-                : ObsidianTheme.darkCarbonObsidian.opacity(0.55)
+            let thumbShadowColor = isDragging
+                ? ObsidianTheme.champagne.opacity(isLight ? 0.34 : 0.44)
+                : (isLight ? Color(hex: 0x14151A).opacity(0.18) : ObsidianTheme.darkCarbonObsidian.opacity(0.55))
             let gripHairlineColor = isLight
                 ? Color(hex: 0x14151A).opacity(isDragging ? 0.62 : 0.42)
                 : ObsidianTheme.darkCarbonObsidian.opacity(0.45)
@@ -309,8 +314,13 @@ public struct PrecisionFaderControl: View {
                                 endPoint: .trailing
                             )
                         )
+                        .shadow(
+                            color: isDragging ? ObsidianTheme.champagne.opacity(isLight ? 0.28 : 0.36) : Color.clear,
+                            radius: isDragging ? 3.5 : 0
+                        )
                         .frame(width: fillWidth, height: trackHeight)
                         .position(x: fillStartX + fillWidth * 0.5, y: midY)
+                        .animation(dragMotion, value: isDragging)
                         .allowsHitTesting(false)
                 }
 
@@ -323,8 +333,28 @@ public struct PrecisionFaderControl: View {
                         .allowsHitTesting(false)
                 }
 
+                // Subtle Satin Champagne Gold tactile aura halo during active scrubbing
+                Capsule(style: .continuous)
+                    .fill(ObsidianTheme.champagne.opacity(isLight ? 0.20 : 0.26))
+                    .frame(width: thumbWidth + 10, height: thumbHeight + 8)
+                    .blur(radius: 4.5)
+                    .scaleEffect(isDragging ? 1.04 : 0.72)
+                    .opacity(isDragging ? 1.0 : 0.0)
+                    .position(x: thumbCenterX, y: midY)
+                    .animation(dragMotion, value: isDragging)
+                    .allowsHitTesting(false)
+
                 // Machined brushed-platinum & champagne capsule thumb (22×14pt)
                 ZStack {
+                    // Crisp specular focus ring expanded slightly during active thumb drag
+                    Capsule(style: .continuous)
+                        .strokeBorder(
+                            ObsidianTheme.champagne.opacity(isDragging ? (isLight ? 0.48 : 0.54) : 0.0),
+                            lineWidth: 0.75
+                        )
+                        .frame(width: thumbWidth + 5, height: thumbHeight + 5)
+                        .scaleEffect(isDragging ? 1.0 : 0.88)
+
                     Capsule(style: .continuous)
                         .fill(
                             LinearGradient(
@@ -340,17 +370,18 @@ public struct PrecisionFaderControl: View {
                                     lineWidth: isDragging ? 1.15 : (isLight ? 0.85 : 0.75)
                                 )
                         )
-                        .shadow(color: thumbShadowColor, radius: 4, x: 0, y: 2)
+                        .frame(width: thumbWidth, height: thumbHeight)
+                        .shadow(color: thumbShadowColor, radius: isDragging ? 6 : 4, x: 0, y: 2)
 
                     // Engraved tactile grip index hairline
                     RoundedRectangle(cornerRadius: 0.5, style: .continuous)
                         .fill(gripHairlineColor)
                         .frame(width: 1.2, height: 6)
                 }
-                .frame(width: thumbWidth, height: thumbHeight)
+                .frame(width: thumbWidth + 6, height: thumbHeight + 6)
                 .scaleEffect(isDragging ? 1.07 : 1.0)
                 .position(x: thumbCenterX, y: midY)
-                .animation(ObsidianTheme.horologySpring, value: isDragging)
+                .animation(dragMotion, value: isDragging)
                 .allowsHitTesting(false)
 
                 // ScrollView-safe UIKit horizontal pan + tap gesture overlay

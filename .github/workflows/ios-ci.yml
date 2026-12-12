@@ -41,7 +41,7 @@ jobs:
       - name: Select Latest Compatible Xcode
         run: |
           ls -d /Applications/Xcode*.app || true
-          BEST=$(python3 - <<'PYX'
+          python3 - <<'PYX' > "$RUNNER_TEMP/xcode_dev_dir.txt"
           import glob, json, os, subprocess
           runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "runtimes", "-j"])).get("runtimes", [])
           avail_ios = {r.get("version", "") for r in runtimes if r.get("isAvailable") and r.get("platform") == "iOS"}
@@ -57,7 +57,7 @@ jobs:
                   raise SystemExit(0)
           print(os.path.join(cands[0], "Contents/Developer") if cands else "/Applications/Xcode.app/Contents/Developer")
           PYX
-          )
+          BEST="$(cat "$RUNNER_TEMP/xcode_dev_dir.txt")"
           sudo xcode-select -s "$BEST"
           xcodebuild -version
           xcrun --sdk iphonesimulator --show-sdk-version
@@ -72,31 +72,34 @@ jobs:
       - name: Resolve iPhone 16 Pro Simulator Destination
         id: sim
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
-          data = json.load(sys.stdin)
-          import subprocess
-          sdk = subprocess.check_output(['xcrun', '--sdk', 'iphonesimulator', '--show-sdk-version'], text=True).strip().replace('.', '-')
-          preferred = ['iPhone 17 Pro', 'iPhone 16 Pro', 'iPhone 16 Pro Max', 'iPhone 16', 'iPhone 15 Pro']
-          def runtime_rank(rt): return (1 if sdk in rt else 0, rt)
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/sim_devices.json"
+          python3 - <<'PYIPHONE' > "$RUNNER_TEMP/iphone_udid.txt"
+          import json, os, subprocess, sys
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "sim_devices.json"), encoding="utf-8") as f:
+              data = json.load(f)
+          sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True).strip().replace(".", "-")
+          preferred = ["iPhone 17 Pro", "iPhone 16 Pro", "iPhone 16 Pro Max", "iPhone 16", "iPhone 15 Pro"]
+          def runtime_rank(rt):
+              return (1 if sdk in rt else 0, rt)
           for name in preferred:
-              for runtime, devices in sorted(data['devices'].items(), key=lambda kv: runtime_rank(kv[0]), reverse=True):
-                  if 'iOS' not in runtime:
+              for runtime, devices in sorted(data["devices"].items(), key=lambda kv: runtime_rank(kv[0]), reverse=True):
+                  if "iOS" not in runtime:
                       continue
                   for d in devices:
-                      if d.get('isAvailable') and d.get('name') == name:
-                          print(d['udid'])
+                      if d.get("isAvailable") and d.get("name") == name:
+                          print(d["udid"])
                           sys.exit(0)
-          for runtime, devices in sorted(data['devices'].items(), reverse=True):
-              if 'iOS' in runtime:
+          for runtime, devices in sorted(data["devices"].items(), key=lambda kv: runtime_rank(kv[0]), reverse=True):
+              if "iOS" in runtime:
                   for d in devices:
-                      if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
-                          print(d['udid'])
+                      if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                          print(d["udid"])
                           sys.exit(0)
           sys.exit(1)
-          ")
+          PYIPHONE
+          UDID="$(cat "$RUNNER_TEMP/iphone_udid.txt")"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          echo "Selected Simulator UDID: $UDID"
+          echo "Selected iPhone Simulator UDID: $UDID"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
@@ -108,48 +111,120 @@ jobs:
           xcodebuild test \
             -project MacroPulse.xcodeproj \
             -scheme "${SCHEME}" \
+            -derivedDataPath build/DerivedData \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
             -configuration Debug \
+            -skip-testing:MacroPulseUITests/MacroPulseUITests/testCaptureIPadDualPaneCommandDeck \
             -resultBundlePath build/TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             COMPILER_INDEX_STORE_ENABLE=NO | tee build/xcodebuild_test.log
 
+      - name: Resolve iPad Pro 13-inch Simulator Destination
+        id: ipad_sim
+        run: |
+          xcrun simctl shutdown "${{ steps.sim.outputs.udid }}" || true
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/sim_devices_ipad.json"
+          python3 - <<'PYIPAD' > "$RUNNER_TEMP/ipad_udid.txt"
+          import json, os, subprocess, sys
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "sim_devices_ipad.json"), encoding="utf-8") as f:
+              data = json.load(f)
+          sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True).strip().replace(".", "-")
+          preferred = [
+              "iPad Pro 13-inch (M5)",
+              "iPad Pro 13-inch (M4)",
+              "iPad Pro (12.9-inch) (6th generation)",
+              "iPad Air 13-inch (M3)",
+              "iPad Air 13-inch (M2)",
+              "iPad Pro 11-inch (M4)",
+          ]
+          def runtime_rank(rt):
+              return (1 if sdk in rt else 0, rt)
+          sorted_runtimes = [
+              (rt, devs)
+              for rt, devs in sorted(data["devices"].items(), key=lambda kv: runtime_rank(kv[0]), reverse=True)
+              if "iOS" in rt
+          ]
+          for name in preferred:
+              for _, devices in sorted_runtimes:
+                  for d in devices:
+                      if d.get("isAvailable") and d.get("name") == name:
+                          print(d["udid"])
+                          sys.exit(0)
+          for prefix in ("iPad Pro 13-inch", "iPad Pro", "iPad Air 13-inch", "iPad"):
+              for _, devices in sorted_runtimes:
+                  for d in devices:
+                      if d.get("isAvailable") and prefix in d.get("name", ""):
+                          print(d["udid"])
+                          sys.exit(0)
+          sys.exit(1)
+          PYIPAD
+          IPAD_UDID="$(cat "$RUNNER_TEMP/ipad_udid.txt")"
+          echo "udid=$IPAD_UDID" >> "$GITHUB_OUTPUT"
+          echo "Selected iPad Simulator UDID: $IPAD_UDID"
+          xcrun simctl boot "$IPAD_UDID" || true
+          xcrun simctl bootstatus "$IPAD_UDID" -b
+
+      - name: Run iPad Pro Dual-Pane UI Screenshot Verification
+        run: |
+          rm -rf build/TestResultsIPad.xcresult
+          mkdir -p build
+          set -o pipefail
+          xcodebuild test \
+            -project MacroPulse.xcodeproj \
+            -scheme "${SCHEME}" \
+            -derivedDataPath build/DerivedData \
+            -destination "platform=iOS Simulator,id=${{ steps.ipad_sim.outputs.udid }}" \
+            -configuration Debug \
+            -only-testing:MacroPulseUITests/MacroPulseUITests/testCaptureIPadDualPaneCommandDeck \
+            -resultBundlePath build/TestResultsIPad.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO | tee build/xcodebuild_ipad_test.log
+
       - name: Extract UI Test Screenshots from xcresult
         if: always()
         run: |
-          mkdir -p build/screenshots build/attachments_raw
+          mkdir -p build/screenshots build/attachments_raw build/attachments_ipad_raw
           if [ -d "build/TestResults.xcresult" ]; then
             xcrun xcresulttool export attachments \
               --path build/TestResults.xcresult \
               --output-path build/attachments_raw || true
-            python3 -c "
-          import json, os, shutil, glob
-          manifest = 'build/attachments_raw/manifest.json'
-          out_dir = 'build/screenshots'
-          os.makedirs(out_dir, exist_ok=True)
-          copied = 0
-          if os.path.exists(manifest):
-              with open(manifest) as f:
-                  entries = json.load(f)
-              for test_entry in entries:
-                  for att in test_entry.get('attachments', []):
-                      exported = att.get('exportedFileName', '')
-                      suggested = att.get('suggestedHumanReadableName', exported)
-                      src = os.path.join('build/attachments_raw', exported)
-                      if os.path.exists(src) and exported.lower().endswith('.png'):
-                          clean = suggested.split('_')[0:3]
-                          base = suggested if suggested.lower().endswith('.png') else f'{suggested}.png'
-                          safe_name = ''.join(c if c.isalnum() or c in '._-' else '_' for c in base)
-                          shutil.copy2(src, os.path.join(out_dir, safe_name))
-                          copied += 1
-          if copied == 0:
-              for src in glob.glob('build/attachments_raw/**/*.png', recursive=True):
-                  shutil.copy2(src, os.path.join(out_dir, os.path.basename(src)))
-                  copied += 1
-          print(f'Extracted {copied} screenshot PNG(s) to {out_dir}')
-          "
-            ls -la build/screenshots
           fi
+          if [ -d "build/TestResultsIPad.xcresult" ]; then
+            xcrun xcresulttool export attachments \
+              --path build/TestResultsIPad.xcresult \
+              --output-path build/attachments_ipad_raw || true
+          fi
+          python3 - <<'PYEXT'
+          import glob, json, os, shutil
+          out_dir = "build/screenshots"
+          os.makedirs(out_dir, exist_ok=True)
+          total_copied = 0
+          for raw_dir in ("build/attachments_raw", "build/attachments_ipad_raw"):
+              if not os.path.isdir(raw_dir):
+                  continue
+              copied = 0
+              manifest = os.path.join(raw_dir, "manifest.json")
+              if os.path.exists(manifest):
+                  with open(manifest, encoding="utf-8") as f:
+                      entries = json.load(f)
+                  for test_entry in entries:
+                      for att in test_entry.get("attachments", []):
+                          exported = att.get("exportedFileName", "")
+                          suggested = att.get("suggestedHumanReadableName", exported)
+                          src = os.path.join(raw_dir, exported)
+                          if os.path.exists(src) and exported.lower().endswith(".png"):
+                              base = suggested if suggested.lower().endswith(".png") else f"{suggested}.png"
+                              safe_name = "".join(c if c.isalnum() or c in "._-" else "_" for c in base)
+                              shutil.copy2(src, os.path.join(out_dir, safe_name))
+                              copied += 1
+              if copied == 0:
+                  for src in glob.glob(os.path.join(raw_dir, "**", "*.png"), recursive=True):
+                      shutil.copy2(src, os.path.join(out_dir, os.path.basename(src)))
+                      copied += 1
+              total_copied += copied
+          print(f"Extracted {total_copied} screenshot PNG(s) to {out_dir}")
+          PYEXT
+          ls -la build/screenshots
 
       - name: Upload UI Test Screenshots & Test Bundle
         if: always()
@@ -159,7 +234,9 @@ jobs:
           path: |
             build/screenshots/
             build/xcodebuild_test.log
+            build/xcodebuild_ipad_test.log
           if-no-files-found: warn
+
 
   cadence-health-check:
     name: App Store Cadence Health Audit (Scheduled Read-Only)
@@ -271,7 +348,7 @@ jobs:
       - name: Select Latest Compatible Xcode
         run: |
           ls -d /Applications/Xcode*.app || true
-          BEST=$(python3 - <<'PYX'
+          python3 - <<'PYX' > "$RUNNER_TEMP/xcode_dev_dir.txt"
           import glob, json, os, subprocess
           runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "runtimes", "-j"])).get("runtimes", [])
           avail_ios = {r.get("version", "") for r in runtimes if r.get("isAvailable") and r.get("platform") == "iOS"}
@@ -287,7 +364,7 @@ jobs:
                   raise SystemExit(0)
           print(os.path.join(cands[0], "Contents/Developer") if cands else "/Applications/Xcode.app/Contents/Developer")
           PYX
-          )
+          BEST="$(cat "$RUNNER_TEMP/xcode_dev_dir.txt")"
           sudo xcode-select -s "$BEST"
           xcodebuild -version
           xcrun --sdk iphonesimulator --show-sdk-version

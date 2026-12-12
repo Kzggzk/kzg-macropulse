@@ -9,6 +9,10 @@ public struct StressLabView: View {
     @State private var isShowingSaveComposer: Bool = false
     @State private var customScenarioName: String = ""
     @State private var isMixExpanded: Bool = false
+    @State private var isProVariablesExpanded: Bool = false
+    @State private var selectedTransmissionStage: Int = 0
+    @State private var impulseCategoryFilter: AssetCategory? = nil
+    @State private var compareCategoryFilter: AssetCategory? = nil
 
     public init(viewModel: MacroPulseViewModel) {
         self.viewModel = viewModel
@@ -54,6 +58,7 @@ public struct StressLabView: View {
                                     }
                                     .frame(maxWidth: .infinity)
                                 }
+                                historicalAnalogTransmissionCard
                                 HStack(alignment: .top, spacing: 16) {
                                     impulseBarChartCard
                                         .frame(maxWidth: .infinity)
@@ -63,6 +68,7 @@ public struct StressLabView: View {
                             } else {
                                 shockSlidersCard
                                 regimeTransitionCard
+                                historicalAnalogTransmissionCard
                                 impulseBarChartCard
                                 educationalMixSimulatorCard
                                 correlationMatrixCard
@@ -476,6 +482,7 @@ public struct StressLabView: View {
                             .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                             .monospacedDigit()
                             .foregroundStyle(stressDelta == 0 ? ObsidianTheme.textSecondary : (stressDelta > 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald))
+                            .contentTransition(.numericText())
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
                             .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
@@ -484,6 +491,7 @@ public struct StressLabView: View {
                             .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                             .monospacedDigit()
                             .foregroundStyle(liqDelta == 0 ? ObsidianTheme.textSecondary : (liqDelta > 0 ? ObsidianTheme.emerald : ObsidianTheme.champagne))
+                            .contentTransition(.numericText())
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
                             .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
@@ -598,10 +606,13 @@ public struct StressLabView: View {
             HStack(spacing: 8) {
                 Text("\(l10n.isChinese ? "压力" : "STR") \(stressVal)")
                     .foregroundStyle(stressVal >= 58 ? ObsidianTheme.crimson : ObsidianTheme.textSecondary)
+                    .contentTransition(.numericText())
                 Text("\(l10n.isChinese ? "流动" : "LIQ") \(liqVal)")
                     .foregroundStyle(ObsidianTheme.textSecondary)
+                    .contentTransition(.numericText())
                 Text("\(l10n.isChinese ? "增长" : "GRW") \(String(format: "%+d", growthVal))")
                     .foregroundStyle(ObsidianTheme.textMuted)
+                    .contentTransition(.numericText())
             }
             .font(.system(size: 9, weight: .medium, design: .monospaced))
             .monospacedDigit()
@@ -613,7 +624,11 @@ public struct StressLabView: View {
     }
 
     private func comparisonDivergenceChartCard(comparison: ScenarioComparisonResult) -> some View {
-        let deltas = comparison.assetDeltas
+        let allDeltas = comparison.assetDeltas
+        let deltas: [AssetComparisonDelta] = {
+            guard let filter = compareCategoryFilter else { return allDeltas }
+            return allDeltas.filter { $0.asset.category == filter }
+        }()
         let maxAbsImpact = max(
             deltas.flatMap { [abs($0.impactA), abs($0.impactB)] }.max() ?? 1.0,
             2.5
@@ -633,12 +648,19 @@ public struct StressLabView: View {
                         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.champagne)
+                        .contentTransition(.numericText())
                 }
 
                 Text(l10n.compareDivergenceSubtitle)
                     .font(.system(size: 10.5, weight: .regular))
                     .foregroundStyle(ObsidianTheme.textSecondary)
             }
+
+            stressCategoryFilterBar(
+                selected: $compareCategoryFilter,
+                totalCount: allDeltas.count,
+                idPrefix: "compare_cat"
+            )
 
             // Compact Color Legend + Column Headers
             HStack(spacing: 10) {
@@ -696,8 +718,8 @@ public struct StressLabView: View {
                     .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(width: 46, alignment: .leading)
+                    .minimumScaleFactor(0.76)
+                    .frame(width: 50, alignment: .leading)
 
                 // Dual Diverging Bars (Scenario A Champagne + Scenario B Ice Cyan)
                 VStack(spacing: 5) {
@@ -719,6 +741,7 @@ public struct StressLabView: View {
                     .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.deltaColor(item.spreadBMinusA))
+                    .contentTransition(.numericText())
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .frame(width: 52, alignment: .trailing)
@@ -1016,6 +1039,7 @@ public struct StressLabView: View {
                 .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                 .monospacedDigit()
                 .foregroundStyle(strDelta > 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald)
+                .contentTransition(.numericText())
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
 
@@ -1028,6 +1052,7 @@ public struct StressLabView: View {
                     .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(liqDelta > 0 ? ObsidianTheme.emerald : ObsidianTheme.champagne)
+                    .contentTransition(.numericText())
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 }
@@ -1038,6 +1063,7 @@ public struct StressLabView: View {
                     .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.deltaColor(mixPct))
+                    .contentTransition(.numericText())
                     .lineLimit(1)
             }
         }
@@ -1053,8 +1079,21 @@ public struct StressLabView: View {
         .accessibilityIdentifier("stress_live_shift_strip")
     }
 
+    private var proShockActiveSummary: String? {
+        var parts: [String] = []
+        if abs(viewModel.shocks.creditShockBps) >= 1.0 {
+            parts.append("HY \(MacroFormatting.signedBps(viewModel.shocks.creditShockBps, decimals: 0))")
+        }
+        if abs(viewModel.shocks.fxCarryShockPercent) >= 0.1 {
+            parts.append("JPY \(MacroFormatting.signedPercent(viewModel.shocks.fxCarryShockPercent, decimals: 1))")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     private var shockSlidersCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let hasProShocks = viewModel.shocks.hasProShocks
+
+        return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 8) {
                 Text(l10n.shockControlsTitle)
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
@@ -1208,6 +1247,104 @@ public struct StressLabView: View {
                 hint: l10n.a11ySliderHint,
                 identifier: "slider_dxy_shock"
             )
+
+            HairlineDivider()
+
+            // Expandable Pro Variables (+2: Credit Spread & Yen Carry) Drawer
+            Button {
+                HapticsManager.shared.playSelection()
+                withAnimation(ObsidianTheme.horologySpring) {
+                    isProVariablesExpanded.toggle()
+                }
+            } label: {
+                HStack(alignment: .center, spacing: 8) {
+                    Image(systemName: "dial.medium")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+
+                    VStack(alignment: .leading, spacing: 2.5) {
+                        Text(l10n.stressProVariablesToggle)
+                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .tracking(0.4)
+                            .foregroundStyle(ObsidianTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.76)
+
+                        if let proSummary = proShockActiveSummary, !isProVariablesExpanded {
+                            Text(proSummary)
+                                .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(ObsidianTheme.champagne)
+                                .contentTransition(.numericText())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.78)
+                        }
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Image(systemName: isProVariablesExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(isProVariablesExpanded || hasProShocks ? ObsidianTheme.champagne : ObsidianTheme.textSecondary)
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 9)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(ObsidianTheme.anodizedSlate)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(
+                            (isProVariablesExpanded || hasProShocks) ? ObsidianTheme.champagneHairline : ObsidianTheme.hairline,
+                            lineWidth: 0.6
+                        )
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(NoDimPillButtonStyle())
+            .accessibilityIdentifier("stress_pro_vars_toggle")
+
+            if isProVariablesExpanded {
+                VStack(alignment: .leading, spacing: 14) {
+                    // 5. High-Yield Credit Spread Shock (-100 ... +250 bps)
+                    ShockFaderRow(
+                        title: l10n.stressCreditSpreadLabel,
+                        valueLabel: MacroFormatting.signedBps(viewModel.shocks.creditShockBps, decimals: 0),
+                        minLabel: "-100 bps",
+                        maxLabel: "+250 bps",
+                        value: Binding(
+                            get: { viewModel.shocks.creditShockBps },
+                            set: { viewModel.setCreditShock($0) }
+                        ),
+                        range: -100...250,
+                        step: 5,
+                        hint: l10n.a11ySliderHint,
+                        identifier: "slider_credit_shock"
+                    )
+
+                    HairlineDivider()
+
+                    // 6. Yen Carry Unwind Shock (-10% ... +10%, negative = JPY surge / carry unwind)
+                    ShockFaderRow(
+                        title: l10n.stressFxCarryLabel,
+                        valueLabel: MacroFormatting.signedPercent(viewModel.shocks.fxCarryShockPercent, decimals: 1),
+                        minLabel: "-10%",
+                        maxLabel: "+10%",
+                        value: Binding(
+                            get: { viewModel.shocks.fxCarryShockPercent },
+                            set: { viewModel.setFxCarryShock($0) }
+                        ),
+                        range: -10...10,
+                        step: 0.5,
+                        hint: l10n.a11ySliderHint,
+                        identifier: "slider_fx_carry_shock",
+                        invertPolarity: true
+                    )
+                }
+                .padding(.top, 2)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
         .obsidianCard(padding: 18, cornerRadius: 22, background: ObsidianTheme.milledGraphite)
     }
@@ -1329,11 +1466,13 @@ public struct StressLabView: View {
                     .font(.system(size: 16, weight: .semibold, design: .default))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textPrimary)
+                    .contentTransition(.numericText())
                 if delta != 0 {
                     Text(String(format: "%+d", delta))
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(deltaColor)
+                        .contentTransition(.numericText())
                 }
             }
             .lineLimit(1)
@@ -1343,13 +1482,611 @@ public struct StressLabView: View {
         .padding(.horizontal, 8)
     }
 
-    // MARK: - Diverging Horizontal BarMark Impulse Chart (16 Benchmarks, Zero Overlap)
+    // MARK: - v1.04 Historical Analog Radar, 3-Hop Causal Transmission Chain & Tilt Solutions
+
+    private var historicalAnalogTransmissionCard: some View {
+        let topAnalogs = Array(viewModel.historicalAnalogs.prefix(3))
+        let chain = viewModel.transmissionChain
+        let activeNode = chain.first(where: { $0.stageIndex == selectedTransmissionStage }) ?? chain.first
+        let solutions = viewModel.portfolioTiltSolutions
+
+        return VStack(alignment: .leading, spacing: 16) {
+            // TOP STRIP — Historical Analog Radar (Top 3 Matched Episodes)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 6) {
+                    Image(systemName: "scope")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                    Text(l10n.analogRadarTitle)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(0.95)
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.80)
+                    Spacer(minLength: 4)
+                    Text(l10n.isChinese ? "历史映射 TOP 3" : "TOP 3 MATCHES")
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(ObsidianTheme.champagne.opacity(0.11), in: Capsule(style: .continuous))
+                        .fixedSize()
+                }
+
+                if horizontalSizeClass == .regular {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(topAnalogs) { analog in
+                            historicalAnalogCard(analog: analog)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: 11) {
+                            ForEach(topAnalogs) { analog in
+                                historicalAnalogCard(analog: analog)
+                                    .frame(width: 248)
+                            }
+                        }
+                        .padding(.vertical, 1)
+                    }
+                }
+            }
+
+            HairlineDivider()
+
+            // MIDDLE STRIP — Interactive 3-Hop Causal Transmission Chain (Trigger -> Channel -> Asset Impact)
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .center, spacing: 6) {
+                        Image(systemName: "arrow.triangle.branch")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(ObsidianTheme.champagne)
+                        Text(l10n.transmissionChainTitle)
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .tracking(0.95)
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.80)
+                        Spacer(minLength: 4)
+                    }
+
+                    Text(l10n.transmissionTapNodeHint)
+                        .font(.system(size: 10.5, weight: .regular))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                HStack(alignment: .center, spacing: 0) {
+                    ForEach(Array(chain.enumerated()), id: \.element.id) { idx, node in
+                        if idx > 0 {
+                            goldenConduitConnector
+                        }
+                        transmissionNodeButton(
+                            node: node,
+                            isSelected: activeNode?.stageIndex == node.stageIndex
+                        )
+                    }
+                }
+
+                if let node = activeNode {
+                    expandedTransmissionDetailPanel(node: node)
+                        .transition(.opacity)
+                }
+            }
+
+            HairlineDivider()
+
+            // BOTTOM STRIP — 3 Actionable Educational Mix Tilt Solutions
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 6) {
+                    Image(systemName: "chart.pie.fill")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                    Text(l10n.tiltSolutionsTitle)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .tracking(0.95)
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.80)
+                    Spacer(minLength: 4)
+                }
+
+                if horizontalSizeClass == .regular {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(solutions) { solution in
+                            portfolioTiltSolutionCard(solution: solution)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                } else {
+                    VStack(spacing: 10) {
+                        ForEach(solutions) { solution in
+                            portfolioTiltSolutionCard(solution: solution)
+                        }
+                    }
+                }
+            }
+        }
+        .obsidianCard(
+            padding: 18,
+            cornerRadius: 22,
+            accentBorder: ObsidianTheme.champagneHairline,
+            background: ObsidianTheme.milledGraphite
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stress_analog_transmission_card")
+    }
+
+    private func historicalAnalogCard(analog: HistoricalAnalogMatch) -> some View {
+        let regimeColor = ObsidianTheme.regimeColor(analog.regime)
+        let matchTint: Color = analog.matchPercent >= 75
+            ? ObsidianTheme.emerald
+            : (analog.matchPercent >= 50 ? ObsidianTheme.champagne : ObsidianTheme.textSecondary)
+        let winnersText = analog.keyWinners.prefix(2).map(\.shortTicker).joined(separator: ", ")
+        let losersText = analog.keyLosers.prefix(2).map(\.shortTicker).joined(separator: ", ")
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 6) {
+                Text(analog.yearLabel)
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2.5)
+                    .background(ObsidianTheme.champagne.opacity(0.12), in: Capsule(style: .continuous))
+                    .fixedSize()
+
+                Spacer(minLength: 4)
+
+                Text("\(analog.matchPercent)% \(l10n.analogMatchBadge)")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(matchTint)
+                    .contentTransition(.numericText())
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2.5)
+                    .background(matchTint.opacity(0.12), in: Capsule(style: .continuous))
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+
+            Text(analog.title(isChinese: l10n.isChinese))
+                .font(.system(size: 13.5, weight: .semibold, design: .default))
+                .tracking(-0.2)
+                .foregroundStyle(ObsidianTheme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.80)
+
+            HStack(spacing: 4.5) {
+                Circle()
+                    .fill(regimeColor)
+                    .frame(width: 5, height: 5)
+                Text(l10n.regimeShortTag(analog.regime))
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(regimeColor)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2.5)
+            .background(regimeColor.opacity(0.11), in: Capsule(style: .continuous))
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(regimeColor.opacity(0.24), lineWidth: 0.5)
+            )
+
+            Text(analog.lesson(isChinese: l10n.isChinese))
+                .font(.system(size: 11.5, weight: .regular))
+                .lineSpacing(2)
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !winnersText.isEmpty || !losersText.isEmpty {
+                HStack(spacing: 6) {
+                    if !winnersText.isEmpty {
+                        Text("▲ \(winnersText)")
+                            .foregroundStyle(ObsidianTheme.emerald)
+                    }
+                    if !losersText.isEmpty {
+                        Text("▼ \(losersText)")
+                            .foregroundStyle(ObsidianTheme.crimson)
+                    }
+                }
+                .font(.system(size: 8.8, weight: .semibold, design: .monospaced))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            }
+
+            Button {
+                viewModel.applyHistoricalAnalog(analog)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.down.circle.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(l10n.analogApplyButton)
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.80)
+                }
+                .foregroundStyle(ObsidianTheme.champagneInk)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+            }
+            .buttonStyle(NoDimPillButtonStyle())
+            .accessibilityIdentifier("analog_load_\(analog.id)")
+        }
+        .padding(13)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(ObsidianTheme.anodizedSlate)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.6)
+        )
+    }
+
+    private var goldenConduitConnector: some View {
+        HStack(spacing: 0) {
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        colors: [ObsidianTheme.champagne.opacity(0.42), ObsidianTheme.champagne],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .frame(height: 1.4)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 7.5, weight: .bold))
+                .foregroundStyle(ObsidianTheme.champagne)
+                .padding(.leading, -2)
+        }
+        .frame(width: horizontalSizeClass == .regular ? 28 : 16)
+    }
+
+    private func stageBadgeLabel(for stageIndex: Int) -> String {
+        switch stageIndex {
+        case 0:
+            return l10n.isChinese ? "01 触发" : "01 TRIGGER"
+        case 1:
+            return l10n.isChinese ? "02 传导" : "02 CHANNEL"
+        default:
+            return l10n.isChinese ? "03 落点" : "03 IMPACT"
+        }
+    }
+
+    private func transmissionNodeButton(
+        node: TransmissionNode,
+        isSelected: Bool
+    ) -> some View {
+        Button {
+            HapticsManager.shared.playSelection()
+            withAnimation(ObsidianTheme.horologySpring) {
+                selectedTransmissionStage = node.stageIndex
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(isSelected ? ObsidianTheme.champagne : ObsidianTheme.textMuted.opacity(0.65))
+                        .frame(width: 4.5, height: 4.5)
+                    Text(stageBadgeLabel(for: node.stageIndex))
+                        .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                        .tracking(0.35)
+                        .foregroundStyle(isSelected ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                }
+
+                Text(node.title(isChinese: l10n.isChinese))
+                    .font(.system(size: 11, weight: .semibold, design: .default))
+                    .foregroundStyle(isSelected ? ObsidianTheme.textPrimary : ObsidianTheme.textSecondary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.78)
+                    .frame(minHeight: 28, alignment: .topLeading)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 8.5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(isSelected ? ObsidianTheme.anodizedSlate : ObsidianTheme.bgDeep.opacity(0.55))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? ObsidianTheme.champagne : ObsidianTheme.hairline,
+                        lineWidth: isSelected ? 1.05 : 0.6
+                    )
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("transmission_node_\(node.stageIndex)")
+    }
+
+    private func expandedTransmissionDetailPanel(node: TransmissionNode) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Text(stageBadgeLabel(for: node.stageIndex))
+                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.champagneInk)
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 2)
+                    .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+                    .fixedSize()
+
+                Text(node.title(isChinese: l10n.isChinese))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.80)
+
+                Spacer(minLength: 4)
+            }
+
+            Text(node.detail(isChinese: l10n.isChinese))
+                .font(.system(size: 12, weight: .regular))
+                .lineSpacing(2.6)
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !node.linkedAssets.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        ForEach(node.linkedAssets) { asset in
+                            transmissionLinkedAssetPill(asset: asset)
+                        }
+                    }
+                    .padding(.vertical, 1)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(ObsidianTheme.anodizedSlate)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.6)
+        )
+    }
+
+    private func transmissionLinkedAssetPill(asset: MacroAssetID) -> some View {
+        let simulatedMove = sim.impulses.first(where: { $0.asset == asset })
+        let moveText: String
+        let moveColor: Color
+        if !viewModel.shocks.isNeutral, let impulse = simulatedMove {
+            moveText = impulseAnnotation(for: impulse)
+            moveColor = ObsidianTheme.deltaColor(impulse.projectedReturnPercent)
+        } else {
+            let liveQuote = viewModel.quote(for: asset)
+            moveText = MacroFormatting.primaryDelta(for: liveQuote)
+            moveColor = ObsidianTheme.deltaColor(liveQuote.change1D)
+        }
+
+        return Button {
+            viewModel.selectAsset(asset)
+        } label: {
+            HStack(spacing: 5) {
+                Text(asset.shortTicker)
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                Text(moveText)
+                    .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(moveColor)
+                    .contentTransition(.numericText())
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5.5)
+            .background(ObsidianTheme.milledGraphite, in: Capsule(style: .continuous))
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.55)
+            )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityIdentifier("transmission_asset_\(asset.shortTicker)")
+    }
+
+    private func isMixMatching(_ current: EducationalAssetMix, _ candidate: EducationalAssetMix) -> Bool {
+        let lhs = current.normalized()
+        let rhs = candidate.normalized()
+        return abs(lhs.equitiesTech - rhs.equitiesTech) < 0.75
+            && abs(lhs.goldCommodities - rhs.goldCommodities) < 0.75
+            && abs(lhs.treasuriesCash - rhs.treasuriesCash) < 0.75
+            && abs(lhs.digitalAssets - rhs.digitalAssets) < 0.75
+    }
+
+    private func portfolioTiltSolutionCard(solution: PortfolioTiltSolution) -> some View {
+        let isApplied = isMixMatching(viewModel.educationalMix, solution.suggestedMix)
+        let mixNorm = solution.suggestedMix.normalized()
+        let delta = solution.improvementVsCurrentPercent
+        let deltaTint: Color = abs(delta) < 0.05
+            ? ObsidianTheme.textMuted
+            : (delta > 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson)
+
+        let allocText = l10n.isChinese
+            ? "权益 \(Int(mixNorm.equitiesTech.rounded()))% · 黄金 \(Int(mixNorm.goldCommodities.rounded()))% · 美债 \(Int(mixNorm.treasuriesCash.rounded()))% · 数字 \(Int(mixNorm.digitalAssets.rounded()))%"
+            : "EQ \(Int(mixNorm.equitiesTech.rounded()))% · GLD \(Int(mixNorm.goldCommodities.rounded()))% · BND \(Int(mixNorm.treasuriesCash.rounded()))% · DIG \(Int(mixNorm.digitalAssets.rounded()))%"
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(solution.style(isChinese: l10n.isChinese))
+                    .font(.system(size: 13, weight: .semibold, design: .default))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+
+                Spacer(minLength: 4)
+
+                Text(MacroFormatting.signedPercent(solution.projectedImpactPercent, decimals: 1))
+                    .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.deltaColor(solution.projectedImpactPercent))
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .fixedSize()
+
+                Text("Δ \(MacroFormatting.signedPercent(delta, decimals: 1))")
+                    .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(deltaTint)
+                    .contentTransition(.numericText())
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 2)
+                    .background(deltaTint.opacity(0.11), in: Capsule(style: .continuous))
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+
+            Text(allocText)
+                .font(.system(size: 9.2, weight: .medium, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(ObsidianTheme.champagne)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+
+            Text(solution.rationale(isChinese: l10n.isChinese))
+                .font(.system(size: 11.2, weight: .regular))
+                .lineSpacing(2)
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack {
+                Spacer(minLength: 0)
+                Button {
+                    viewModel.applyEducationalMixSolution(solution)
+                } label: {
+                    HStack(spacing: 4.5) {
+                        Image(systemName: isApplied ? "checkmark.circle.fill" : "slider.horizontal.3")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text(l10n.tiltApplyMixButton)
+                            .font(.system(size: 9.8, weight: .bold, design: .monospaced))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(isApplied ? ObsidianTheme.champagne : ObsidianTheme.champagneInk)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6.5)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(isApplied ? ObsidianTheme.champagne.opacity(0.14) : ObsidianTheme.champagne)
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(ObsidianTheme.champagne, lineWidth: isApplied ? 0.75 : 0.0)
+                    )
+                    .fixedSize()
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityIdentifier("tilt_apply_\(solution.id)")
+            }
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(ObsidianTheme.anodizedSlate)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .strokeBorder(
+                    isApplied ? ObsidianTheme.champagne : ObsidianTheme.hairline,
+                    lineWidth: isApplied ? 0.9 : 0.55
+                )
+        )
+    }
+
+    // MARK: - Compact 7-Category Filter Bar (All / Rates / Credit / FX / Vol / Cmdty / Equities / Crypto)
+
+    private func stressCategoryFilterBar(
+        selected: Binding<AssetCategory?>,
+        totalCount: Int,
+        idPrefix: String
+    ) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                stressCategoryChip(
+                    title: "\(l10n.filterAll) (\(totalCount))",
+                    isSelected: selected.wrappedValue == nil,
+                    identifier: "\(idPrefix)_all"
+                ) {
+                    HapticsManager.shared.playSelection()
+                    withAnimation(ObsidianTheme.horologySpring) {
+                        selected.wrappedValue = nil
+                    }
+                }
+
+                ForEach(AssetCategory.allCases) { category in
+                    stressCategoryChip(
+                        title: l10n.categoryTitle(category),
+                        isSelected: selected.wrappedValue == category,
+                        identifier: "\(idPrefix)_\(category.rawValue)"
+                    ) {
+                        HapticsManager.shared.playSelection()
+                        withAnimation(ObsidianTheme.horologySpring) {
+                            selected.wrappedValue = (selected.wrappedValue == category) ? nil : category
+                        }
+                    }
+                }
+            }
+            .padding(.vertical, 1)
+        }
+    }
+
+    private func stressCategoryChip(
+        title: String,
+        isSelected: Bool,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 9.8, weight: isSelected ? .bold : .medium, design: .monospaced))
+                .tracking(0.3)
+                .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5.5)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(isSelected ? ObsidianTheme.champagne : ObsidianTheme.anodizedSlate)
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(isSelected ? ObsidianTheme.champagne : ObsidianTheme.hairline, lineWidth: 0.5)
+                )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: - Diverging Horizontal BarMark Impulse Chart (24 Benchmarks, Category Filtered, Zero Overlap)
 
     private var impulseBarChartCard: some View {
-        let sorted = sim.impulsesSortedByReturn
+        let allSorted = sim.impulsesSortedByReturn
+        let sorted: [AssetImpulseResult] = {
+            guard let filter = impulseCategoryFilter else { return allSorted }
+            return allSorted.filter { $0.asset.category == filter }
+        }()
         let maxAbs = sorted.map { abs($0.projectedReturnPercent) }.max() ?? 0.0
         let axisBound = max(8.0, ceil(maxAbs * 1.52))
-        let chartHeight = CGFloat(max(sorted.count, 10) * 29 + 18)
+        let chartHeight = CGFloat(max(sorted.count, 4) * 28 + 22)
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -1357,12 +2094,21 @@ public struct StressLabView: View {
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .tracking(1.0)
                     .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.80)
                 Spacer(minLength: 4)
                 Text("\(sorted.count) \(l10n.benchmarksLabel)")
                     .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.champagne)
+                    .contentTransition(.numericText())
             }
+
+            stressCategoryFilterBar(
+                selected: $impulseCategoryFilter,
+                totalCount: allSorted.count,
+                idPrefix: "impulse_cat"
+            )
 
             if let headline = sim.impactHeadline(isChinese: l10n.isChinese) {
                 HStack(spacing: 7) {
@@ -1427,7 +2173,7 @@ public struct StressLabView: View {
                 }
             }
             .chartYAxis {
-                AxisMarks(position: .leading) { _ in
+                AxisMarks(position: .leading, values: sorted.map(\.asset.shortTicker)) { _ in
                     AxisValueLabel()
                         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.textPrimary)
@@ -1663,10 +2409,12 @@ public struct StressLabView: View {
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textPrimary)
+                    .contentTransition(.numericText())
                 Text("(\(MacroFormatting.signedPercent(contribution, decimals: 1)))")
                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.deltaColor(contribution))
+                    .contentTransition(.numericText())
                     .frame(minWidth: 50, alignment: .trailing)
             }
 
@@ -1854,12 +2602,14 @@ private struct ShockFaderRow: View {
     let step: Double
     let hint: String
     let identifier: String
+    var invertPolarity: Bool = false
 
     private var valueInk: Color {
         if abs(value) < 1e-6 {
             return ObsidianTheme.textSecondary
         }
-        return value > 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald
+        let isStressDirection = invertPolarity ? (value < 0) : (value > 0)
+        return isStressDirection ? ObsidianTheme.crimson : ObsidianTheme.emerald
     }
 
     var body: some View {

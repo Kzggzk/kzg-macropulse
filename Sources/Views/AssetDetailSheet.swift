@@ -7,6 +7,7 @@ public struct AssetDetailSheet: View {
     @ObservedObject var viewModel: MacroPulseViewModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var selectedTimeframe: ChartTimeframe = .oneMonth
     @State private var loadedHistory: [PricePoint] = []
@@ -225,22 +226,30 @@ public struct AssetDetailSheet: View {
         NavigationStack {
             ScrollViewReader { scrollProxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 18) {
                         Color.clear
                             .frame(height: 0)
                             .id("asset_detail_top")
+                        if let previousAsset = viewModel.assetNavigationStack.last {
+                            peerBreadcrumbBackPill(previousAsset: previousAsset)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
                         heroPriceHeader
                         interactiveChartCard
+                        statisticalExtremesRibbon
+                        macroSensitivityCard
+                        peerCorrelationWebSection
+                        regimePlaybookCard
+                        macroDriverCard
                         thirtyDayRangeCard
                         unifiedMetricsLedger
-                        macroDriverCard
-                        regimePlaybookCard
                         stressDriverCTAButton
-                        correlatedPeersSection
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 10)
                     .padding(.bottom, 42)
+                    .frame(maxWidth: horizontalSizeClass == .regular ? 780 : .infinity)
+                    .frame(maxWidth: .infinity)
                 }
                 .background(ObsidianTheme.bgDeep.ignoresSafeArea())
                 .onChange(of: asset) { _, _ in
@@ -301,6 +310,53 @@ public struct AssetDetailSheet: View {
             loadedHistory = result.points
             isSeriesLive = result.isLive
             isLoadingSeries = false
+        }
+    }
+
+    // MARK: - v1.04 Recursive Asset Breadcrumb Back Pill
+
+    private func peerBreadcrumbBackPill(previousAsset: MacroAssetID) -> some View {
+        let depth = viewModel.assetNavigationStack.count
+        return HStack(spacing: 8) {
+            Button {
+                viewModel.popPeerAsset()
+            } label: {
+                HStack(spacing: 5.5) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 10, weight: .bold))
+                    Text("\(l10n.detailBackToPrevAsset) \(previousAsset.shortTicker)")
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .lineLimit(1)
+                    if depth > 1 {
+                        Text("· \(depth)")
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .opacity(0.75)
+                    }
+                }
+                .foregroundStyle(ObsidianTheme.champagne)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(ObsidianTheme.champagne.opacity(0.11), in: Capsule(style: .continuous))
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.6)
+                )
+            }
+            .buttonStyle(NoDimPillButtonStyle())
+            .accessibilityLabel("\(l10n.detailBackToPrevAsset) \(l10n.assetName(previousAsset))")
+            .accessibilityIdentifier("asset_detail_back_peer")
+
+            Spacer(minLength: 4)
+
+            if depth > 1 {
+                let trailText = viewModel.assetNavigationStack.suffix(2).map(\.shortTicker).joined(separator: " › ")
+                Text("\(trailText) › \(asset.shortTicker)")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+            }
         }
     }
 
@@ -1128,58 +1184,376 @@ public struct AssetDetailSheet: View {
         .accessibilityIdentifier("asset_stress_driver_button")
     }
 
-    // MARK: - Unified Correlated Peers Ledger Strip
+    // MARK: - v1.04 Statistical Extremes Ribbon (RSI-14, 30D Z-Score, Annualized Vol)
 
-    private var correlatedPeersSection: some View {
-        let peers = asset.correlatedPeers
+    private var statisticalExtremesRibbon: some View {
+        let rsi = TechnicalIndicators.relativeStrengthIndex(points: activeHistory, period: 14)
+        let zScore = TechnicalIndicators.zScore30D(points: quote.history, spotPrice: quote.price)
+        let annVol = TechnicalIndicators.annualizedVolatilityPercent(points: activeHistory)
+
+        let rsiColor: Color = {
+            if rsi >= 70.0 { return ObsidianTheme.crimson }
+            if rsi <= 30.0 { return ObsidianTheme.emerald }
+            return ObsidianTheme.champagne
+        }()
+        let rsiTag: String = {
+            if rsi >= 70.0 { return l10n.detailRsiOverbought }
+            if rsi <= 30.0 { return l10n.detailRsiOversold }
+            return l10n.detailRsiNeutral
+        }()
+
+        let zColor: Color = {
+            if abs(zScore) < 1.5 { return ObsidianTheme.textPrimary }
+            let isStretchedUp = zScore > 0
+            if asset.isTighteningIndicator {
+                return isStretchedUp ? ObsidianTheme.crimson : ObsidianTheme.emerald
+            }
+            return isStretchedUp ? ObsidianTheme.emerald : ObsidianTheme.crimson
+        }()
+        let zTag: String = abs(zScore) >= 1.5
+            ? (l10n.isChinese ? "统计偏离极值" : "Extreme Band")
+            : (l10n.isChinese ? "常态分布区间" : "Normal Band")
+
+        let volColor: Color = {
+            if annVol >= 30.0 { return ObsidianTheme.crimson }
+            if annVol >= 15.0 { return ObsidianTheme.champagne }
+            return ObsidianTheme.emerald
+        }()
+        let volTag: String = l10n.isChinese ? "252日年化" : "252D Ann."
+
         return VStack(alignment: .leading, spacing: 10) {
-            Text(l10n.correlatedPeersTitle)
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+            Text(l10n.detailStatExtremesTitle)
+                .font(ObsidianTypography.monographEyebrow)
                 .tracking(1.0)
-                .foregroundStyle(ObsidianTheme.textSecondary)
+                .foregroundStyle(ObsidianTheme.champagne)
+                .lineLimit(1)
+                .minimumScaleFactor(0.84)
 
             HStack(spacing: 0) {
-                ForEach(Array(peers.enumerated()), id: \.element.id) { idx, peer in
-                    if idx > 0 {
-                        HairlineDivider(axis: .vertical)
-                            .padding(.vertical, 4)
-                    }
-                    let peerQuote = viewModel.quote(for: peer)
-                    let peerColor = ObsidianTheme.deltaColor(peerQuote.change1D)
-                    Button {
-                        viewModel.selectAsset(peer)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(peer.shortTicker)
-                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(ObsidianTheme.textPrimary)
-                            Text(MacroFormatting.price(peerQuote.price, asset: peer, compact: true))
-                                .font(.system(size: 13.5, weight: .medium, design: .default))
-                                .monospacedDigit()
-                                .foregroundStyle(ObsidianTheme.textSecondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                            Text(MacroFormatting.primaryDelta(for: peerQuote))
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                .monospacedDigit()
-                                .foregroundStyle(peerColor)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 12)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
+                statExtremeCell(
+                    label: l10n.detailRsiLabel,
+                    value: String(format: "%.1f", rsi),
+                    subtitle: rsiTag,
+                    color: rsiColor
+                )
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 4)
+                statExtremeCell(
+                    label: l10n.detailZScoreLabel,
+                    value: String(format: "%+.2fσ", zScore),
+                    subtitle: zTag,
+                    color: zColor
+                )
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 4)
+                statExtremeCell(
+                    label: l10n.detailAnnVolLabel,
+                    value: String(format: "%.1f%%", annVol),
+                    subtitle: volTag,
+                    color: volColor
+                )
             }
             .fixedSize(horizontal: false, vertical: true)
-            .obsidianCard(padding: 2, cornerRadius: 18, background: ObsidianTheme.milledGraphite)
         }
+        .obsidianCard(padding: 15, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("asset_stat_extremes")
+    }
+
+    private func statExtremeCell(label: String, value: String, subtitle: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                .tracking(0.55)
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+
+            Text(value)
+                .font(.system(size: 20, weight: .semibold, design: .default))
+                .tracking(-0.45)
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+                .contentTransition(.numericText())
+
+            Text(subtitle)
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .foregroundStyle(color.opacity(0.88))
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 2)
+    }
+
+    // MARK: - v1.04 Interactive Macro Sensitivity Card ("What Moves <Ticker>?")
+
+    private var macroSensitivityCard: some View {
+        let sensitivities = StressEngine.singleFactorSensitivity(for: asset)
+        let maxAbs = max(sensitivities.map { abs($0.estimatedMovePercent) }.max() ?? 1.0, 1.0)
+        let titleQuestion = l10n.isChinese
+            ? "什么驱动 \(asset.shortTicker)？"
+            : "What Moves \(asset.shortTicker)?"
+
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2.5) {
+                    Text(l10n.detailMacroSensitivityTitle)
+                        .font(ObsidianTypography.monographEyebrow)
+                        .tracking(1.0)
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
+
+                    Text(titleQuestion)
+                        .font(ObsidianTypography.editorialSubhead)
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
+                }
+
+                Spacer(minLength: 4)
+
+                Image(systemName: "waveform.path.ecg")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+            }
+
+            Text(l10n.detailMacroSensitivityHint)
+                .font(.system(size: 10, weight: .regular))
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(spacing: 0) {
+                ForEach(Array(sensitivities.enumerated()), id: \.element.id) { idx, item in
+                    if idx > 0 {
+                        HairlineDivider()
+                            .padding(.vertical, 7)
+                    }
+                    macroSensitivityRow(item: item, maxAbs: maxAbs)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("asset_macro_sensitivity")
+    }
+
+    private func macroSensitivityRow(item: MacroFactorSensitivity, maxAbs: Double) -> some View {
+        let move = item.estimatedMovePercent
+        let barColor = ObsidianTheme.deltaColor(move)
+        let frac = min(max(abs(move) / maxAbs, 0.05), 1.0)
+        let factorTitle = l10n.isChinese ? item.factorZH : item.factorEN
+
+        return Button {
+            viewModel.applyFactorSensitivityShock(item, for: asset)
+            dismiss()
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center, spacing: 7) {
+                    Text(factorTitle)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.80)
+
+                    Text(item.shockBadge)
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 2)
+                        .background(ObsidianTheme.champagne.opacity(0.11), in: Capsule(style: .continuous))
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
+                        )
+
+                    Spacer(minLength: 4)
+
+                    Text(MacroFormatting.signedPercent(move, decimals: 1))
+                        .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(barColor)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .contentTransition(.numericText())
+
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                }
+
+                GeometryReader { geo in
+                    let totalW = max(geo.size.width, 20)
+                    let halfW = totalW * 0.5
+                    let barW = max(halfW * CGFloat(frac), 3)
+                    let offsetX = move >= 0 ? halfW : (halfW - barW)
+
+                    ZStack(alignment: .leading) {
+                        Capsule(style: .continuous)
+                            .fill(ObsidianTheme.anodizedSlate)
+                        Capsule(style: .continuous)
+                            .fill(barColor)
+                            .frame(width: barW)
+                            .offset(x: offsetX)
+                        Rectangle()
+                            .fill(ObsidianTheme.hairlineStrong)
+                            .frame(width: 0.75, height: 6)
+                            .offset(x: halfW - 0.375)
+                    }
+                }
+                .frame(height: 3.5)
+            }
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(factorTitle) \(item.shockBadge), \(MacroFormatting.signedPercent(move, decimals: 1))")
+        .accessibilityIdentifier("asset_sensitivity_\(item.id)")
+    }
+
+    // MARK: - v1.04 Interactive Peer Correlation Web (Recursive Rabbit-Hole Explorer)
+
+    private var peerCorrelationWebSection: some View {
+        let relationships = MacroAssetID.peerRelationships(for: asset)
+        let columns = [
+            GridItem(.flexible(), spacing: 10),
+            GridItem(.flexible(), spacing: 10)
+        ]
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(l10n.detailPeerWebTitle)
+                    .font(ObsidianTypography.monographEyebrow)
+                    .tracking(1.0)
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.84)
+                Spacer(minLength: 4)
+                Text("\(relationships.count)")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.champagne)
+            }
+
+            Text(l10n.detailPeerWebHint)
+                .font(.system(size: 10, weight: .regular))
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(Array(relationships.enumerated()), id: \.element.peer) { _, rel in
+                    peerCorrelationChip(
+                        peer: rel.peer,
+                        correlation: rel.correlation,
+                        rationale: l10n.isChinese ? rel.rationaleZH : rel.rationaleEN
+                    )
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("asset_peer_web")
+    }
+
+    private func peerCorrelationChip(
+        peer: MacroAssetID,
+        correlation: Double,
+        rationale: String
+    ) -> some View {
+        let peerQuote = viewModel.quote(for: peer)
+        let deltaColor = ObsidianTheme.deltaColor(peerQuote.change1D)
+        let corrColor = correlation >= 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson
+        let corrText = String(format: "r %+.2f", correlation)
+
+        return Button {
+            viewModel.drillIntoPeerAsset(peer)
+        } label: {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .center, spacing: 4) {
+                    Text(peer.shortTicker)
+                        .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+
+                    Spacer(minLength: 2)
+
+                    Text(corrText)
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(corrColor)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(corrColor.opacity(0.12), in: Capsule(style: .continuous))
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(corrColor.opacity(0.30), lineWidth: 0.5)
+                        )
+                }
+
+                Text(l10n.assetCompactName(peer))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.84)
+
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(MacroFormatting.price(peerQuote.price, asset: peer, compact: true))
+                        .font(.system(size: 13.5, weight: .semibold, design: .default))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+
+                    Spacer(minLength: 2)
+
+                    Text(MacroFormatting.primaryDelta(for: peerQuote))
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(deltaColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                }
+
+                HairlineDivider()
+
+                HStack(alignment: .bottom, spacing: 4) {
+                    Text(rationale)
+                        .font(.system(size: 9.5, weight: .regular))
+                        .lineSpacing(1.8)
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Spacer(minLength: 2)
+
+                    Image(systemName: "arrow.right.circle")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .obsidianCard(padding: 12, cornerRadius: 16, background: ObsidianTheme.milledGraphite)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(l10n.assetName(peer)), \(corrText), \(MacroFormatting.primaryDelta(for: peerQuote))")
+        .accessibilityHint(l10n.detailPeerWebHint)
+        .accessibilityIdentifier("asset_peer_chip_\(peer.shortTicker)")
     }
 
     private func formattedShortDate(_ date: Date) -> String {
         MacroFormatting.localizedShortDate(date, isChinese: l10n.isChinese)
     }
 }
+

@@ -1043,12 +1043,22 @@ public struct MorningBriefPosterCanvas: View {
                     .frame(height: 0.5)
 
                 // Hairline-Divided 2-Column Benchmark Ledger (ZERO 8 Stacked Pill Boxes)
-                Text(l10n.posterCoreBenchmarks)
-                    .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
-                    .tracking(1.3)
-                    .foregroundStyle(theme.mutedInk)
-                    .padding(.top, 9)
-                    .padding(.bottom, 5)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(l10n.posterCoreBenchmarks)
+                        .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                        .tracking(1.3)
+                        .foregroundStyle(theme.mutedInk)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text("\(snapshot.totalCount) \(l10n.benchmarksLabel)")
+                        .font(.system(size: 7.0, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(theme.brandAccent)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                .padding(.top, 9)
+                .padding(.bottom, 5)
 
                 VStack(spacing: 0) {
                     ForEach(Array(benchmarkPairs.enumerated()), id: \.offset) { rowIdx, pair in
@@ -1536,11 +1546,16 @@ public struct MacroBriefScorecardCanvas: View {
 
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
-                Text(l10n.isChinese ? "核心量化因子驱动 (TOP 4)" : "TOP QUANTITATIVE FACTOR DRIVERS")
-                    .font(.system(size: 7.1, weight: .semibold, design: .monospaced))
-                    .tracking(1.1)
-                    .foregroundStyle(theme.mutedInk)
-                    .lineLimit(1)
+                Text(
+                    l10n.isChinese
+                        ? "核心量化因子驱动 (TOP 4 · \(snapshot.totalCount) 项)"
+                        : "TOP FACTOR DRIVERS (\(snapshot.totalCount) BENCH)"
+                )
+                .font(.system(size: 7.1, weight: .semibold, design: .monospaced))
+                .tracking(1.0)
+                .foregroundStyle(theme.mutedInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
                 Spacer(minLength: 4)
                 Text(l10n.isChinese ? "分值贡献" : "PTS IMPACT")
                     .font(.system(size: 6.7, weight: .semibold, design: .monospaced))
@@ -1941,6 +1956,20 @@ public struct MacroBriefScorecardCanvas: View {
                 valueText: formattedSignedOneDecimal(shocks.dxyShockPercent, suffix: "%"),
                 value: shocks.dxyShockPercent
             )
+            if abs(shocks.creditShockBps) >= 0.5 {
+                shockBadgePill(
+                    label: "HY",
+                    valueText: formattedSignedInt(shocks.creditShockBps, suffix: "bp"),
+                    value: shocks.creditShockBps
+                )
+            }
+            if abs(shocks.fxCarryShockPercent) >= 0.05 {
+                shockBadgePill(
+                    label: "JPY",
+                    valueText: formattedSignedOneDecimal(shocks.fxCarryShockPercent, suffix: "%"),
+                    value: shocks.fxCarryShockPercent
+                )
+            }
         }
     }
 
@@ -2275,6 +2304,11 @@ private struct LiveWidgetLargePreview: View {
                             .tracking(0.8)
                             .foregroundStyle(ObsidianTheme.champagne)
                             .lineLimit(1)
+                        Text("· \(snapshot.totalCount)")
+                            .font(.system(size: 8.0, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                            .lineLimit(1)
                     }
                     Text(isChinese ? assessment.regime.titleZH : assessment.regime.titleEN)
                         .font(.system(size: 16, weight: .semibold))
@@ -2340,7 +2374,16 @@ private struct LiveWidgetLargePreview: View {
                 .padding(.vertical, 4)
                 .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 2)
+
+                if !assessment.breadthMetrics.isEmpty {
+                    Text(isChinese ? "\(assessment.breadthMetrics.count)项广度" : "\(assessment.breadthMetrics.count) GAUGES")
+                        .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
             }
 
             HairlineDivider()
