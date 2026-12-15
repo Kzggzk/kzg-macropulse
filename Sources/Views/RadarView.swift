@@ -15,6 +15,10 @@ public struct RadarView: View {
     private var assessment: RegimeAssessment { viewModel.assessment }
     private var regimeColor: Color { ObsidianTheme.regimeColor(assessment.regime) }
 
+    private func t(_ en: String, _ zh: String) -> String {
+        l10n.isChinese ? zh : en
+    }
+
     private var inspectedStop: RegimeTrajectoryPoint? {
         viewModel.inspectedTrajectoryPoint
     }
@@ -65,15 +69,19 @@ public struct RadarView: View {
 
     public var body: some View {
         let triggeredAlerts = viewModel.triggeredAlerts
+        let sessions = viewModel.marketSessions
         NavigationStack {
             ScrollView {
-                VStack(spacing: horizontalSizeClass == .regular ? 18 : 20) {
+                VStack(spacing: horizontalSizeClass == .regular ? 18 : 16) {
                     terminalHeader
                     if let topTriggered = triggeredAlerts.first {
                         activeMacroWatchStrip(
                             top: topTriggered,
                             totalCount: triggeredAlerts.count
                         )
+                    }
+                    if !sessions.isEmpty {
+                        marketSessionsStrip(sessions: sessions)
                     }
                     if horizontalSizeClass == .regular {
                         HStack(alignment: .top, spacing: 20) {
@@ -89,6 +97,8 @@ public struct RadarView: View {
 
                             VStack(spacing: 18) {
                                 iPadQuickInspectorCard
+                                iPadMiniYieldCurveCard
+                                topMoversRibbon
                                 assetPulseGridSection
                             }
                             .frame(maxWidth: .infinity)
@@ -96,6 +106,7 @@ public struct RadarView: View {
                     } else {
                         regimeCompassCard
                         triadMetricsRow
+                        topMoversRibbon
                         if !assessment.breadthMetrics.isEmpty {
                             macroBreadthSection
                         }
@@ -324,6 +335,9 @@ public struct RadarView: View {
                 KZGMonographSeal(compact: true, isChinese: l10n.isChinese)
                     .accessibilityIdentifier("radar_masthead_kzg_seal")
             }
+
+            quickActionStrip
+                .padding(.top, 3)
         }
     }
 
@@ -365,6 +379,584 @@ public struct RadarView: View {
         .fixedSize(horizontal: true, vertical: false)
         .transaction { $0.animation = nil }
         .accessibilityIdentifier("radar_freshness_pill")
+    }
+
+    // MARK: - v1.06 Compact Quick-Action Utility Strip
+
+    private var quickActionStrip: some View {
+        let isRegular = horizontalSizeClass == .regular
+        let pillHeight: CGFloat = isRegular ? 34 : 32
+        let curve = viewModel.yieldCurve
+        let streak = viewModel.arcadeState.currentStreak
+        let needsRitual = !viewModel.hasCheckedInToday
+
+        return HStack(spacing: isRegular ? 8 : 6) {
+            searchQuickActionButton(isRegular: isRegular, height: pillHeight)
+                .layoutPriority(isRegular ? 0 : 1)
+
+            ritualQuickActionButton(
+                isRegular: isRegular,
+                height: pillHeight,
+                needsCheckIn: needsRitual
+            )
+            .layoutPriority(isRegular ? 1 : 0)
+
+            arenaQuickActionButton(
+                isRegular: isRegular,
+                height: pillHeight,
+                streak: streak
+            )
+            .layoutPriority(isRegular ? 1 : 0)
+
+            yieldCurveQuickActionButton(
+                isRegular: isRegular,
+                height: pillHeight,
+                curve: curve
+            )
+            .layoutPriority(1)
+        }
+    }
+
+    private func searchQuickActionButton(isRegular: Bool, height: CGFloat) -> some View {
+        Button {
+            viewModel.openSearch()
+        } label: {
+            Group {
+                if isRegular {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(ObsidianTheme.champagne)
+                        Text(t("Search 36 benchmarks, ratios & tools", "搜索 36 项标的、比值与工具"))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(ObsidianTheme.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.80)
+                        Spacer(minLength: 4)
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(height: height)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(ObsidianTheme.milledGraphite)
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.55)
+                    )
+                } else {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .frame(width: height, height: height)
+                        .background(
+                            Circle()
+                                .fill(ObsidianTheme.milledGraphite)
+                        )
+                        .overlay(
+                            Circle()
+                                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.55)
+                        )
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityLabel(t("Search markets and tools", "搜索市场与工具"))
+        .accessibilityIdentifier("radar_search_button")
+    }
+
+    private func ritualQuickActionButton(
+        isRegular: Bool,
+        height: CGFloat,
+        needsCheckIn: Bool
+    ) -> some View {
+        Button {
+            viewModel.openRitual()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "sun.horizon")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+
+                Text(t("60s Ritual", "60秒简报"))
+                    .font(.system(size: isRegular ? 10.5 : 10, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.74)
+
+                if needsCheckIn {
+                    ZStack {
+                        Circle()
+                            .fill(ObsidianTheme.champagne.opacity(0.26))
+                            .frame(width: 9, height: 9)
+                        Circle()
+                            .fill(ObsidianTheme.champagne)
+                            .frame(width: 4.5, height: 4.5)
+                            .shadow(color: ObsidianTheme.champagne.opacity(0.65), radius: 2.5)
+                    }
+                    .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, isRegular ? 11 : 7)
+            .frame(height: height)
+            .frame(maxWidth: isRegular ? nil : .infinity)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(needsCheckIn ? ObsidianTheme.champagne.opacity(0.09) : ObsidianTheme.milledGraphite)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(
+                        needsCheckIn ? ObsidianTheme.champagne.opacity(0.42) : ObsidianTheme.hairline,
+                        lineWidth: needsCheckIn ? 0.65 : 0.55
+                    )
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityLabel(t("60-Second Morning Ritual", "晨间 60 秒简报"))
+        .accessibilityValue(needsCheckIn ? t("Check-in available", "今日待打卡") : t("Checked in today", "今日已完成"))
+        .accessibilityIdentifier("radar_ritual_button")
+    }
+
+    private func arenaQuickActionButton(
+        isRegular: Bool,
+        height: CGFloat,
+        streak: Int
+    ) -> some View {
+        Button {
+            viewModel.openArcade()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "trophy")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+
+                Text(isRegular ? t("Macro Arena", "宏观竞技场") : t("Arena", "竞技场"))
+                    .font(.system(size: isRegular ? 10.5 : 10, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.74)
+
+                if streak > 0 {
+                    HStack(spacing: 1.5) {
+                        Image(systemName: "flame.fill")
+                            .font(.system(size: 7.5, weight: .bold))
+                        Text("\(streak)")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .padding(.horizontal, 4.5)
+                    .padding(.vertical, 1.5)
+                    .background(ObsidianTheme.champagne.opacity(0.15), in: Capsule(style: .continuous))
+                    .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, isRegular ? 11 : 7)
+            .frame(height: height)
+            .frame(maxWidth: isRegular ? nil : .infinity)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(ObsidianTheme.milledGraphite)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(
+                        streak > 0 ? ObsidianTheme.champagneHairline : ObsidianTheme.hairline,
+                        lineWidth: 0.55
+                    )
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityLabel(t("Macro Arena", "宏观竞技场"))
+        .accessibilityValue(streak > 0 ? t("\(streak)-day streak", "连续 \(streak) 天") : "")
+        .accessibilityIdentifier("radar_arcade_button")
+    }
+
+    private func yieldCurveQuickActionButton(
+        isRegular: Bool,
+        height: CGFloat,
+        curve: YieldCurveSnapshot
+    ) -> some View {
+        let slopeText = compactWholeBp(curve.spread10Y3MBps)
+        let slopeColor = spread10Y3MColor(curve.spread10Y3MBps)
+
+        return Button {
+            viewModel.openYieldCurve()
+        } label: {
+            HStack(spacing: isRegular ? 5 : 3.5) {
+                Image(systemName: "chart.xyaxis.line")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+
+                if isRegular {
+                    Text(t("Curve", "曲线"))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                }
+
+                Text("10Y-3M")
+                    .font(.system(size: isRegular ? 9.5 : 9, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(isRegular ? ObsidianTheme.textSecondary : ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+
+                Text(slopeText)
+                    .font(.system(size: isRegular ? 9.5 : 9, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(slopeColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .contentTransition(.numericText())
+            }
+            .padding(.horizontal, isRegular ? 11 : 8)
+            .frame(height: height)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(ObsidianTheme.milledGraphite)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(slopeColor.opacity(0.32), lineWidth: 0.55)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityLabel(t("US Treasury Yield Curve", "美债收益率曲线"))
+        .accessibilityValue("10Y-3M \(slopeText), \(curve.shape.label(isChinese: l10n.isChinese))")
+        .accessibilityIdentifier("radar_yield_curve_button")
+    }
+
+    // MARK: - v1.06 Live Global Trading Floor Strip
+
+    private func marketSessionsStrip(sessions: [MarketSessionSnapshot]) -> some View {
+        let isRegular = horizontalSizeClass == .regular
+
+        return HStack(spacing: 0) {
+            ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
+                if index > 0 {
+                    HairlineDivider(axis: .vertical)
+                        .padding(.vertical, 6)
+                }
+                marketSessionCell(session, isRegular: isRegular)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(ObsidianTheme.milledGraphite)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.55)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("radar_sessions_strip")
+    }
+
+    private func marketSessionCell(
+        _ session: MarketSessionSnapshot,
+        isRegular: Bool
+    ) -> some View {
+        let dotColor = sessionStatusColor(session.status)
+        let isLive = session.status.isLive
+        let statusLabel = session.status.label(isChinese: l10n.isChinese)
+
+        return Group {
+            if isRegular {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        sessionStatusDot(color: dotColor, isLive: isLive)
+                        Text(session.venue.shortCode)
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(isLive ? ObsidianTheme.textPrimary : ObsidianTheme.textSecondary)
+                            .lineLimit(1)
+                        Text(session.venue.name(isChinese: l10n.isChinese))
+                            .font(.system(size: 9.5, weight: .regular))
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        Spacer(minLength: 2)
+                        Text(statusLabel)
+                            .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(dotColor)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(session.localClockHHMM)
+                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(isLive ? ObsidianTheme.textPrimary : ObsidianTheme.textSecondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 2)
+                        Text(session.countdown(isChinese: l10n.isChinese))
+                            .font(.system(size: 8.5, weight: .regular, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.70)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+            } else {
+                VStack(spacing: 2) {
+                    HStack(spacing: 3.5) {
+                        sessionStatusDot(color: dotColor, isLive: isLive)
+                        Text(session.venue.shortCode)
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(isLive ? ObsidianTheme.textPrimary : ObsidianTheme.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.80)
+                    }
+                    Text(session.localClockHHMM)
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(isLive ? ObsidianTheme.textPrimary : ObsidianTheme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.80)
+                    Text(statusLabel)
+                        .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(dotColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                }
+                .padding(.horizontal, 3)
+                .padding(.vertical, 6.5)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(session.venue.name(isChinese: l10n.isChinese)), \(session.localClockHHMM), \(statusLabel), \(session.countdown(isChinese: l10n.isChinese))")
+    }
+
+    private func sessionStatusDot(color: Color, isLive: Bool) -> some View {
+        ZStack {
+            if isLive {
+                Circle()
+                    .fill(color.opacity(0.28))
+                    .frame(width: 8, height: 8)
+            }
+            Circle()
+                .fill(color)
+                .frame(width: 4.5, height: 4.5)
+        }
+        .frame(width: 8, height: 8)
+        .accessibilityHidden(true)
+    }
+
+    private func sessionStatusColor(_ status: MarketSessionStatus) -> Color {
+        switch status {
+        case .open:
+            return ObsidianTheme.emerald
+        case .preMarket, .lunchBreak:
+            return ObsidianTheme.champagne
+        case .closed:
+            return ObsidianTheme.textMuted.opacity(0.65)
+        }
+    }
+
+    // MARK: - v1.06 Live Top Movers & Stretched Ticker Ribbon
+
+    private var topMoversRibbon: some View {
+        let mode = viewModel.moverSortMode
+        let summary = viewModel.topMovers
+        let hasBreadthCounts = (summary.advancingCount + summary.decliningCount) > 0
+        let hasEntries = mode == .zScore
+            ? !summary.stretched.isEmpty
+            : (!summary.gainers.isEmpty || !summary.losers.isEmpty)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 6) {
+                Text(mode == .zScore ? t("STRETCHED MOVERS", "极端偏离榜") : t("TOP MOVERS", "异动排行"))
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.76)
+
+                if hasBreadthCounts {
+                    HStack(spacing: 4) {
+                        Text("\(summary.advancingCount)↑")
+                            .foregroundStyle(ObsidianTheme.emerald)
+                        Text("\(summary.decliningCount)↓")
+                            .foregroundStyle(ObsidianTheme.crimson)
+                    }
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 2) {
+                    ForEach(MoverSortMode.allCases) { candidate in
+                        let isSelected = mode == candidate
+                        Button {
+                            HapticsManager.shared.playSelection()
+                            withAnimation(ObsidianMotion.horologySnap) {
+                                viewModel.moverSortMode = candidate
+                            }
+                        } label: {
+                            Text(compactMoverModeLabel(candidate))
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                                .lineLimit(1)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(isSelected ? ObsidianTheme.champagne : Color.clear)
+                                )
+                        }
+                        .buttonStyle(NoDimPillButtonStyle())
+                        .accessibilityLabel(candidate.label(isChinese: l10n.isChinese))
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityIdentifier("radar_movers_mode_\(candidate.rawValue)")
+                    }
+                }
+                .padding(2.5)
+                .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+                )
+                .fixedSize(horizontal: true, vertical: false)
+            }
+
+            if hasEntries {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        if mode == .zScore {
+                            ForEach(summary.stretched) { mover in
+                                moverTickerPill(mover, mode: mode)
+                            }
+                        } else {
+                            ForEach(summary.gainers) { mover in
+                                moverTickerPill(mover, mode: mode)
+                            }
+                            if !summary.gainers.isEmpty && !summary.losers.isEmpty {
+                                HairlineDivider(axis: .vertical)
+                                    .frame(height: 18)
+                                    .padding(.horizontal, 2)
+                            }
+                            ForEach(summary.losers) { mover in
+                                moverTickerPill(mover, mode: mode)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 1)
+                }
+            } else {
+                Text(t("All 36 benchmarks holding near flat.", "36 项基准当前整体持平。"))
+                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(ObsidianTheme.milledGraphite, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+                    )
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("radar_movers_ribbon")
+    }
+
+    private func moverTickerPill(_ mover: RankedMover, mode: MoverSortMode) -> some View {
+        let directionColor = ObsidianTheme.deltaColor(mover.metricValue)
+        let metricColor: Color = mode == .zScore
+            ? (abs(mover.zScore) >= 1.5 ? ObsidianTheme.champagne : ObsidianTheme.textSecondary)
+            : directionColor
+
+        return Button {
+            quickInspectorAsset = mover.asset
+            viewModel.selectAsset(mover.asset)
+        } label: {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(directionColor)
+                    .frame(width: 4.5, height: 4.5)
+                Text(mover.asset.shortTicker)
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                Text(mover.formattedMetric)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(metricColor)
+                    .lineLimit(1)
+                    .contentTransition(.numericText())
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6.5)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(ObsidianTheme.milledGraphite)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(metricColor.opacity(0.30), lineWidth: 0.55)
+            )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(l10n.assetName(mover.asset)), \(mover.formattedMetric)")
+        .accessibilityHint(l10n.tapForDetailHint)
+        .accessibilityIdentifier("radar_mover_pill_\(mover.asset.shortTicker)")
+    }
+
+    private func compactMoverModeLabel(_ mode: MoverSortMode) -> String {
+        switch mode {
+        case .oneDay:
+            return t("1D", "1日")
+        case .thirtyDay:
+            return t("30D", "30日")
+        case .zScore:
+            return t("Z-Score", "Z值")
+        }
+    }
+
+    private func compactWholeBp(_ bps: Double) -> String {
+        guard bps.isFinite else { return "--" }
+        let normalized = abs(bps) < 0.5 ? 0.0 : bps
+        let sign = normalized > 0.0 ? "+" : ""
+        return "\(sign)\(String(format: "%.0f", normalized))bp"
+    }
+
+    private func spread10Y3MColor(_ bps: Double) -> Color {
+        guard bps.isFinite else { return ObsidianTheme.textSecondary }
+        if bps < -10.0 {
+            return ObsidianTheme.crimson
+        }
+        if bps < 20.0 {
+            return ObsidianTheme.champagne
+        }
+        return ObsidianTheme.emerald
+    }
+
+    private func yieldCurveShapeColor(_ shape: YieldCurveShape) -> Color {
+        switch shape {
+        case .normalSteep:
+            return ObsidianTheme.emerald
+        case .bullSteepener:
+            return ObsidianTheme.cyan
+        case .bearSteepener, .flat:
+            return ObsidianTheme.champagne
+        case .inverted:
+            return ObsidianTheme.crimson
+        }
     }
 
     // MARK: - Unified Hero Regime Compass (Zero Box-in-Box Soup)
@@ -1219,19 +1811,46 @@ public struct RadarView: View {
         let columnStarts = Array(stride(from: 0, to: metrics.count, by: 2))
 
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .center, spacing: 6) {
                 Text(l10n.macroBreadthTitle)
                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    .tracking(1.1)
+                    .tracking(1.0)
                     .foregroundStyle(ObsidianTheme.textSecondary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-                Spacer(minLength: 6)
+                    .minimumScaleFactor(0.68)
+                Spacer(minLength: 4)
+                Button {
+                    viewModel.openYieldCurve()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chart.xyaxis.line")
+                            .font(.system(size: 8.5, weight: .semibold))
+                        Text(t("Yield Curve", "收益率曲线"))
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .lineLimit(1)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 7.5, weight: .bold))
+                    }
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3.5)
+                    .background(ObsidianTheme.champagne.opacity(0.10), in: Capsule(style: .continuous))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
+                    )
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityLabel(t("Open US Treasury Yield Curve", "打开美债收益率曲线"))
+                .accessibilityIdentifier("radar_breadth_curve_button")
+
                 Text("\(metrics.count)")
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.champagne)
                     .contentTransition(.numericText())
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
             if horizontalSizeClass == .regular {
@@ -1292,7 +1911,7 @@ public struct RadarView: View {
 
         return Button {
             quickInspectorAsset = metric.linkedAsset
-            viewModel.selectAsset(metric.linkedAsset)
+            viewModel.openSpreadRatio(breadthID: metric.id)
         } label: {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .center, spacing: 5) {
@@ -1306,7 +1925,7 @@ public struct RadarView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.76)
                     Spacer(minLength: 4)
-                    Image(systemName: "arrow.up.right")
+                    Image(systemName: "chevron.right")
                         .font(.system(size: 8.5, weight: .semibold))
                         .foregroundStyle(ObsidianTheme.textMuted.opacity(0.75))
                 }
@@ -1340,7 +1959,7 @@ public struct RadarView: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(metric.title(isChinese: l10n.isChinese)), \(metric.valueText), \(metric.status(isChinese: l10n.isChinese))")
-        .accessibilityHint(l10n.tapForDetailHint)
+        .accessibilityHint(t("Opens 30-day spread and ratio chart", "打开30日利差与比值图表"))
         .accessibilityIdentifier("breadth_metric_\(metric.id)")
     }
 
@@ -1590,6 +2209,10 @@ public struct RadarView: View {
                 )
             }
             .fixedSize(horizontal: false, vertical: true)
+
+            HairlineDivider()
+
+            iPadInspectorQuickActionsRow
         }
         .obsidianCard(
             padding: 16,
@@ -1599,6 +2222,283 @@ public struct RadarView: View {
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("radar_ipad_quick_inspector")
+    }
+
+    private var iPadInspectorQuickActionsRow: some View {
+        let opponent = defaultDuelOpponent(for: quickInspectorAsset)
+        let needsRitual = !viewModel.hasCheckedInToday
+
+        return HStack(spacing: 8) {
+            Button {
+                viewModel.openDuel(assetA: quickInspectorAsset, assetB: opponent)
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                    Text(t(
+                        "PK Duel · \(quickInspectorAsset.shortTicker) vs \(opponent.shortTicker)",
+                        "资产 PK · \(quickInspectorAsset.shortTicker) vs \(opponent.shortTicker)"
+                    ))
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.74)
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+                .frame(maxWidth: .infinity)
+                .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.6)
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(NoDimPillButtonStyle())
+            .accessibilityLabel(t(
+                "Compare \(quickInspectorAsset.shortTicker) versus \(opponent.shortTicker)",
+                "对比 \(quickInspectorAsset.shortTicker) 与 \(opponent.shortTicker)"
+            ))
+            .accessibilityIdentifier("ipad_inspector_duel_button")
+
+            Button {
+                viewModel.openRitual()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "sun.horizon")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                    Text(needsRitual ? t("60s Ritual", "晨间 60 秒简报") : t("60s Ritual · Done", "晨间简报 · 已打卡"))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.74)
+                    if needsRitual {
+                        Circle()
+                            .fill(ObsidianTheme.champagne)
+                            .frame(width: 5, height: 5)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+                .frame(maxWidth: .infinity)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(needsRitual ? ObsidianTheme.champagne.opacity(0.11) : ObsidianTheme.anodizedSlate)
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(
+                            needsRitual ? ObsidianTheme.champagne.opacity(0.42) : ObsidianTheme.hairline,
+                            lineWidth: 0.6
+                        )
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(NoDimPillButtonStyle())
+            .accessibilityLabel(t("Open 60-Second Morning Ritual", "打开晨间 60 秒简报"))
+            .accessibilityIdentifier("ipad_inspector_ritual_button")
+        }
+    }
+
+    private func defaultDuelOpponent(for asset: MacroAssetID) -> MacroAssetID {
+        if let peer = asset.correlatedPeers.first(where: { $0 != asset }) {
+            return peer
+        }
+        return asset == .gold ? .btc : .gold
+    }
+
+    private var iPadMiniYieldCurveCard: some View {
+        let curve = viewModel.yieldCurve
+        let shapeColor = yieldCurveShapeColor(curve.shape)
+        let slopeColor = spread10Y3MColor(curve.spread10Y3MBps)
+        let slopeText = compactWholeBp(curve.spread10Y3MBps)
+        let shapeLabel = curve.shape.label(isChinese: l10n.isChinese)
+
+        return Button {
+            viewModel.openYieldCurve()
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(t("US TREASURY CURVE", "美债收益率曲线"))
+                            .font(ObsidianTypography.monographEyebrow)
+                            .tracking(0.95)
+                            .foregroundStyle(ObsidianTheme.champagne)
+                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text("10Y–3M")
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(ObsidianTheme.textSecondary)
+                            Text(slopeText)
+                                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(slopeColor)
+                                .contentTransition(.numericText())
+                        }
+                    }
+
+                    Spacer(minLength: 6)
+
+                    HStack(spacing: 4.5) {
+                        Circle()
+                            .fill(shapeColor)
+                            .frame(width: 5, height: 5)
+                        Text(shapeLabel)
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(shapeColor)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.78)
+                    }
+                    .padding(.horizontal, 8.5)
+                    .padding(.vertical, 4)
+                    .background(shapeColor.opacity(0.12), in: Capsule(style: .continuous))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(shapeColor.opacity(0.30), lineWidth: 0.5)
+                    )
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                }
+
+                miniYieldCurveSparkline(points: curve.points)
+                    .frame(height: 36)
+
+                HStack(spacing: 0) {
+                    ForEach(Array(curve.points.enumerated()), id: \.element.id) { index, point in
+                        if index > 0 {
+                            HairlineDivider(axis: .vertical)
+                                .padding(.vertical, 2)
+                        }
+                        VStack(spacing: 2) {
+                            Text(point.label)
+                                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                .tracking(0.4)
+                                .foregroundStyle(ObsidianTheme.textMuted)
+                                .lineLimit(1)
+                            Text(String(format: "%.2f%%", point.currentYield.isFinite ? point.currentYield : 0.0))
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(ObsidianTheme.textPrimary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.78)
+                                .contentTransition(.numericText())
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 4)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .obsidianCard(
+                padding: 14,
+                cornerRadius: 18,
+                accentBorder: ObsidianTheme.hairline,
+                background: ObsidianTheme.milledGraphite
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(t("US Treasury Yield Curve", "美债收益率曲线")), 10Y-3M \(slopeText), \(shapeLabel)")
+        .accessibilityHint(t("Opens interactive 4-tenor yield curve", "打开四期限交互式美债曲线"))
+        .accessibilityIdentifier("radar_ipad_mini_yield_curve")
+    }
+
+    private func miniYieldCurveSparkline(points: [YieldCurveTenorPoint]) -> some View {
+        Canvas { context, size in
+            guard points.count >= 2, size.width > 12, size.height > 8 else { return }
+            let currentValues = points.map { $0.currentYield.isFinite ? $0.currentYield : 0.0 }
+            let priorValues = points.map { $0.prior30DYield.isFinite ? $0.prior30DYield : 0.0 }
+            let allValues = currentValues + priorValues
+            let rawMin = allValues.min() ?? 0.0
+            let rawMax = allValues.max() ?? 0.0
+            let span = max(rawMax - rawMin, 0.25)
+
+            let padX: CGFloat = 10
+            let padY: CGFloat = 6
+            let plotW = max(size.width - padX * 2, 10)
+            let plotH = max(size.height - padY * 2, 6)
+            let denom = CGFloat(max(points.count - 1, 1))
+
+            let midY = padY + plotH * 0.5
+            var midLine = Path()
+            midLine.move(to: CGPoint(x: padX, y: midY))
+            midLine.addLine(to: CGPoint(x: padX + plotW, y: midY))
+            context.stroke(
+                midLine,
+                with: .color(ObsidianTheme.hairline),
+                style: StrokeStyle(lineWidth: 0.6, dash: [2, 3])
+            )
+
+            var priorPts: [CGPoint] = []
+            var currentPts: [CGPoint] = []
+            priorPts.reserveCapacity(points.count)
+            currentPts.reserveCapacity(points.count)
+            for idx in 0..<points.count {
+                let x = padX + plotW * (CGFloat(idx) / denom)
+                let priorNorm = (priorValues[idx] - rawMin) / span
+                let currNorm = (currentValues[idx] - rawMin) / span
+                priorPts.append(CGPoint(x: x, y: padY + plotH * CGFloat(1.0 - priorNorm)))
+                currentPts.append(CGPoint(x: x, y: padY + plotH * CGFloat(1.0 - currNorm)))
+            }
+
+            if let firstPrior = priorPts.first {
+                var priorPath = Path()
+                priorPath.move(to: firstPrior)
+                for pt in priorPts.dropFirst() {
+                    priorPath.addLine(to: pt)
+                }
+                context.stroke(
+                    priorPath,
+                    with: .color(ObsidianTheme.textMuted.opacity(0.55)),
+                    style: StrokeStyle(lineWidth: 1.0, lineCap: .round, lineJoin: .round, dash: [3, 2.5])
+                )
+            }
+
+            if let firstCurr = currentPts.first, let lastCurr = currentPts.last {
+                var areaPath = Path()
+                areaPath.move(to: CGPoint(x: firstCurr.x, y: padY + plotH))
+                for pt in currentPts {
+                    areaPath.addLine(to: pt)
+                }
+                areaPath.addLine(to: CGPoint(x: lastCurr.x, y: padY + plotH))
+                areaPath.closeSubpath()
+                context.fill(
+                    areaPath,
+                    with: .linearGradient(
+                        Gradient(colors: [ObsidianTheme.champagne.opacity(0.18), Color.clear]),
+                        startPoint: CGPoint(x: 0, y: padY),
+                        endPoint: CGPoint(x: 0, y: padY + plotH)
+                    )
+                )
+
+                var linePath = Path()
+                linePath.move(to: firstCurr)
+                for pt in currentPts.dropFirst() {
+                    linePath.addLine(to: pt)
+                }
+                context.stroke(
+                    linePath,
+                    with: .color(ObsidianTheme.champagne),
+                    style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round)
+                )
+
+                for pt in currentPts {
+                    let outer = CGRect(x: pt.x - 2.8, y: pt.y - 2.8, width: 5.6, height: 5.6)
+                    context.fill(Path(ellipseIn: outer), with: .color(ObsidianTheme.champagne))
+                    let inner = CGRect(x: pt.x - 1.0, y: pt.y - 1.0, width: 2.0, height: 2.0)
+                    context.fill(Path(ellipseIn: inner), with: .color(Color(hex: 0xFCFBF8)))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func quickInspectorStatCell(label: String, value: String, color: Color) -> some View {
@@ -1621,7 +2521,7 @@ public struct RadarView: View {
         .padding(.horizontal, 8)
     }
 
-    // MARK: - 24-Asset Global Pulse Grid / Translucent Heatmap
+    // MARK: - 36-Asset Global Pulse Grid / Translucent Heatmap
 
     private var assetPulseGridSection: some View {
         let visibleAssets = viewModel.filteredOrderedAssets
@@ -1723,10 +2623,10 @@ public struct RadarView: View {
                 )
             }
 
-            // v1.05 Institutional Watchlist Desk Switcher (6 Curated Macro Desks)
+            // v1.06 Institutional Watchlist Desk Switcher (8 Curated Macro Desks + Custom Desks)
             watchlistDeskSwitcher
 
-            // 24-Benchmark 7-Class Asset Category Filter Strip
+            // 36-Benchmark 8-Class Asset Category Filter Strip
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     categoryFilterPill(
@@ -1757,12 +2657,15 @@ public struct RadarView: View {
             }
 
             if visibleAssets.isEmpty {
+                let isPinnedEmpty = viewModel.activeCustomDeskID == nil
+                    && viewModel.activeWatchlistDesk == .pinned
+                    && viewModel.pinnedAssets.isEmpty
                 HStack(spacing: 8) {
-                    Image(systemName: viewModel.activeWatchlistDesk == .pinned ? "star" : "line.3.horizontal.decrease.circle")
+                    Image(systemName: isPinnedEmpty ? "star" : "line.3.horizontal.decrease.circle")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(ObsidianTheme.champagne)
                     Text(
-                        viewModel.activeWatchlistDesk == .pinned && viewModel.pinnedAssets.isEmpty
+                        isPinnedEmpty
                             ? l10n.watchlistPinnedEmptyHint
                             : (l10n.isChinese ? "当前投研桌面与分类暂无匹配标的。" : "No benchmarks match this desk and sector filter.")
                     )
@@ -1789,6 +2692,7 @@ public struct RadarView: View {
                             quote: quote,
                             metricPeriod: viewModel.radarMetricPeriod,
                             isPinned: viewModel.isPinned(assetID),
+                            hasNote: viewModel.hasNote(for: assetID),
                             l10n: l10n,
                             onTap: {
                                 quickInspectorAsset = assetID
@@ -1813,6 +2717,7 @@ public struct RadarView: View {
                                 quote: quote,
                                 metricPeriod: viewModel.radarMetricPeriod,
                                 isPinned: viewModel.isPinned(assetID),
+                                hasNote: viewModel.hasNote(for: assetID),
                                 l10n: l10n,
                                 onTap: {
                                     quickInspectorAsset = assetID
@@ -1830,6 +2735,8 @@ public struct RadarView: View {
 
     private var watchlistDeskSwitcher: some View {
         let activeDesk = viewModel.activeWatchlistDesk
+        let activeCustomDeskID = viewModel.activeCustomDeskID
+        let activeCustomDesk = viewModel.activeCustomDesk
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -1850,7 +2757,7 @@ public struct RadarView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(MacroWatchlistDesk.allCases) { desk in
-                        let isSelected = activeDesk == desk
+                        let isSelected = activeCustomDeskID == nil && activeDesk == desk
                         let deskCount = desk == .all24
                             ? MacroAssetID.allCases.count
                             : desk.assets(pinned: viewModel.pinnedAssets).count
@@ -1895,11 +2802,89 @@ public struct RadarView: View {
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                         .accessibilityIdentifier("radar_desk_\(desk.rawValue)")
                     }
+
+                    ForEach(viewModel.customDesks) { customDesk in
+                        let isSelected = activeCustomDeskID == customDesk.id
+
+                        Button {
+                            viewModel.selectCustomDesk(customDesk.id)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: customDesk.iconName)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(isSelected ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
+
+                                Text(customDesk.name)
+                                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
+                                    .foregroundStyle(isSelected ? ObsidianTheme.textPrimary : ObsidianTheme.textSecondary)
+                                    .lineLimit(1)
+
+                                Text("\(customDesk.assets.count)")
+                                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(isSelected ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 10.5)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(isSelected ? ObsidianTheme.champagne.opacity(0.13) : ObsidianTheme.milledGraphite)
+                            )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(
+                                        isSelected ? ObsidianTheme.champagne.opacity(0.65) : ObsidianTheme.hairline,
+                                        lineWidth: isSelected ? 0.85 : 0.55
+                                    )
+                            )
+                        }
+                        .buttonStyle(NoDimPillButtonStyle())
+                        .accessibilityLabel("\(customDesk.name), \(customDesk.assets.count)")
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityIdentifier("radar_custom_desk_\(customDesk.id)")
+                    }
+
+                    Button {
+                        viewModel.openCustomDeskComposer()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 9.5, weight: .bold))
+                            Text(t("New", "新建"))
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .padding(.horizontal, 10.5)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(ObsidianTheme.champagne.opacity(0.08))
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(ObsidianTheme.champagneHairline, style: StrokeStyle(lineWidth: 0.75, dash: [3, 2]))
+                        )
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityLabel(t("New custom watchlist desk", "新建自定义投研桌面"))
+                    .accessibilityIdentifier("radar_new_desk_button")
                 }
                 .padding(.vertical, 1)
             }
 
-            if activeDesk != .all24 {
+            if let activeCustomDesk {
+                Text(t(
+                    "Custom desk · \(activeCustomDesk.assets.count) curated benchmarks",
+                    "自定义桌面 · 已收录 \(activeCustomDesk.assets.count) 项标的"
+                ))
+                .font(.system(size: 10.5, weight: .regular))
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .transition(.opacity)
+            } else if activeDesk != .all24 {
                 Text(activeDesk.subtitle(isChinese: l10n.isChinese))
                     .font(.system(size: 10.5, weight: .regular))
                     .foregroundStyle(ObsidianTheme.textMuted)
@@ -2504,6 +3489,7 @@ private struct AssetPulseTile: View {
     let quote: AssetQuote
     let metricPeriod: RadarMetricPeriod
     let isPinned: Bool
+    let hasNote: Bool
     let l10n: L10n
     let onTap: () -> Void
     let onTogglePin: () -> Void
@@ -2527,6 +3513,8 @@ private struct AssetPulseTile: View {
             ? "\(l10n.thirtyDayLabel) \(MacroFormatting.signedPercent(quote.change30DPercent, decimals: 1))"
             : "\(l10n.oneDayLabel) \(MacroFormatting.primaryDelta(for: quote))"
 
+        let noteSuffix = hasNote ? (l10n.isChinese ? "，含研究笔记" : ", has thesis note") : ""
+
         ZStack(alignment: .topTrailing) {
             Button(action: onTap) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -2534,18 +3522,29 @@ private struct AssetPulseTile: View {
                         Text(quote.asset.shortTicker)
                             .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.84)
                         Text(l10n.categoryTitle(quote.asset.category))
                             .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                             .tracking(0.4)
                             .foregroundStyle(ObsidianTheme.textMuted)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                         Spacer(minLength: 22)
                     }
 
-                    Text(l10n.assetName(quote.asset))
-                        .font(.system(size: 11, weight: .regular))
-                        .foregroundStyle(ObsidianTheme.textSecondary)
-                        .lineLimit(1)
+                    HStack(alignment: .center, spacing: 4) {
+                        Text(l10n.assetName(quote.asset))
+                            .font(.system(size: 11, weight: .regular))
+                            .foregroundStyle(ObsidianTheme.textSecondary)
+                            .lineLimit(1)
+                        if hasNote {
+                            Image(systemName: "note.text")
+                                .font(.system(size: 8.5, weight: .semibold))
+                                .foregroundStyle(ObsidianTheme.champagne)
+                                .accessibilityHidden(true)
+                        }
+                    }
 
                     Text(MacroFormatting.price(quote.price, asset: quote.asset, compact: true))
                         .font(.system(size: 19, weight: .semibold, design: .default))
@@ -2614,7 +3613,7 @@ private struct AssetPulseTile: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(l10n.assetName(quote.asset)), \(MacroFormatting.price(quote.price, asset: quote.asset)), \(l10n.oneDayLabel) \(MacroFormatting.primaryDelta(for: quote)), \(l10n.thirtyDayLabel) \(MacroFormatting.signedPercent(quote.change30DPercent, decimals: 1))")
+            .accessibilityLabel("\(l10n.assetName(quote.asset)), \(MacroFormatting.price(quote.price, asset: quote.asset)), \(l10n.oneDayLabel) \(MacroFormatting.primaryDelta(for: quote)), \(l10n.thirtyDayLabel) \(MacroFormatting.signedPercent(quote.change30DPercent, decimals: 1))\(noteSuffix)")
             .accessibilityHint(l10n.tapForDetailHint)
             .accessibilityIdentifier("asset_tile_\(quote.asset.shortTicker)")
 
@@ -2639,6 +3638,7 @@ private struct AssetHeatmapTile: View {
     let quote: AssetQuote
     let metricPeriod: RadarMetricPeriod
     let isPinned: Bool
+    let hasNote: Bool
     let l10n: L10n
     let onTap: () -> Void
     let onTogglePin: () -> Void
@@ -2657,16 +3657,26 @@ private struct AssetHeatmapTile: View {
             return MacroFormatting.signedPercent(quote.change30DPercent, decimals: 1)
         }()
 
+        let noteSuffix = hasNote ? (l10n.isChinese ? "，含研究笔记" : ", has thesis note") : ""
+
         ZStack(alignment: .topTrailing) {
             Button(action: onTap) {
                 VStack(alignment: .leading, spacing: 7) {
-                    HStack(spacing: 5) {
+                    HStack(alignment: .center, spacing: 5) {
                         Text(quote.asset.shortTicker)
                             .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.84)
                         Text(metricPeriod == .oneDay ? l10n.oneDayLabel : l10n.thirtyDayLabel)
                             .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.textMuted)
+                        if hasNote {
+                            Image(systemName: "note.text")
+                                .font(.system(size: 8.5, weight: .semibold))
+                                .foregroundStyle(ObsidianTheme.champagne)
+                                .accessibilityHidden(true)
+                        }
                         Spacer(minLength: 20)
                     }
 
@@ -2721,7 +3731,7 @@ private struct AssetHeatmapTile: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(l10n.assetName(quote.asset))\(isPinned ? ", \(l10n.pinnedAssetAction)" : "")")
+            .accessibilityLabel("\(l10n.assetName(quote.asset))\(isPinned ? ", \(l10n.pinnedAssetAction)" : "")\(noteSuffix)")
             .accessibilityValue("\(MacroFormatting.price(quote.price, asset: quote.asset)), \(metricPeriod == .oneDay ? l10n.oneDayLabel : l10n.thirtyDayLabel) \(deltaDisplay)")
             .accessibilityHint(l10n.tapForDetailHint)
             .accessibilityIdentifier("heatmap_tile_\(quote.asset.shortTicker)")

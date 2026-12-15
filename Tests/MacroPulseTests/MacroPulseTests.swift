@@ -1368,13 +1368,17 @@ final class MacroPulseTests: XCTestCase {
     }
 
     func testMacroPulseChangelogCurrentVersionAndReleaseOrder() throws {
-        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.05")
-        XCTAssertGreaterThanOrEqual(MacroPulseChangelog.releases.count, 6)
+        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.06")
+        XCTAssertGreaterThanOrEqual(MacroPulseChangelog.releases.count, 7)
 
         let latest = try XCTUnwrap(MacroPulseChangelog.releases.first)
-        XCTAssertEqual(latest.version, "1.05")
+        XCTAssertEqual(latest.version, "1.06")
         XCTAssertEqual(latest.releaseDate, "2026-12-15")
-        XCTAssertEqual(latest.highlights.count, 5)
+        XCTAssertEqual(latest.highlights.count, 6)
+
+        let v105 = try XCTUnwrap(MacroPulseChangelog.releases.first { $0.version == "1.05" })
+        XCTAssertEqual(v105.releaseDate, "2026-12-15")
+        XCTAssertEqual(v105.highlights.count, 5)
 
         let v104 = try XCTUnwrap(MacroPulseChangelog.releases.first { $0.version == "1.04" })
         XCTAssertEqual(v104.releaseDate, "2026-12-12")
@@ -1827,9 +1831,9 @@ final class MacroPulseTests: XCTestCase {
 
     func testSixteenBenchmarkEnumCompletenessAndUniqueIdentifiers() {
         let all = MacroAssetID.allCases
-        XCTAssertEqual(all.count, 24)
-        XCTAssertEqual(Set(all.map(\.rawValue)).count, 24)
-        XCTAssertEqual(Set(all.map(\.shortTicker)).count, 24)
+        XCTAssertEqual(all.count, 36)
+        XCTAssertEqual(Set(all.map(\.rawValue)).count, 36)
+        XCTAssertEqual(Set(all.map(\.shortTicker)).count, 36)
 
         let expectedNew: [MacroAssetID] = [.us3m, .hyg, .copper, .usdjpy, .eth, .tlt]
         for asset in expectedNew {
@@ -1922,7 +1926,7 @@ final class MacroPulseTests: XCTestCase {
             XCTAssertEqual(enSet.count, 4, "\(asset.shortTicker) EN playbooks should be distinct per quadrant")
             XCTAssertEqual(zhSet.count, 4, "\(asset.shortTicker) ZH playbooks should be distinct per quadrant")
         }
-        XCTAssertEqual(totalPairs, 96)
+        XCTAssertEqual(totalPairs, 144)
     }
 
     func testMacroAssetCorrelatedPeersValidAndSelfExcluding() {
@@ -2017,8 +2021,8 @@ final class MacroPulseTests: XCTestCase {
 
     func testSnapshotStoreBaselineContainsAllSixteenBenchmarks() {
         let baseline = SnapshotStore.baselineSnapshot()
-        XCTAssertEqual(baseline.quotes.count, 24)
-        XCTAssertEqual(baseline.totalCount, 24)
+        XCTAssertEqual(baseline.quotes.count, 36)
+        XCTAssertEqual(baseline.totalCount, 36)
         XCTAssertEqual(baseline.freshness, .baseline)
         for asset in MacroAssetID.allCases {
             let quote = baseline.quote(for: asset)
@@ -2318,7 +2322,7 @@ final class MacroPulseTests: XCTestCase {
         let snapshot = SnapshotStore.baselineSnapshot()
         let hawkish = ShockParameters(rateShockBps: 100, oilShockPercent: 0, vixShockPoints: 0, dxyShockPercent: 0)
         let sim = StressEngine.simulate(snapshot: snapshot, shocks: hawkish)
-        XCTAssertEqual(sim.impulses.count, 24)
+        XCTAssertEqual(sim.impulses.count, 36)
 
         let byAsset = Dictionary(uniqueKeysWithValues: sim.impulses.map { ($0.asset, $0) })
         let us3m = try XCTUnwrap(byAsset[.us3m])
@@ -2378,7 +2382,7 @@ final class MacroPulseTests: XCTestCase {
         let snapshot = SnapshotStore.baselineSnapshot()
         for crisis in StressEngine.historicalCrises {
             let sim = StressEngine.simulate(snapshot: snapshot, shocks: crisis.shocks)
-            XCTAssertEqual(sim.impulses.count, 24)
+            XCTAssertEqual(sim.impulses.count, 36)
             XCTAssertNotNil(sim.hardestHit)
             XCTAssertNotNil(sim.topBeneficiary)
             for impulse in sim.impulses {
@@ -2411,7 +2415,7 @@ final class MacroPulseTests: XCTestCase {
             XCTAssertTrue((-10.0...10.0).contains(shock.dxyShockPercent))
 
             let sim = StressEngine.simulate(snapshot: snapshot, shocks: shock)
-            XCTAssertEqual(sim.impulses.count, 24)
+            XCTAssertEqual(sim.impulses.count, 36)
             XCTAssertTrue(sim.impulses.allSatisfy { $0.projectedPrice.isFinite && $0.projectedPrice > 0.0 })
         }
     }
@@ -2433,14 +2437,14 @@ final class MacroPulseTests: XCTestCase {
     }
 
     func testMacroPulseChangelogV102HighlightsAndReleaseHistory() throws {
-        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.05")
+        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.06")
         let v102 = try XCTUnwrap(MacroPulseChangelog.releases.first { $0.id == "release_1_02" })
         XCTAssertEqual(v102.id, "release_1_02")
         XCTAssertEqual(v102.version, "1.02")
         XCTAssertEqual(v102.highlights.count, 5)
         XCTAssertTrue(v102.summaryEN.contains("16"))
         XCTAssertTrue(v102.summaryZH.contains("16"))
-        XCTAssertEqual(MacroPulseChangelog.releases.map(\.version), ["1.05", "1.04", "1.03", "1.02", "1.01", "1.00"])
+        XCTAssertEqual(MacroPulseChangelog.releases.map(\.version), ["1.06", "1.05", "1.04", "1.03", "1.02", "1.01", "1.00"])
     }
 
     @MainActor
@@ -2492,7 +2496,7 @@ final class MacroPulseTests: XCTestCase {
     func testViewModelRadarCategoryFilterAndOrderedAssets() {
         let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
         vm.radarCategoryFilter = nil
-        XCTAssertEqual(vm.filteredOrderedAssets.count, 24)
+        XCTAssertEqual(vm.filteredOrderedAssets.count, 36)
 
         var sumCounts = 0
         for cat in AssetCategory.allCases {
@@ -2502,7 +2506,7 @@ final class MacroPulseTests: XCTestCase {
             XCTAssertTrue(filtered.allSatisfy { $0.category == cat })
             sumCounts += filtered.count
         }
-        XCTAssertEqual(sumCounts, 24)
+        XCTAssertEqual(sumCounts, 36)
     }
 
     @MainActor
@@ -2600,18 +2604,18 @@ final class MacroPulseTests: XCTestCase {
             XCTAssertFalse(matching.isEmpty)
             total += matching.count
         }
-        XCTAssertEqual(AssetCategory.allCases.count, 7)
-        XCTAssertEqual(total, 24)
+        XCTAssertEqual(AssetCategory.allCases.count, 8)
+        XCTAssertEqual(total, 36)
     }
 
     // MARK: - v1.03 Institutional Command Tests (Macro Alerts, A vs B Comparison, Deep-Links, Dual-Page Brief)
 
     func testMacroAlertMetricAllEighteenCasesMetadataAndFormatting() throws {
         let all = MacroAlertMetric.allCases
-        XCTAssertEqual(all.count, 27)
-        XCTAssertEqual(Set(all.map(\.id)).count, 27)
-        XCTAssertEqual(Set(all.map(\.rawValue)).count, 27)
-        XCTAssertEqual(Set(all.map(\.shortCode)).count, 27)
+        XCTAssertEqual(all.count, 39)
+        XCTAssertEqual(Set(all.map(\.id)).count, 39)
+        XCTAssertEqual(Set(all.map(\.rawValue)).count, 39)
+        XCTAssertEqual(Set(all.map(\.shortCode)).count, 39)
 
         for metric in all {
             XCTAssertEqual(metric.id, metric.rawValue)
@@ -2644,7 +2648,7 @@ final class MacroPulseTests: XCTestCase {
         XCTAssertEqual(MacroAlertMetric.macroStressScore.formatValue(75.0), "75 / 100")
 
         let assetMetrics = all.filter { $0 != .yieldCurve10Y3M && $0 != .goldSilverRatio && $0 != .macroStressScore }
-        XCTAssertEqual(assetMetrics.count, 24)
+        XCTAssertEqual(assetMetrics.count, 36)
         let linkedAssets = try assetMetrics.map { metric -> MacroAssetID in
             let asset = try XCTUnwrap(metric.linkedAsset)
             XCTAssertEqual(metric.shortCode, asset.shortTicker)
@@ -3148,7 +3152,7 @@ final class MacroPulseTests: XCTestCase {
         XCTAssertEqual(result.stressDeltaBMinusA, 0)
         XCTAssertEqual(result.liquidityDeltaBMinusA, 0)
         XCTAssertEqual(result.growthDeltaBMinusA, 0)
-        XCTAssertEqual(result.assetDeltas.count, 24)
+        XCTAssertEqual(result.assetDeltas.count, 36)
         XCTAssertEqual(result.assetDeltas.map(\.asset), MacroAssetID.allCases)
         for delta in result.assetDeltas {
             XCTAssertEqual(delta.spreadBMinusA, 0.0, accuracy: 1e-9)
@@ -3204,7 +3208,7 @@ final class MacroPulseTests: XCTestCase {
 
         XCTAssertEqual(result.scenarioA, optionA)
         XCTAssertEqual(result.scenarioB, optionB)
-        XCTAssertEqual(result.assetDeltas.count, 24)
+        XCTAssertEqual(result.assetDeltas.count, 36)
         XCTAssertEqual(Set(result.assetDeltas.map(\.asset)), Set(MacroAssetID.allCases))
 
         // Strictly descending absDivergence sort
@@ -3220,7 +3224,7 @@ final class MacroPulseTests: XCTestCase {
         XCTAssertGreaterThan(topDiv.absDivergence, 20.0)
 
         let hedge = try XCTUnwrap(result.asymmetricHedgeAsset)
-        let nonAllocatable: Set<MacroAssetID> = [.us10y, .us3m, .vix, .usdjpy, .eurusd, .usdcny]
+        let nonAllocatable: Set<MacroAssetID> = [.us10y, .us3m, .us5y, .us30y, .vix, .usdjpy, .eurusd, .usdcny]
         XCTAssertFalse(nonAllocatable.contains(hedge))
 
         XCTAssertEqual(
@@ -3254,7 +3258,7 @@ final class MacroPulseTests: XCTestCase {
         let snapshot = SnapshotStore.baselineSnapshot()
         let options = ScenarioComparisonEngine.allOptions(currentShocks: .neutral, savedScenarios: [])
         let byID = Dictionary(uniqueKeysWithValues: options.map { ($0.id, $0) })
-        let nonAllocatable: Set<MacroAssetID> = [.us10y, .us3m, .vix, .usdjpy, .eurusd, .usdcny]
+        let nonAllocatable: Set<MacroAssetID> = [.us10y, .us3m, .us5y, .us30y, .vix, .usdjpy, .eurusd, .usdcny]
 
         let crisisPairs: [(String, String)] = [
             ("crisis_2022_rates", "crisis_2024_yen_carry"),
@@ -3372,7 +3376,7 @@ final class MacroPulseTests: XCTestCase {
     }
 
     func testMacroPulseChangelogV103CurrentVersionAndFiveHighlights() throws {
-        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.05")
+        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.06")
         let v103 = try XCTUnwrap(MacroPulseChangelog.releases.first { $0.id == "release_1_03" })
         XCTAssertEqual(v103.id, "release_1_03")
         XCTAssertEqual(v103.version, "1.03")
@@ -3394,7 +3398,7 @@ final class MacroPulseTests: XCTestCase {
     }
 
     func testBriefPosterPageCasesAndBilingualTitles() {
-        XCTAssertEqual(BriefPosterPage.allCases, [.executivePulse, .attributionScorecard])
+        XCTAssertEqual(BriefPosterPage.allCases, [.executivePulse, .attributionScorecard, .yieldAndMovers])
         for page in BriefPosterPage.allCases {
             XCTAssertEqual(page.id, page.rawValue)
             let en = page.title(isChinese: false)
@@ -3563,11 +3567,11 @@ final class MacroPulseTests: XCTestCase {
 
     func testTwentyFourBenchmarkEnumCompletenessAndSevenCategories() {
         let all = MacroAssetID.allCases
-        XCTAssertEqual(all.count, 24)
-        XCTAssertEqual(Set(all.map(\.rawValue)).count, 24)
-        XCTAssertEqual(Set(all.map(\.shortTicker)).count, 24)
+        XCTAssertEqual(all.count, 36)
+        XCTAssertEqual(Set(all.map(\.rawValue)).count, 36)
+        XCTAssertEqual(Set(all.map(\.shortTicker)).count, 36)
 
-        XCTAssertEqual(AssetCategory.allCases, [.rates, .credit, .fx, .volatility, .commodities, .equities, .crypto])
+        XCTAssertEqual(AssetCategory.allCases, [.rates, .credit, .fx, .volatility, .commodities, .equities, .crypto, .megaCap])
         XCTAssertEqual(AssetCategory.credit.title(isChinese: false), "CREDIT")
         XCTAssertEqual(AssetCategory.credit.title(isChinese: true), "信用债")
         XCTAssertEqual(all.filter { $0.category == .credit }, [.hyg, .lqd])
@@ -3659,7 +3663,7 @@ final class MacroPulseTests: XCTestCase {
                 checked += 1
             }
         }
-        XCTAssertEqual(checked, 96)
+        XCTAssertEqual(checked, 144)
     }
 
     func testMacroAssetPeerRelationshipsReturnsFourDistinctSortedPeersForAll24Assets() {
@@ -4053,7 +4057,7 @@ final class MacroPulseTests: XCTestCase {
             fxCarryShockPercent: 0
         )
         let sim = StressEngine.simulate(snapshot: snapshot, shocks: creditStress)
-        XCTAssertEqual(sim.impulses.count, 24)
+        XCTAssertEqual(sim.impulses.count, 36)
         let byAsset = Dictionary(uniqueKeysWithValues: sim.impulses.map { ($0.asset, $0) })
 
         let hyg = try XCTUnwrap(byAsset[.hyg])
@@ -4117,7 +4121,7 @@ final class MacroPulseTests: XCTestCase {
         )
         for shock in [maxStress, maxEase] {
             let sim = StressEngine.simulate(snapshot: snapshot, shocks: shock)
-            XCTAssertEqual(sim.impulses.count, 24)
+            XCTAssertEqual(sim.impulses.count, 36)
             for impulse in sim.impulses {
                 XCTAssertTrue(impulse.projectedPrice.isFinite)
                 XCTAssertGreaterThan(impulse.projectedPrice, 0.0)
@@ -4312,17 +4316,17 @@ final class MacroPulseTests: XCTestCase {
         let hawk = try XCTUnwrap(options.first { $0.id == "hawkish_repricing" })
 
         let result = ScenarioComparisonEngine.compare(snapshot: snapshot, mix: .balancedDefault, optionA: liveOpt, optionB: hawk)
-        XCTAssertEqual(result.assetDeltas.count, 24)
+        XCTAssertEqual(result.assetDeltas.count, 36)
         XCTAssertEqual(result.simA.shocks.creditShockBps, 180.0, accuracy: 1e-9)
         XCTAssertEqual(result.simA.shocks.fxCarryShockPercent, -8.0, accuracy: 1e-9)
 
         let hedge = try XCTUnwrap(result.asymmetricHedgeAsset)
-        let excluded: Set<MacroAssetID> = [.us10y, .us3m, .vix, .usdjpy, .eurusd, .usdcny]
+        let excluded: Set<MacroAssetID> = [.us10y, .us3m, .us5y, .us30y, .vix, .usdjpy, .eurusd, .usdcny]
         XCTAssertFalse(excluded.contains(hedge))
     }
 
     func testMacroAlertMetricTwentySevenMetricsAndGoldSilverRatioFormatting() throws {
-        XCTAssertEqual(MacroAlertMetric.allCases.count, 27)
+        XCTAssertEqual(MacroAlertMetric.allCases.count, 39)
         XCTAssertEqual(MacroAlertMetric.goldSilverRatio.shortCode, "AU/AG")
         XCTAssertEqual(MacroAlertMetric.goldSilverRatio.linkedAsset, .silver)
         XCTAssertEqual(MacroAlertMetric.goldSilverRatio.formatValue(85.0), "85.0x")
@@ -4349,7 +4353,7 @@ final class MacroPulseTests: XCTestCase {
     }
 
     func testMacroPulseChangelogV104CurrentVersionAndFiveHighlights() throws {
-        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.05")
+        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.06")
         let v104 = try XCTUnwrap(MacroPulseChangelog.releases.first { $0.id == "release_1_04" })
         XCTAssertEqual(v104.id, "release_1_04")
         XCTAssertEqual(v104.version, "1.04")
@@ -4357,7 +4361,7 @@ final class MacroPulseTests: XCTestCase {
         XCTAssertEqual(v104.highlights.count, 5)
         XCTAssertTrue(v104.summaryEN.contains("24"))
         XCTAssertTrue(v104.summaryZH.contains("24"))
-        XCTAssertEqual(MacroPulseChangelog.releases.map(\.version), ["1.05", "1.04", "1.03", "1.02", "1.01", "1.00"])
+        XCTAssertEqual(MacroPulseChangelog.releases.map(\.version), ["1.06", "1.05", "1.04", "1.03", "1.02", "1.01", "1.00"])
     }
 
     func testObsidianThemeCategoryAccentCoversAllSevenCategoriesIncludingCredit() {
@@ -4526,8 +4530,8 @@ final class MacroPulseTests: XCTestCase {
         let en = L10n(isChinese: false)
         let zh = L10n(isChinese: true)
 
-        XCTAssertEqual(en.assetCategoryAll, "All (24)")
-        XCTAssertEqual(zh.assetCategoryAll, "全部 24 项")
+        XCTAssertEqual(en.assetCategoryAll, "All (36)")
+        XCTAssertEqual(zh.assetCategoryAll, "全部 36 项")
         XCTAssertFalse(en.detailRsiLabel.isEmpty)
         XCTAssertFalse(zh.detailRsiLabel.isEmpty)
 
@@ -4606,17 +4610,20 @@ final class MacroPulseTests: XCTestCase {
     func testCurrencyConversionSupportedAssetsExactElevenAndExcludesRatesVolIndices() {
         let expected: Set<MacroAssetID> = [
             .gold, .silver, .wti, .natgas, .copper,
-            .btc, .eth, .tlt, .lqd, .hyg, .tip
+            .btc, .eth, .sol,
+            .tlt, .lqd, .hyg, .tip,
+            .eem, .xlf,
+            .nvda, .aapl, .msft, .tsla, .tsm, .amzn
         ]
-        XCTAssertEqual(CurrencyConversionEngine.supportedAssets.count, 11)
+        XCTAssertEqual(CurrencyConversionEngine.supportedAssets.count, 20)
         XCTAssertEqual(CurrencyConversionEngine.supportedAssets, expected)
 
         for asset in expected {
             XCTAssertTrue(CurrencyConversionEngine.supports(asset))
         }
         let unsupported: [MacroAssetID] = [
-            .us10y, .us3m, .vix, .dxy, .spx, .ndx, .sox,
-            .hstech, .rut, .nikkei, .usdjpy, .usdcny, .eurusd
+            .us10y, .us3m, .us5y, .us30y, .vix, .dxy, .spx, .ndx, .sox,
+            .hstech, .rut, .nikkei, .dax, .usdjpy, .usdcny, .eurusd
         ]
         for asset in unsupported {
             XCTAssertFalse(CurrencyConversionEngine.supports(asset))
@@ -4949,13 +4956,13 @@ final class MacroPulseTests: XCTestCase {
     }
 
     func testMacroWatchlistDeskSixCasesUniqueNonEmptyBilingualMetadata() {
-        XCTAssertEqual(MacroWatchlistDesk.allCases.count, 6)
+        XCTAssertEqual(MacroWatchlistDesk.allCases.count, 8)
         XCTAssertEqual(
             MacroWatchlistDesk.allCases,
-            [.all24, .pinned, .asiaChinaDesk, .usTechLiquidity, .inflationCommodities, .creditRecession]
+            [.all24, .pinned, .asiaChinaDesk, .usTechLiquidity, .inflationCommodities, .creditRecession, .aiMegaCap, .europeGlobal]
         )
         let ids = MacroWatchlistDesk.allCases.map(\.id)
-        XCTAssertEqual(Set(ids).count, 6)
+        XCTAssertEqual(Set(ids).count, 8)
 
         var seenEN = Set<String>()
         var seenZH = Set<String>()
@@ -4985,7 +4992,7 @@ final class MacroPulseTests: XCTestCase {
 
     func testMacroWatchlistDeskAll24ReturnsAllBenchmarks() {
         let assets = MacroWatchlistDesk.all24.assets(pinned: [])
-        XCTAssertEqual(assets.count, 24)
+        XCTAssertEqual(assets.count, 36)
         XCTAssertEqual(assets, MacroAssetID.allCases)
     }
 
@@ -5136,13 +5143,13 @@ final class MacroPulseTests: XCTestCase {
     }
 
     func testMacroPulseChangelogV105CurrentVersionAndFiveHighlights() throws {
-        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.05")
-        let v105 = try XCTUnwrap(MacroPulseChangelog.releases.first)
+        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.06")
+        let v105 = try XCTUnwrap(MacroPulseChangelog.releases.first { $0.id == "release_1_05" })
         XCTAssertEqual(v105.id, "release_1_05")
         XCTAssertEqual(v105.version, "1.05")
         XCTAssertEqual(v105.releaseDate, "2026-12-15")
         XCTAssertEqual(v105.highlights.count, 5)
-        XCTAssertEqual(MacroPulseChangelog.releases.map(\.version), ["1.05", "1.04", "1.03", "1.02", "1.01", "1.00"])
+        XCTAssertEqual(MacroPulseChangelog.releases.map(\.version), ["1.06", "1.05", "1.04", "1.03", "1.02", "1.01", "1.00"])
         XCTAssertFalse(v105.summaryEN.isEmpty)
         XCTAssertFalse(v105.summaryZH.isEmpty)
         XCTAssertNotEqual(v105.summaryEN, v105.summaryZH)
@@ -5265,7 +5272,7 @@ final class MacroPulseTests: XCTestCase {
 
         let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
         vm.radarCategoryFilter = .rates
-        XCTAssertLessThan(vm.filteredOrderedAssets.count, 24)
+        XCTAssertLessThan(vm.filteredOrderedAssets.count, 36)
 
         vm.selectWatchlistDesk(.asiaChinaDesk)
         XCTAssertEqual(vm.activeWatchlistDesk, .asiaChinaDesk)
@@ -5275,7 +5282,7 @@ final class MacroPulseTests: XCTestCase {
 
         vm.selectWatchlistDesk(.all24)
         XCTAssertEqual(vm.activeWatchlistDesk, .all24)
-        XCTAssertEqual(vm.filteredOrderedAssets.count, 24)
+        XCTAssertEqual(vm.filteredOrderedAssets.count, 36)
     }
 
     @MainActor
@@ -5465,6 +5472,2115 @@ final class MacroPulseTests: XCTestCase {
             divergences: [],
             evaluatedAt: evaluatedAt
         )
+    }
+
+    // MARK: - v1.06 Mega-Universe Tests (36 Assets, Yield Curve, Ratios, Sessions, Movers, Search, Arcade, Ritual, Duel, Desks, Quant)
+
+    func testV106Universe36UniqueSymbolsAndTickers() {
+        let all = MacroAssetID.allCases
+        XCTAssertEqual(all.count, 36)
+        XCTAssertEqual(Set(all.map(\.rawValue)).count, 36)
+        XCTAssertEqual(Set(all.map(\.yahooSymbol)).count, 36)
+        XCTAssertEqual(Set(all.map(\.shortTicker)).count, 36)
+        XCTAssertEqual(Set(all.map(\.id)).count, 36)
+
+        XCTAssertEqual(MacroAssetID.us5y.rawValue, "^FVX")
+        XCTAssertEqual(MacroAssetID.us30y.rawValue, "^TYX")
+        XCTAssertEqual(MacroAssetID.dax.rawValue, "^GDAXI")
+        XCTAssertEqual(MacroAssetID.eem.rawValue, "EEM")
+        XCTAssertEqual(MacroAssetID.xlf.rawValue, "XLF")
+        XCTAssertEqual(MacroAssetID.sol.rawValue, "SOL-USD")
+        XCTAssertEqual(MacroAssetID.nvda.rawValue, "NVDA")
+        XCTAssertEqual(MacroAssetID.aapl.rawValue, "AAPL")
+        XCTAssertEqual(MacroAssetID.msft.rawValue, "MSFT")
+        XCTAssertEqual(MacroAssetID.tsla.rawValue, "TSLA")
+        XCTAssertEqual(MacroAssetID.tsm.rawValue, "TSM")
+        XCTAssertEqual(MacroAssetID.amzn.rawValue, "AMZN")
+        XCTAssertEqual(MacroAssetID.coreEight, [.us10y, .dxy, .vix, .gold, .wti, .ndx, .sox, .btc])
+    }
+
+    func testV106AssetCategoryEightClassesExactDistribution() {
+        XCTAssertEqual(AssetCategory.allCases.count, 8)
+        XCTAssertTrue(AssetCategory.allCases.contains(.megaCap))
+        XCTAssertEqual(AssetCategory.megaCap.title(isChinese: false), "MEGA-CAP")
+        XCTAssertEqual(AssetCategory.megaCap.title(isChinese: true), "龙头风向")
+
+        let counts = Dictionary(grouping: MacroAssetID.allCases, by: \.category).mapValues(\.count)
+        XCTAssertEqual(counts[.rates], 6)
+        XCTAssertEqual(counts[.credit], 2)
+        XCTAssertEqual(counts[.fx], 4)
+        XCTAssertEqual(counts[.volatility], 1)
+        XCTAssertEqual(counts[.commodities], 5)
+        XCTAssertEqual(counts[.equities], 9)
+        XCTAssertEqual(counts[.crypto], 3)
+        XCTAssertEqual(counts[.megaCap], 6)
+        XCTAssertEqual(counts.values.reduce(0, +), 36)
+    }
+
+    func testV106NewTreasuryTenorsTighteningUnitAndBpsFormatting() {
+        for tenor in [MacroAssetID.us5y, .us30y] {
+            XCTAssertTrue(tenor.isTighteningIndicator)
+            XCTAssertEqual(tenor.unit, .percent)
+            XCTAssertEqual(tenor.category, .rates)
+            let quote = SnapshotStore.baselineQuote(for: tenor)
+            XCTAssertTrue(MacroFormatting.primaryDelta(for: quote).contains("bps"))
+        }
+        XCTAssertEqual(MacroFormatting.price(4.72, asset: .us5y), "4.72%")
+        XCTAssertEqual(MacroFormatting.price(5.24, asset: .us30y), "5.24%")
+
+        for nonYield in [MacroAssetID.dax, .nvda, .sol, .eem, .xlf] {
+            XCTAssertFalse(nonYield.isTighteningIndicator)
+            let quote = SnapshotStore.baselineQuote(for: nonYield)
+            XCTAssertTrue(MacroFormatting.primaryDelta(for: quote).contains("%"))
+        }
+    }
+
+    func testV106NewAssetFormattingDAXNVDAAndSOL() {
+        XCTAssertEqual(MacroFormatting.price(25176.70, asset: .dax, compact: true), "25,177")
+        XCTAssertEqual(MacroFormatting.price(25176.70, asset: .dax, compact: false), "25,176.70")
+        XCTAssertEqual(MacroFormatting.price(123.62, asset: .nvda), "$123.62")
+        XCTAssertEqual(MacroFormatting.price(55.70, asset: .sol), "$55.70")
+        XCTAssertEqual(MacroFormatting.price(56.46, asset: .eem), "$56.46")
+        XCTAssertEqual(MacroFormatting.price(53.66, asset: .xlf), "$53.66")
+        XCTAssertEqual(MacroFormatting.price(332.67, asset: .aapl), "$332.67")
+        XCTAssertEqual(MacroFormatting.price(428.19, asset: .msft), "$428.19")
+        XCTAssertEqual(MacroFormatting.price(362.57, asset: .tsla), "$362.57")
+        XCTAssertEqual(MacroFormatting.price(323.20, asset: .tsm), "$323.20")
+        XCTAssertEqual(MacroFormatting.price(253.28, asset: .amzn), "$253.28")
+        XCTAssertEqual(MacroFormatting.price(.nan, asset: .nvda), "--")
+    }
+
+    func testV106Fallback30DClosesLengthTailAndNonZeroVariance() throws {
+        for asset in MacroAssetID.allCases {
+            let closes = asset.fallback30DCloses
+            XCTAssertGreaterThanOrEqual(closes.count, 22, "\(asset.shortTicker) needs >= 22 closes")
+            XCTAssertTrue(closes.allSatisfy { $0.isFinite && $0 > 0.0 })
+            let tail = try XCTUnwrap(closes.last)
+            let penult = closes[closes.count - 2]
+            XCTAssertEqual(tail, asset.fallbackPrice, accuracy: 1e-4)
+            XCTAssertEqual(penult, asset.fallbackPreviousClose, accuracy: 1e-4)
+            let minVal = try XCTUnwrap(closes.min())
+            let maxVal = try XCTUnwrap(closes.max())
+            XCTAssertGreaterThan(maxVal, minVal, "\(asset.shortTicker) closes must have non-zero variance")
+        }
+    }
+
+    func testV106PeerRelationshipsAndCorrelatedPeersAll36Assets() {
+        for asset in MacroAssetID.allCases {
+            let rels = MacroAssetID.peerRelationships(for: asset)
+            XCTAssertEqual(rels.count, 4)
+            XCTAssertEqual(Set(rels.map(\.peer)).count, 4)
+            XCTAssertFalse(rels.contains { $0.peer == asset })
+            for idx in 1..<rels.count {
+                XCTAssertGreaterThanOrEqual(abs(rels[idx - 1].correlation) + 1e-9, abs(rels[idx].correlation))
+            }
+
+            let peers = asset.correlatedPeers
+            XCTAssertEqual(peers.count, 3)
+            XCTAssertEqual(Set(peers).count, 3)
+            XCTAssertFalse(peers.contains(asset))
+        }
+        XCTAssertTrue(MacroAssetID.peerRelationships(for: .nvda).contains { $0.peer == .sox })
+        XCTAssertTrue(MacroAssetID.peerRelationships(for: .sol).contains { $0.peer == .eth })
+    }
+
+    func testV106RegimePlaybook144UniqueBilingualEntries() {
+        var allEN = Set<String>()
+        var allZH = Set<String>()
+        for asset in MacroAssetID.allCases {
+            for regime in MacroRegime.allCases {
+                let en = asset.regimePlaybook(for: regime, isChinese: false)
+                let zh = asset.regimePlaybook(for: regime, isChinese: true)
+                XCTAssertFalse(en.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                XCTAssertFalse(zh.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                XCTAssertNotEqual(en, zh)
+                allEN.insert(en)
+                allZH.insert(zh)
+            }
+        }
+        XCTAssertEqual(allEN.count, 144)
+        XCTAssertEqual(allZH.count, 144)
+    }
+
+    func testV106CryptoFallbackURLsAndSOLParsing() throws {
+        let coinbaseAssets = MacroAssetID.allCases.filter { MacroDataService.coinbaseSpotURL(for: $0) != nil }
+        let krakenAssets = MacroAssetID.allCases.filter { MacroDataService.krakenTickerURL(for: $0) != nil }
+        XCTAssertEqual(Set(coinbaseAssets), [.btc, .eth, .sol])
+        XCTAssertEqual(Set(krakenAssets), [.btc, .eth, .sol])
+        XCTAssertEqual(
+            MacroDataService.coinbaseSpotURL(for: .sol)?.absoluteString,
+            "https://api.coinbase.com/v2/prices/SOL-USD/spot"
+        )
+        XCTAssertEqual(
+            MacroDataService.krakenTickerURL(for: .sol)?.absoluteString,
+            "https://api.kraken.com/0/public/Ticker?pair=SOLUSD"
+        )
+        XCTAssertNil(MacroDataService.coinbaseSpotURL(for: .nvda))
+        XCTAssertNil(MacroDataService.krakenTickerURL(for: .dax))
+        XCTAssertNil(MacroDataService.coinbaseSpotURL(for: .us5y))
+        XCTAssertEqual(MacroDataService.maxConcurrentSnapshotFetches, 6)
+
+        let baselineSOL = SnapshotStore.baselineQuote(for: .sol)
+        let cbJSON = Data("{\"data\":{\"base\":\"SOL\",\"currency\":\"USD\",\"amount\":\"61.25\"}}".utf8)
+        let cbQuote = try MacroDataService.parseCoinbaseSpot(data: cbJSON, fallback: baselineSOL)
+        XCTAssertEqual(cbQuote.asset, .sol)
+        XCTAssertEqual(cbQuote.price, 61.25, accuracy: 1e-6)
+        XCTAssertEqual(cbQuote.source, .coinbase)
+
+        let krJSON = Data("{\"error\":[],\"result\":{\"SOLUSD\":{\"c\":[\"60.80\",\"2.0\"],\"o\":\"58.00\"}}}".utf8)
+        let krQuote = try MacroDataService.parseKrakenTicker(data: krJSON, fallback: baselineSOL)
+        XCTAssertEqual(krQuote.asset, .sol)
+        XCTAssertEqual(krQuote.price, 60.80, accuracy: 1e-6)
+        XCTAssertEqual(krQuote.previousClose, 58.00, accuracy: 1e-6)
+        XCTAssertEqual(krQuote.source, .kraken)
+    }
+
+    func testV106SynthesizedFallbackHistoryCoversAll12NewAssets() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let newTwelve: [MacroAssetID] = [.us5y, .us30y, .dax, .eem, .xlf, .sol, .nvda, .aapl, .msft, .tsla, .tsm, .amzn]
+        for asset in newTwelve {
+            let quote = SnapshotStore.baselineQuote(for: asset, now: now)
+            for tf in ChartTimeframe.allCases {
+                let first = MacroDataService.synthesizedFallbackHistory(for: asset, timeframe: tf, anchorQuote: quote, now: now)
+                let second = MacroDataService.synthesizedFallbackHistory(for: asset, timeframe: tf, anchorQuote: quote, now: now)
+                XCTAssertEqual(first, second)
+                XCTAssertGreaterThanOrEqual(first.count, 10)
+                XCTAssertEqual(first.last?.close ?? 0.0, quote.price, accuracy: 1e-6)
+                for idx in 1..<first.count {
+                    XCTAssertGreaterThan(first[idx].timestamp, first[idx - 1].timestamp)
+                    XCTAssertGreaterThan(first[idx].close, 0.0)
+                    XCTAssertTrue(first[idx].close.isFinite)
+                }
+            }
+        }
+    }
+
+    func testV106CurrencyConversionTwentySupportedAssetsAndGramExclusivity() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        XCTAssertEqual(CurrencyConversionEngine.supportedAssets.count, 20)
+        let addedNine: [MacroAssetID] = [.sol, .eem, .xlf, .nvda, .aapl, .msft, .tsla, .tsm, .amzn]
+        for asset in addedNine {
+            XCTAssertTrue(CurrencyConversionEngine.supports(asset))
+        }
+        for excluded in [MacroAssetID.us5y, .us30y, .dax] {
+            XCTAssertFalse(CurrencyConversionEngine.supports(excluded))
+        }
+
+        for asset in CurrencyConversionEngine.supportedAssets {
+            let res = CurrencyConversionEngine.convert(asset: asset, priceUSD: asset.fallbackPrice, snapshot: baseline, to: .cny)
+            XCTAssertTrue(res.convertedPrice.isFinite)
+            if asset == .gold || asset == .silver {
+                XCTAssertNotNil(res.gramPriceFormatted)
+                XCTAssertNotNil(res.gramPriceEN)
+            } else {
+                XCTAssertNil(res.gramPriceFormatted, "\(asset.shortTicker) must not emit CNY/g")
+                XCTAssertNil(res.gramPriceEN, "\(asset.shortTicker) must not emit EN CNY/g")
+            }
+        }
+
+        let nvdaEUR = CurrencyConversionEngine.convert(asset: .nvda, priceUSD: 123.62, snapshot: baseline, to: .eur)
+        XCTAssertTrue(nvdaEUR.formattedPrice.hasPrefix("€"))
+        let nvdaJPY = CurrencyConversionEngine.convert(asset: .nvda, priceUSD: 123.62, snapshot: baseline, to: .jpy)
+        XCTAssertTrue(nvdaJPY.formattedPrice.hasPrefix("JP¥"))
+    }
+
+    func testV106WatchlistDesksEightCasesAndNewCuratedDesks() {
+        XCTAssertEqual(MacroWatchlistDesk.allCases.count, 8)
+        XCTAssertEqual(MacroWatchlistDesk.all24.rawValue, "all24")
+        XCTAssertEqual(MacroWatchlistDesk.all24.title(isChinese: false), "All 36")
+        XCTAssertEqual(MacroWatchlistDesk.all24.title(isChinese: true), "全部 36 项")
+        XCTAssertEqual(MacroWatchlistDesk.all24.assets(pinned: []).count, 36)
+
+        XCTAssertEqual(MacroWatchlistDesk.aiMegaCap.iconName, "sparkles")
+        XCTAssertEqual(MacroWatchlistDesk.aiMegaCap.title(isChinese: false), "AI & Mega-Cap")
+        XCTAssertEqual(MacroWatchlistDesk.aiMegaCap.title(isChinese: true), "AI 龙头")
+        XCTAssertEqual(
+            MacroWatchlistDesk.aiMegaCap.assets(pinned: []),
+            [.nvda, .tsm, .msft, .aapl, .amzn, .tsla, .sox, .ndx]
+        )
+
+        XCTAssertEqual(MacroWatchlistDesk.europeGlobal.iconName, "globe.europe.africa")
+        XCTAssertEqual(MacroWatchlistDesk.europeGlobal.title(isChinese: false), "Europe & EM")
+        XCTAssertEqual(MacroWatchlistDesk.europeGlobal.title(isChinese: true), "欧亚新兴")
+        XCTAssertEqual(
+            MacroWatchlistDesk.europeGlobal.assets(pinned: []),
+            [.dax, .eem, .nikkei, .hstech, .eurusd, .usdcny, .usdjpy, .dxy]
+        )
+    }
+
+    func testV106MacroAlertMetrics39CasesAndChangelog106() throws {
+        XCTAssertEqual(MacroAlertMetric.allCases.count, 39)
+        let newRawMetrics: [MacroAlertMetric] = [
+            .us5y, .us30y, .dax, .eem, .xlf, .sol, .nvda, .aapl, .msft, .tsla, .tsm, .amzn
+        ]
+        for metric in newRawMetrics {
+            XCTAssertNotNil(metric.linkedAsset)
+            XCTAssertGreaterThan(metric.stepSize, 0.0)
+            XCTAssertGreaterThan(metric.defaultSuggestedThreshold, 0.0)
+        }
+
+        XCTAssertEqual(MacroPulseChangelog.currentVersion, "1.06")
+        let release = try XCTUnwrap(MacroPulseChangelog.releases.first)
+        XCTAssertEqual(release.id, "release_1_06")
+        XCTAssertEqual(release.version, "1.06")
+        XCTAssertEqual(release.releaseDate, "2026-12-15")
+        XCTAssertEqual(release.highlights.count, 6)
+        XCTAssertEqual(Set(release.highlights.map(\.id)).count, 6)
+        XCTAssertEqual(
+            MacroPulseChangelog.releases.map(\.version),
+            ["1.06", "1.05", "1.04", "1.03", "1.02", "1.01", "1.00"]
+        )
+    }
+
+    func testV106ScenarioComparisonExcludesUS5YAndUS30Y() throws {
+        let snapshot = SnapshotStore.baselineSnapshot()
+        let hawkA = ComparisonScenarioOption(
+            id: "hawk_a",
+            titleEN: "Rate Spike +150",
+            titleZH: "利率飙升",
+            shortCode: "H150",
+            shocks: ShockParameters(rateShockBps: 150, oilShockPercent: 0, vixShockPoints: 0, dxyShockPercent: 0)
+        )
+        let hawkB = ComparisonScenarioOption(
+            id: "hawk_b",
+            titleEN: "Rate Hike +100",
+            titleZH: "利率抬升",
+            shortCode: "H100",
+            shocks: ShockParameters(rateShockBps: 100, oilShockPercent: 0, vixShockPoints: 0, dxyShockPercent: 0)
+        )
+        let result = ScenarioComparisonEngine.compare(
+            snapshot: snapshot,
+            mix: .balancedDefault,
+            optionA: hawkA,
+            optionB: hawkB
+        )
+        XCTAssertEqual(result.assetDeltas.count, 36)
+        let hedge = try XCTUnwrap(result.asymmetricHedgeAsset)
+        let excluded: Set<MacroAssetID> = [.us10y, .us3m, .us5y, .us30y, .vix, .usdjpy, .eurusd, .usdcny]
+        XCTAssertFalse(excluded.contains(hedge))
+        XCTAssertNotEqual(hedge, .us5y)
+        XCTAssertNotEqual(hedge, .us30y)
+    }
+
+    // MARK: - YieldCurveEngine Tests
+
+    func testV106YieldCurveFourTenorsAndBaselineMetadata() {
+        let curve = YieldCurveEngine.analyze(snapshot: SnapshotStore.baselineSnapshot())
+        XCTAssertEqual(curve.points.count, 4)
+        XCTAssertEqual(curve.points.map(\.label), ["3M", "5Y", "10Y", "30Y"])
+        XCTAssertEqual(curve.points.map(\.id), ["3M", "5Y", "10Y", "30Y"])
+        XCTAssertEqual(curve.points.map(\.years), [0.25, 5.0, 10.0, 30.0])
+        XCTAssertEqual(curve.points.map(\.asset), [.us3m, .us5y, .us10y, .us30y])
+        for pt in curve.points {
+            XCTAssertTrue(pt.currentYield.isFinite)
+            XCTAssertTrue(pt.prior30DYield.isFinite)
+            XCTAssertTrue(pt.change30DBps.isFinite)
+            XCTAssertGreaterThan(pt.currentYield, 0.0)
+        }
+    }
+
+    func testV106YieldCurveExactSpreadAndButterflyMath() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let snap = makeHistorySnapshot(
+            series: [
+                .us3m: [4.00, 4.00],
+                .us5y: [4.40, 4.40],
+                .us10y: [4.80, 4.80],
+                .us30y: [5.10, 5.10]
+            ],
+            now: now
+        )
+        let curve = YieldCurveEngine.analyze(snapshot: snap)
+        XCTAssertEqual(curve.spread10Y3MBps, 80.0, accuracy: 1e-6)
+        XCTAssertEqual(curve.spread30Y5YBps, 70.0, accuracy: 1e-6)
+        XCTAssertEqual(curve.spread10Y5YBps, 40.0, accuracy: 1e-6)
+        // (2 * 4.40 - 4.00 - 5.10) * 100 = -30 bps
+        XCTAssertEqual(curve.butterflyBps, -30.0, accuracy: 1e-6)
+        XCTAssertEqual(curve.spread10Y3MChange30DBps, 0.0, accuracy: 1e-6)
+    }
+
+    func testV106YieldCurveShapeInvertedAndFlat() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let inverted = YieldCurveEngine.analyze(snapshot: makeHistorySnapshot(
+            series: [.us3m: [4.80, 4.80], .us5y: [4.40, 4.40], .us10y: [4.20, 4.20], .us30y: [4.30, 4.30]],
+            now: now
+        ))
+        XCTAssertEqual(inverted.shape, .inverted)
+        XCTAssertTrue(inverted.shape.isWarning)
+
+        let flatPositive = YieldCurveEngine.analyze(snapshot: makeHistorySnapshot(
+            series: [.us3m: [4.20, 4.20], .us5y: [4.25, 4.25], .us10y: [4.30, 4.30], .us30y: [4.45, 4.45]],
+            now: now
+        ))
+        XCTAssertEqual(flatPositive.shape, .flat)
+        XCTAssertFalse(flatPositive.shape.isWarning)
+
+        // -5 bps sits above the -10 bps inversion cutoff -> flat
+        let flatSlightlyNeg = YieldCurveEngine.analyze(snapshot: makeHistorySnapshot(
+            series: [.us3m: [4.20, 4.20], .us5y: [4.18, 4.18], .us10y: [4.15, 4.15], .us30y: [4.35, 4.35]],
+            now: now
+        ))
+        XCTAssertEqual(flatSlightlyNeg.shape, .flat)
+    }
+
+    func testV106YieldCurveShapeNormalSteep() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let curve = YieldCurveEngine.analyze(snapshot: makeHistorySnapshot(
+            series: [.us3m: [3.50, 3.50], .us5y: [4.00, 4.00], .us10y: [4.50, 4.50], .us30y: [4.80, 4.80]],
+            now: now
+        ))
+        XCTAssertEqual(curve.shape, .normalSteep)
+        XCTAssertFalse(curve.shape.isWarning)
+    }
+
+    func testV106YieldCurveShapeBullSteepener() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        // Prior 10Y-3M = +10 bps; now = +50 bps (+40 bps widening), 3M fell 70 bps, 10Y fell 30 bps
+        let curve = YieldCurveEngine.analyze(snapshot: makeHistorySnapshot(
+            series: [.us3m: [4.50, 3.80], .us5y: [4.55, 4.05], .us10y: [4.60, 4.30], .us30y: [4.80, 4.65]],
+            now: now
+        ))
+        XCTAssertEqual(curve.shape, .bullSteepener)
+        XCTAssertFalse(curve.shape.isWarning)
+        XCTAssertEqual(curve.spread10Y3MChange30DBps, 40.0, accuracy: 1e-6)
+    }
+
+    func testV106YieldCurveShapeBearSteepener() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        // Prior 10Y-3M = +10 bps; now = +70 bps (+60 bps widening), 3M rose 10 bps, 10Y rose 70 bps
+        let curve = YieldCurveEngine.analyze(snapshot: makeHistorySnapshot(
+            series: [.us3m: [4.00, 4.10], .us5y: [4.05, 4.45], .us10y: [4.10, 4.80], .us30y: [4.30, 5.10]],
+            now: now
+        ))
+        XCTAssertEqual(curve.shape, .bearSteepener)
+        XCTAssertTrue(curve.shape.isWarning)
+        XCTAssertEqual(curve.spread10Y3MChange30DBps, 60.0, accuracy: 1e-6)
+    }
+
+    func testV106YieldCurveBilingualNarrativesAndEmptySnapshotSafety() throws {
+        XCTAssertEqual(YieldCurveShape.allCases.count, 5)
+        for shape in YieldCurveShape.allCases {
+            XCTAssertFalse(shape.label(isChinese: false).isEmpty)
+            XCTAssertFalse(shape.label(isChinese: true).isEmpty)
+            XCTAssertNotEqual(shape.label(isChinese: false), shape.label(isChinese: true))
+            XCTAssertFalse(shape.summary(isChinese: false).isEmpty)
+            XCTAssertFalse(shape.summary(isChinese: true).isEmpty)
+            let data = try JSONEncoder().encode(shape)
+            XCTAssertEqual(try JSONDecoder().decode(YieldCurveShape.self, from: data), shape)
+        }
+
+        let empty = MarketSnapshot(quotes: [], updatedAt: Date(), freshness: .baseline, liveCount: 0, totalCount: 0)
+        let curve = YieldCurveEngine.analyze(snapshot: empty)
+        XCTAssertEqual(curve.points.count, 4)
+        XCTAssertEqual(curve.spread10Y3MBps, 0.0, accuracy: 1e-9)
+        XCTAssertEqual(curve.butterflyBps, 0.0, accuracy: 1e-9)
+        XCTAssertEqual(curve.shape, .flat)
+        XCTAssertFalse(curve.narrative(isChinese: false).isEmpty)
+        XCTAssertFalse(curve.narrative(isChinese: true).isEmpty)
+        XCTAssertNotEqual(curve.narrative(isChinese: false), curve.narrative(isChinese: true))
+    }
+
+    // MARK: - SpreadRatioEngine Tests
+
+    func testV106MacroRatioIDEightCasesAndBreadthRoundTrip() {
+        let all = MacroRatioID.allCases
+        XCTAssertEqual(all.count, 8)
+        XCTAssertEqual(Set(all.map(\.rawValue)).count, 8)
+        XCTAssertEqual(Set(all.map(\.breadthMetricID)).count, 8)
+        XCTAssertEqual(Set(all.map(\.shortCode)).count, 8)
+
+        let regimeIDs = Set(RegimeEngine.evaluate(snapshot: SnapshotStore.baselineSnapshot()).breadthMetrics.map(\.id))
+        XCTAssertEqual(Set(all.map(\.breadthMetricID)), regimeIDs)
+
+        for ratio in all {
+            XCTAssertEqual(MacroRatioID.from(breadthID: ratio.breadthMetricID), ratio)
+            XCTAssertEqual(MacroRatioID.from(breadthID: ratio.rawValue), ratio)
+            XCTAssertEqual(ratio.id, ratio.rawValue)
+        }
+        XCTAssertEqual(MacroRatioID.from(breadthID: "unknown_metric_xyz"), .curve10Y3M)
+        XCTAssertEqual(MacroRatioID.from(breadthID: ""), .curve10Y3M)
+    }
+
+    func testV106SpreadRatioAllAnalysesCountAndBandInvariants() {
+        let analyses = SpreadRatioEngine.allAnalyses(snapshot: SnapshotStore.baselineSnapshot())
+        XCTAssertEqual(analyses.count, 8)
+        for analysis in analyses {
+            XCTAssertGreaterThanOrEqual(analysis.series.count, 2)
+            XCTAssertTrue(analysis.currentValue.isFinite)
+            XCTAssertTrue(analysis.zScore30D.isFinite)
+            XCTAssertTrue((0...100).contains(analysis.percentile30D))
+            XCTAssertLessThanOrEqual(analysis.min30D, analysis.currentValue + 1e-9)
+            XCTAssertGreaterThanOrEqual(analysis.max30D, analysis.currentValue - 1e-9)
+            for pt in analysis.series {
+                XCTAssertTrue(pt.value.isFinite)
+                XCTAssertTrue(pt.ema20.isFinite)
+                XCTAssertGreaterThanOrEqual(pt.upperBand + 1e-9, pt.ema20)
+                XCTAssertGreaterThanOrEqual(pt.ema20 + 1e-9, pt.lowerBand)
+            }
+        }
+    }
+
+    func testV106SpreadRatioCopperGoldScaleAndCurveBpsFormatting() {
+        let snap = makeNeutralSixteenSnapshot(overrides: [
+            .copper: (6.0, 0.0, 0.0),
+            .gold: (4000.0, 0.0, 0.0),
+            .us10y: (5.10, 0.0, 0.0),
+            .us3m: (4.25, 0.0, 0.0)
+        ])
+        let cuAu = SpreadRatioEngine.analyze(.copperGold, snapshot: snap)
+        XCTAssertEqual(cuAu.currentValue, 1.5, accuracy: 1e-6)
+        XCTAssertEqual(cuAu.formattedCurrent, "1.50")
+
+        let curve = SpreadRatioEngine.analyze(.curve10Y3M, snapshot: snap)
+        XCTAssertEqual(curve.currentValue, 85.0, accuracy: 1e-6)
+        XCTAssertEqual(curve.formattedCurrent, "+85 bps")
+        XCTAssertTrue(curve.change30DFormatted.contains("bps"))
+    }
+
+    func testV106SpreadRatioGoldSilverAndSingleLegRatios() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        XCTAssertEqual(MacroRatioID.goldSilver.legA, .gold)
+        XCTAssertEqual(MacroRatioID.goldSilver.legB, .silver)
+        XCTAssertNil(MacroRatioID.usdjpyCarry.legB)
+        XCTAssertNil(MacroRatioID.hygCredit.legB)
+
+        let jpy = SpreadRatioEngine.analyze(.usdjpyCarry, snapshot: baseline)
+        XCTAssertTrue(jpy.formattedCurrent.hasPrefix("¥"))
+        let hyg = SpreadRatioEngine.analyze(.hygCredit, snapshot: baseline)
+        XCTAssertTrue(hyg.formattedCurrent.hasPrefix("$"))
+        let gs = SpreadRatioEngine.analyze(.goldSilver, snapshot: baseline)
+        XCTAssertTrue(gs.formattedCurrent.hasSuffix("x"))
+    }
+
+    func testV106SpreadRatioLowerBandNonNegativeExceptCurve() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let baseline = SnapshotStore.baselineSnapshot(now: now)
+        for ratio in MacroRatioID.allCases where ratio != .curve10Y3M {
+            let analysis = SpreadRatioEngine.analyze(ratio, snapshot: baseline)
+            XCTAssertTrue(analysis.series.allSatisfy { $0.lowerBand >= 0.0 })
+        }
+
+        let invertedSnap = makeHistorySnapshot(
+            series: [
+                .us10y: [3.20, 3.10, 3.00, 2.90],
+                .us3m: [4.50, 4.50, 4.50, 4.50]
+            ],
+            now: now
+        )
+        let curve = SpreadRatioEngine.analyze(.curve10Y3M, snapshot: invertedSnap)
+        XCTAssertLessThan(curve.series.last?.lowerBand ?? 0.0, 0.0)
+    }
+
+    func testV106SpreadRatioZeroDivisionNaNAndEmptySnapshotResilience() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let zeroSilver = AssetQuote(
+            asset: .silver,
+            price: 0.0,
+            previousClose: 0.0,
+            change1D: 0.0,
+            change1DPercent: 0.0,
+            change30DPercent: 0.0,
+            high30D: 0.0,
+            low30D: 0.0,
+            history: [PricePoint(date: now.addingTimeInterval(-86_400), close: 0.0), PricePoint(date: now, close: 0.0)],
+            source: .yahooFinance,
+            marketTimestamp: now
+        )
+        let nanGold = AssetQuote(
+            asset: .gold,
+            price: .nan,
+            previousClose: 3600.0,
+            change1D: .nan,
+            change1DPercent: .nan,
+            change30DPercent: .nan,
+            high30D: 3600.0,
+            low30D: 3600.0,
+            history: [PricePoint(date: now, close: .nan)],
+            source: .yahooFinance,
+            marketTimestamp: now
+        )
+        let badSnap = MarketSnapshot(quotes: [zeroSilver, nanGold], updatedAt: now, freshness: .live, liveCount: 2, totalCount: 2)
+        for ratio in MacroRatioID.allCases {
+            let res = SpreadRatioEngine.analyze(ratio, snapshot: badSnap)
+            XCTAssertGreaterThanOrEqual(res.series.count, 2)
+            XCTAssertTrue(res.currentValue.isFinite)
+            XCTAssertTrue(res.zScore30D.isFinite)
+            XCTAssertEqual(res.percentile30D, 50)
+        }
+    }
+
+    func testV106SpreadRatioBilingualInterpretationsDistinct() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        for ratio in MacroRatioID.allCases {
+            XCTAssertNotEqual(ratio.title(isChinese: false), ratio.title(isChinese: true))
+            let res = SpreadRatioEngine.analyze(ratio, snapshot: baseline)
+            XCTAssertFalse(res.interpretation(isChinese: false).isEmpty)
+            XCTAssertFalse(res.interpretation(isChinese: true).isEmpty)
+            XCTAssertNotEqual(res.interpretation(isChinese: false), res.interpretation(isChinese: true))
+        }
+        let highGS = SpreadRatioEngine.analyze(
+            .goldSilver,
+            snapshot: makeNeutralSixteenSnapshot(overrides: [.gold: (4000.0, 0.0, 0.0), .silver: (44.0, 0.0, 0.0)])
+        )
+        let lowGS = SpreadRatioEngine.analyze(
+            .goldSilver,
+            snapshot: makeNeutralSixteenSnapshot(overrides: [.gold: (3500.0, 0.0, 0.0), .silver: (55.0, 0.0, 0.0)])
+        )
+        XCTAssertNotEqual(highGS.interpretationEN, lowGS.interpretationEN)
+    }
+
+    // MARK: - MarketSessionEngine Tests
+
+    func testV106MarketVenueFiveCasesAndMetadata() throws {
+        XCTAssertEqual(MarketVenue.allCases, [.tokyo, .hongKong, .london, .newYork, .crypto])
+        XCTAssertEqual(MarketVenue.allCases.map(\.shortCode), ["TYO", "HKG", "LDN", "NYC", "24/7"])
+        for venue in MarketVenue.allCases {
+            XCTAssertEqual(venue.id, venue.rawValue)
+            XCTAssertNotNil(TimeZone(identifier: venue.timeZoneIdentifier))
+            XCTAssertFalse(venue.name(isChinese: false).isEmpty)
+            XCTAssertFalse(venue.name(isChinese: true).isEmpty)
+            XCTAssertNotEqual(venue.name(isChinese: false), venue.name(isChinese: true))
+            let data = try JSONEncoder().encode(venue)
+            XCTAssertEqual(try JSONDecoder().decode(MarketVenue.self, from: data), venue)
+        }
+    }
+
+    func testV106MarketSessionTokyoOpenAndLunchBreak() throws {
+        // Wed Dec 16, 2026: 01:00 UTC = 10:00 JST (open), 03:00 UTC = 12:00 JST (lunch)
+        let openDate = try makeUTCDate(2026, 12, 16, 1, 0)
+        let openSnap = MarketSessionEngine.evaluate(.tokyo, at: openDate)
+        XCTAssertEqual(openSnap.status, .open)
+        XCTAssertTrue(openSnap.status.isLive)
+        XCTAssertEqual(openSnap.localClockHHMM, "10:00")
+        XCTAssertTrue(openSnap.countdownTextEN.hasPrefix("Lunch in"))
+
+        let lunchDate = try makeUTCDate(2026, 12, 16, 3, 0)
+        let lunchSnap = MarketSessionEngine.evaluate(.tokyo, at: lunchDate)
+        XCTAssertEqual(lunchSnap.status, .lunchBreak)
+        XCTAssertFalse(lunchSnap.status.isLive)
+        XCTAssertTrue(lunchSnap.countdownTextEN.hasPrefix("Resumes in"))
+    }
+
+    func testV106MarketSessionHongKongOpenAndLunch() throws {
+        // Wed Dec 16, 2026: 02:00 UTC = 10:00 HKT (open), 04:30 UTC = 12:30 HKT (lunch)
+        let openSnap = MarketSessionEngine.evaluate(.hongKong, at: try makeUTCDate(2026, 12, 16, 2, 0))
+        XCTAssertEqual(openSnap.status, .open)
+        XCTAssertEqual(openSnap.localClockHHMM, "10:00")
+
+        let lunchSnap = MarketSessionEngine.evaluate(.hongKong, at: try makeUTCDate(2026, 12, 16, 4, 30))
+        XCTAssertEqual(lunchSnap.status, .lunchBreak)
+        XCTAssertEqual(lunchSnap.localClockHHMM, "12:30")
+    }
+
+    func testV106MarketSessionLondonOpenAndNYCPreMarket() throws {
+        // Wed Dec 16, 2026: 10:00 UTC = 10:00 GMT (LDN open), 05:00 EST (NYC pre-market)
+        let date = try makeUTCDate(2026, 12, 16, 10, 0)
+        let all = Dictionary(uniqueKeysWithValues: MarketSessionEngine.evaluateAll(at: date).map { ($0.venue, $0) })
+        XCTAssertEqual(all[.london]?.status, .open)
+        XCTAssertEqual(all[.newYork]?.status, .preMarket)
+        XCTAssertEqual(all[.newYork]?.status.isLive, false)
+        XCTAssertTrue(all[.newYork]?.countdownTextEN.hasPrefix("Opens in") ?? false)
+        XCTAssertEqual(all[.crypto]?.status, .open)
+    }
+
+    func testV106MarketSessionNYCOpenAndClose() throws {
+        // Wed Dec 16, 2026: 15:00 UTC = 10:00 EST (open), 22:00 UTC = 17:00 EST (closed)
+        let openSnap = MarketSessionEngine.evaluate(.newYork, at: try makeUTCDate(2026, 12, 16, 15, 0))
+        XCTAssertEqual(openSnap.status, .open)
+        XCTAssertTrue(openSnap.countdownTextEN.hasPrefix("Closes in"))
+
+        let closedSnap = MarketSessionEngine.evaluate(.newYork, at: try makeUTCDate(2026, 12, 16, 22, 0))
+        XCTAssertEqual(closedSnap.status, .closed)
+        XCTAssertTrue(closedSnap.countdownTextEN.hasPrefix("Opens in"))
+    }
+
+    func testV106MarketSessionWeekendSaturdayOnlyCryptoOpen() throws {
+        let saturday = try makeUTCDate(2026, 12, 19, 12, 0)
+        let sessions = MarketSessionEngine.evaluateAll(at: saturday)
+        XCTAssertEqual(sessions.count, 5)
+        XCTAssertEqual(MarketSessionEngine.openVenueCount(at: saturday), 1)
+        for session in sessions {
+            if session.venue == .crypto {
+                XCTAssertEqual(session.status, .open)
+                XCTAssertTrue(session.status.isLive)
+            } else {
+                XCTAssertEqual(session.status, .closed)
+                XCTAssertFalse(session.status.isLive)
+            }
+        }
+    }
+
+    func testV106MarketSessionDSTWinterVsSummerNYShiftAndCountdowns() throws {
+        // 14:00 UTC: Dec 16 (EST, UTC-5) -> 09:00 preMarket; Jul 15 (EDT, UTC-4) -> 10:00 open
+        let winter = try makeUTCDate(2026, 12, 16, 14, 0)
+        let summer = try makeUTCDate(2026, 7, 15, 14, 0)
+        XCTAssertEqual(MarketSessionEngine.evaluate(.newYork, at: winter).status, .preMarket)
+        XCTAssertEqual(MarketSessionEngine.evaluate(.newYork, at: summer).status, .open)
+
+        for session in MarketSessionEngine.evaluateAll(at: winter) {
+            XCTAssertEqual(session.localClockHHMM.count, 5)
+            XCTAssertFalse(session.countdown(isChinese: false).isEmpty)
+            XCTAssertFalse(session.countdown(isChinese: true).isEmpty)
+            XCTAssertNotEqual(session.countdown(isChinese: false), session.countdown(isChinese: true))
+            XCTAssertNotEqual(session.status.label(isChinese: false), session.status.label(isChinese: true))
+        }
+    }
+
+    // MARK: - TopMoversEngine & MacroSearchEngine Tests
+
+    func testV106TopMoversOneDayAndThirtyDaySortingAndCounts() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        for mode in [MoverSortMode.oneDay, .thirtyDay] {
+            let summary = TopMoversEngine.rank(snapshot: baseline, mode: mode, limit: 5)
+            XCTAssertEqual(summary.mode, mode)
+            XCTAssertLessThanOrEqual(summary.gainers.count, 5)
+            XCTAssertLessThanOrEqual(summary.losers.count, 5)
+            XCTAssertLessThanOrEqual(summary.advancingCount + summary.decliningCount, 36)
+            XCTAssertTrue(summary.gainers.allSatisfy { $0.metricValue > 0.0 && $0.isPositive })
+            XCTAssertTrue(summary.losers.allSatisfy { $0.metricValue < 0.0 && !$0.isPositive })
+            for idx in 1..<summary.gainers.count {
+                XCTAssertGreaterThanOrEqual(summary.gainers[idx - 1].metricValue, summary.gainers[idx].metricValue)
+            }
+            for idx in 1..<summary.losers.count {
+                XCTAssertLessThanOrEqual(summary.losers[idx - 1].metricValue, summary.losers[idx].metricValue)
+            }
+        }
+    }
+
+    func testV106TopMoversZScoreModeAndStretchedOrdering() {
+        XCTAssertEqual(MoverSortMode.allCases, [.oneDay, .thirtyDay, .zScore])
+        for mode in MoverSortMode.allCases {
+            XCTAssertNotEqual(mode.label(isChinese: false), mode.label(isChinese: true))
+        }
+
+        let summary = TopMoversEngine.rank(snapshot: SnapshotStore.baselineSnapshot(), mode: .zScore, limit: 4)
+        XCTAssertEqual(summary.stretched.count, 4)
+        for item in summary.stretched {
+            XCTAssertTrue(item.formattedMetric.hasSuffix("σ"))
+        }
+        for idx in 1..<summary.stretched.count {
+            XCTAssertGreaterThanOrEqual(abs(summary.stretched[idx - 1].zScore), abs(summary.stretched[idx].zScore))
+        }
+
+        let zeroLimit = TopMoversEngine.rank(snapshot: SnapshotStore.baselineSnapshot(), mode: .oneDay, limit: 0)
+        XCTAssertTrue(zeroLimit.gainers.isEmpty)
+        XCTAssertTrue(zeroLimit.losers.isEmpty)
+        XCTAssertTrue(zeroLimit.stretched.isEmpty)
+    }
+
+    func testV106TopMoversEmptyAndNaNQuoteResilience() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let empty = TopMoversEngine.rank(
+            snapshot: MarketSnapshot(quotes: [], updatedAt: now, freshness: .baseline, liveCount: 0, totalCount: 0),
+            mode: .oneDay
+        )
+        XCTAssertTrue(empty.gainers.isEmpty)
+        XCTAssertTrue(empty.losers.isEmpty)
+        XCTAssertEqual(empty.advancingCount, 0)
+        XCTAssertEqual(empty.decliningCount, 0)
+
+        let nanQuote = AssetQuote(
+            asset: .nvda,
+            price: 120.0,
+            previousClose: 120.0,
+            change1D: .nan,
+            change1DPercent: .nan,
+            change30DPercent: .infinity,
+            high30D: 125.0,
+            low30D: 115.0,
+            history: [],
+            source: .yahooFinance,
+            marketTimestamp: now
+        )
+        let summary = TopMoversEngine.rank(
+            snapshot: MarketSnapshot(quotes: [nanQuote], updatedAt: now, freshness: .live, liveCount: 1, totalCount: 1),
+            mode: .oneDay
+        )
+        XCTAssertEqual(summary.advancingCount, 0)
+        XCTAssertEqual(summary.decliningCount, 0)
+        XCTAssertEqual(summary.stretched.count, 1)
+        XCTAssertTrue(summary.stretched[0].metricValue.isFinite)
+    }
+
+    func testV106MacroSearchEmptyQueryReturnsAllFourCategories() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        let results = MacroSearchEngine.search(query: "", snapshot: baseline)
+        let whitespace = MacroSearchEngine.search(query: "   \n  ", snapshot: baseline)
+        XCTAssertEqual(results, whitespace)
+        // 7 tools + 36 assets + 8 ratios + 4 quadrants = 55
+        XCTAssertEqual(results.count, 55)
+        XCTAssertEqual(Set(results.map(\.id)).count, 55)
+        let categories = Set(results.map(\.category))
+        XCTAssertEqual(categories, [.asset, .ratio, .quadrant, .tool])
+    }
+
+    func testV106MacroSearchExactPrefixZHAndQuadrantMatching() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        let nvda = MacroSearchEngine.search(query: "nvda", snapshot: baseline)
+        XCTAssertEqual(nvda.first?.assetID, .nvda)
+
+        let goldZH = MacroSearchEngine.search(query: "黄金", snapshot: baseline)
+        XCTAssertTrue(goldZH.contains { $0.assetID == .gold })
+
+        let curve = MacroSearchEngine.search(query: "curve", snapshot: baseline)
+        XCTAssertTrue(curve.contains { $0.id == "tool_yield_curve" })
+        XCTAssertTrue(curve.contains { $0.ratioBreadthID == "breadth_curve_10y_3m" })
+
+        let q1 = MacroSearchEngine.search(query: "q1", snapshot: baseline)
+        XCTAssertTrue(q1.contains { $0.regime == .expansion })
+
+        let ratio = MacroSearchEngine.search(query: "au/ag", snapshot: baseline)
+        XCTAssertTrue(ratio.contains { $0.ratioBreadthID == "breadth_gold_silver" })
+    }
+
+    func testV106MacroSearchFuzzyMultiTokenAndSinglePayloadInvariant() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        let fuzzy = MacroSearchEngine.search(query: "gld", snapshot: baseline)
+        XCTAssertTrue(fuzzy.contains { $0.assetID == .gold })
+
+        let multi = MacroSearchEngine.search(query: "us 10y", snapshot: baseline)
+        XCTAssertTrue(multi.contains { $0.assetID == .us10y })
+
+        let catalog = MacroSearchEngine.search(query: "", snapshot: baseline)
+        for item in catalog {
+            let populatedCount = [
+                item.assetID != nil,
+                item.ratioBreadthID != nil,
+                item.regime != nil,
+                item.deepLinkPath != nil
+            ].filter { $0 }.count
+            XCTAssertEqual(populatedCount, 1, "\(item.id) must populate exactly one routing payload")
+            switch item.category {
+            case .asset: XCTAssertNotNil(item.assetID)
+            case .ratio: XCTAssertNotNil(item.ratioBreadthID)
+            case .quadrant: XCTAssertNotNil(item.regime)
+            case .tool: XCTAssertNotNil(item.deepLinkPath)
+            }
+        }
+    }
+
+    func testV106MacroSearchUnknownQueryAndEmptySnapshot() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        XCTAssertTrue(MacroSearchEngine.search(query: "zzzzqqqq9999", snapshot: baseline).isEmpty)
+        XCTAssertTrue(MacroSearchEngine.search(query: "!!!", snapshot: baseline).isEmpty)
+
+        let empty = MarketSnapshot(quotes: [], updatedAt: Date(), freshness: .baseline, liveCount: 0, totalCount: 0)
+        let nvda = MacroSearchEngine.search(query: "NVDA", snapshot: empty)
+        XCTAssertEqual(nvda.first?.assetID, .nvda)
+    }
+
+    // MARK: - MacroArcadeEngine & MacroArcadeStore Tests
+
+    func testV106ArcadeQuizBankTwelveQuestionsBalancedAndBounded() {
+        let bank = MacroArcadeEngine.quizBank
+        XCTAssertEqual(bank.count, 12)
+        XCTAssertEqual(Set(bank.map(\.id)).count, 12)
+        let allAssets = Set(MacroAssetID.allCases)
+        var indexCounts: [Int: Int] = [:]
+
+        for q in bank {
+            XCTAssertEqual(q.optionsEN.count, 4)
+            XCTAssertEqual(q.optionsZH.count, 4)
+            XCTAssertEqual(Set(q.optionsEN).count, 4)
+            XCTAssertEqual(Set(q.optionsZH).count, 4)
+            XCTAssertTrue((0..<4).contains(q.correctIndex))
+            XCTAssertTrue(allAssets.contains(q.winningHedge))
+            XCTAssertFalse(q.clue(isChinese: false).isEmpty)
+            XCTAssertFalse(q.clue(isChinese: true).isEmpty)
+            XCTAssertFalse(q.explanation(isChinese: false).isEmpty)
+            XCTAssertFalse(q.explanation(isChinese: true).isEmpty)
+            XCTAssertTrue((-150.0...150.0).contains(q.rateBps))
+            XCTAssertTrue((-40.0...60.0).contains(q.oilPct))
+            XCTAssertTrue((-10.0...35.0).contains(q.vixPts))
+            XCTAssertTrue((-10.0...10.0).contains(q.dxyPct))
+            indexCounts[q.correctIndex, default: 0] += 1
+        }
+        XCTAssertEqual(indexCounts, [0: 3, 1: 3, 2: 3, 3: 3])
+    }
+
+    func testV106ArcadeDailyFeaturedAssetsDeterministicAndFullCoverage() {
+        let day1 = MacroArcadeEngine.dailyFeaturedAssets(for: "2026-12-15")
+        let day1Repeat = MacroArcadeEngine.dailyFeaturedAssets(for: "2026-12-15")
+        let day2 = MacroArcadeEngine.dailyFeaturedAssets(for: "2026-12-16")
+        let day3 = MacroArcadeEngine.dailyFeaturedAssets(for: "2026-12-17")
+
+        XCTAssertEqual(day1, day1Repeat)
+        for picks in [day1, day2, day3] {
+            XCTAssertEqual(picks.count, 3)
+            XCTAssertEqual(Set(picks).count, 3)
+        }
+        let combined = Set(day1 + day2 + day3)
+        XCTAssertEqual(combined, Set(MacroArcadeEngine.featuredAssetPool))
+        XCTAssertEqual(combined.count, 9)
+
+        let fallback = MacroArcadeEngine.dailyFeaturedAssets(for: "not-a-date")
+        XCTAssertEqual(fallback.count, 3)
+        XCTAssertEqual(Set(fallback).count, 3)
+    }
+
+    func testV106ArcadeSubmitCallAwardsXPOnceUpsertsAndCapsNote() throws {
+        let now = try makeUTCDate(2026, 12, 15, 10, 0)
+        let longNote = "   " + String(repeating: "a", count: 200) + "   "
+        let s1 = MacroArcadeEngine.submitCall(
+            asset: .gold,
+            direction: .higher,
+            entryPrice: 3650.0,
+            note: longNote,
+            now: now,
+            state: .empty
+        )
+        XCTAssertEqual(s1.xp, 15)
+        XCTAssertEqual(s1.calls.count, 1)
+        XCTAssertEqual(s1.calls[0].grade, .pending)
+        XCTAssertEqual(s1.calls[0].note.count, 160)
+
+        // Same-day same-asset upsert updates direction without extra XP
+        let s2 = MacroArcadeEngine.submitCall(
+            asset: .gold,
+            direction: .lower,
+            entryPrice: -5.0,
+            note: "Revised",
+            now: now.addingTimeInterval(600),
+            state: s1
+        )
+        XCTAssertEqual(s2.xp, 15)
+        XCTAssertEqual(s2.calls.count, 1)
+        XCTAssertEqual(s2.calls[0].direction, .lower)
+        XCTAssertEqual(s2.calls[0].note, "Revised")
+        XCTAssertEqual(s2.calls[0].entryPrice, MacroAssetID.gold.fallbackPrice, accuracy: 1e-6)
+    }
+
+    func testV106ArcadeSubmitCallImmutableAfterGrading() throws {
+        let day1 = try makeUTCDate(2026, 12, 14, 10, 0)
+        let day2 = try makeUTCDate(2026, 12, 15, 10, 0)
+        let submitted = MacroArcadeEngine.submitCall(
+            asset: .nvda,
+            direction: .higher,
+            entryPrice: 100.0,
+            now: day1,
+            state: .empty
+        )
+        let snap = makeNeutralSixteenSnapshot(overrides: [.nvda: (105.0, 5.0, 5.0)])
+        let graded = MacroArcadeEngine.gradePendingCalls(snapshot: snap, now: day2, state: submitted)
+        XCTAssertEqual(graded.calls.first?.grade, .hit)
+
+        let attemptedOverwrite = MacroArcadeEngine.submitCall(
+            asset: .nvda,
+            direction: .lower,
+            entryPrice: 200.0,
+            note: "Tamper",
+            now: day1,
+            state: graded
+        )
+        XCTAssertEqual(attemptedOverwrite.calls.first?.direction, .higher)
+        XCTAssertEqual(attemptedOverwrite.calls.first?.grade, .hit)
+        XCTAssertEqual(attemptedOverwrite.xp, graded.xp)
+    }
+
+    func testV106ArcadeGradePendingCallsSameDayStaysPending() throws {
+        let morning = try makeUTCDate(2026, 12, 15, 8, 0)
+        let evening = try makeUTCDate(2026, 12, 15, 22, 0)
+        let submitted = MacroArcadeEngine.submitCall(
+            asset: .btc,
+            direction: .higher,
+            entryPrice: 50_000.0,
+            now: morning,
+            state: .empty
+        )
+        let snap = makeNeutralSixteenSnapshot(overrides: [.btc: (60_000.0, 10_000.0, 20.0)])
+        let after = MacroArcadeEngine.gradePendingCalls(snapshot: snap, now: evening, state: submitted)
+        XCTAssertEqual(after.calls.first?.grade, .pending)
+        XCTAssertNil(after.calls.first?.exitPrice)
+        XCTAssertEqual(after.xp, 15)
+    }
+
+    func testV106ArcadeGradePendingCallsHigherFlatLowerThresholds() throws {
+        let day1 = try makeUTCDate(2026, 12, 14, 12, 0)
+        let day2 = try makeUTCDate(2026, 12, 15, 12, 0)
+
+        var state = MacroArcadeState.empty
+        state = MacroArcadeEngine.submitCall(asset: .aapl, direction: .flat, entryPrice: 100.0, now: day1, state: state)
+        state = MacroArcadeEngine.submitCall(asset: .msft, direction: .higher, entryPrice: 100.0, now: day1, state: state)
+        state = MacroArcadeEngine.submitCall(asset: .nvda, direction: .higher, entryPrice: 100.0, now: day1, state: state)
+        state = MacroArcadeEngine.submitCall(asset: .amzn, direction: .lower, entryPrice: 100.0, now: day1, state: state)
+        state = MacroArcadeEngine.submitCall(asset: .tsla, direction: .lower, entryPrice: 100.0, now: day1, state: state)
+
+        let snap = makeNeutralSixteenSnapshot(overrides: [
+            .aapl: (100.34, 0.34, 0.34), // |0.34| <= 0.35 -> flat hit
+            .msft: (100.34, 0.34, 0.34), // 0.34 not > 0.35 -> higher miss
+            .nvda: (100.36, 0.36, 0.36), // 0.36 > 0.35 -> higher hit
+            .amzn: (99.64, -0.36, -0.36), // -0.36 < -0.35 -> lower hit
+            .tsla: (99.66, -0.34, -0.34) // -0.34 not < -0.35 -> lower miss
+        ])
+        let graded = MacroArcadeEngine.gradePendingCalls(snapshot: snap, now: day2, state: state)
+        let byAsset = Dictionary(uniqueKeysWithValues: graded.calls.map { ($0.asset, $0) })
+        XCTAssertEqual(byAsset[.aapl]?.grade, .hit)
+        XCTAssertEqual(byAsset[.msft]?.grade, .miss)
+        XCTAssertEqual(byAsset[.nvda]?.grade, .hit)
+        XCTAssertEqual(byAsset[.amzn]?.grade, .hit)
+        XCTAssertEqual(byAsset[.tsla]?.grade, .miss)
+        XCTAssertEqual(byAsset[.nvda]?.realizedChangePercent ?? 0.0, 0.36, accuracy: 1e-6)
+    }
+
+    func testV106ArcadeGradePendingCallsXPAndIdempotency() throws {
+        let day1 = try makeUTCDate(2026, 12, 14, 12, 0)
+        let day2 = try makeUTCDate(2026, 12, 15, 12, 0)
+        var state = MacroArcadeEngine.submitCall(asset: .gold, direction: .higher, entryPrice: 3000.0, now: day1, state: .empty)
+        state = MacroArcadeEngine.submitCall(asset: .silver, direction: .lower, entryPrice: 40.0, now: day1, state: state)
+        XCTAssertEqual(state.xp, 30)
+
+        let snap = makeNeutralSixteenSnapshot(overrides: [.gold: (3100.0, 100.0, 3.3), .silver: (42.0, 2.0, 5.0)])
+        let once = MacroArcadeEngine.gradePendingCalls(snapshot: snap, now: day2, state: state)
+        XCTAssertEqual(once.xp, 60) // +30 for 1 hit, +0 for 1 miss
+
+        let twice = MacroArcadeEngine.gradePendingCalls(snapshot: snap, now: day2, state: once)
+        XCTAssertEqual(twice, once)
+    }
+
+    func testV106ArcadeRecordQuizAnswerFirstSolveOnlyAndBounds() throws {
+        let q = try XCTUnwrap(MacroArcadeEngine.quizBank.first)
+        let wrongIdx = (q.correctIndex + 1) % 4
+
+        let wrong = MacroArcadeEngine.recordQuizAnswer(questionID: q.id, selectedIndex: wrongIdx, state: .empty)
+        XCTAssertFalse(wrong.isCorrect)
+        XCTAssertEqual(wrong.updated.xp, 0)
+        XCTAssertEqual(wrong.updated.quizAttempts, 1)
+        XCTAssertEqual(wrong.updated.quizCorrect, 0)
+
+        let firstRight = MacroArcadeEngine.recordQuizAnswer(questionID: q.id, selectedIndex: q.correctIndex, state: wrong.updated)
+        XCTAssertTrue(firstRight.isCorrect)
+        XCTAssertEqual(firstRight.updated.xp, 40)
+        XCTAssertTrue(firstRight.updated.solvedQuizIDs.contains(q.id))
+
+        let repeatRight = MacroArcadeEngine.recordQuizAnswer(questionID: q.id, selectedIndex: q.correctIndex, state: firstRight.updated)
+        XCTAssertTrue(repeatRight.isCorrect)
+        XCTAssertEqual(repeatRight.updated.xp, 40) // no duplicate XP
+        XCTAssertEqual(repeatRight.updated.quizAttempts, 3)
+
+        let negIdx = MacroArcadeEngine.recordQuizAnswer(questionID: q.id, selectedIndex: -1, state: .empty)
+        XCTAssertFalse(negIdx.isCorrect)
+        let highIdx = MacroArcadeEngine.recordQuizAnswer(questionID: q.id, selectedIndex: 99, state: .empty)
+        XCTAssertFalse(highIdx.isCorrect)
+
+        let unknown = MacroArcadeEngine.recordQuizAnswer(questionID: "no_such_quiz", selectedIndex: 0, state: firstRight.updated)
+        XCTAssertFalse(unknown.isCorrect)
+        XCTAssertEqual(unknown.updated, firstRight.updated)
+    }
+
+    func testV106ArcadeRecordRitualCheckInIdempotentAndStreaks() throws {
+        let d1 = try makeUTCDate(2026, 12, 10, 8, 0)
+        let d2 = try makeUTCDate(2026, 12, 11, 8, 0)
+        let d3 = try makeUTCDate(2026, 12, 12, 8, 0)
+        let d6 = try makeUTCDate(2026, 12, 15, 8, 0)
+        let d7 = try makeUTCDate(2026, 12, 16, 8, 0)
+
+        let s1 = MacroArcadeEngine.recordRitualCheckIn(now: d1, state: .empty)
+        XCTAssertEqual(s1.currentStreak, 1)
+        XCTAssertEqual(s1.bestStreak, 1)
+        XCTAssertEqual(s1.xp, 25)
+
+        // Same UTC day is idempotent
+        let s1Dup = MacroArcadeEngine.recordRitualCheckIn(now: d1.addingTimeInterval(3600), state: s1)
+        XCTAssertEqual(s1Dup, s1)
+
+        let s2 = MacroArcadeEngine.recordRitualCheckIn(now: d2, state: s1)
+        let s3 = MacroArcadeEngine.recordRitualCheckIn(now: d3, state: s2)
+        XCTAssertEqual(s3.currentStreak, 3)
+        XCTAssertEqual(s3.bestStreak, 3)
+        XCTAssertEqual(s3.xp, 75)
+
+        // Gap resets currentStreak to 1 while preserving bestStreak = 3
+        let s6 = MacroArcadeEngine.recordRitualCheckIn(now: d6, state: s3)
+        XCTAssertEqual(s6.currentStreak, 1)
+        XCTAssertEqual(s6.bestStreak, 3)
+        XCTAssertEqual(s6.xp, 100)
+        XCTAssertTrue(MacroArcadeEngine.hasCheckedInToday(now: d6, state: s6))
+        XCTAssertFalse(MacroArcadeEngine.hasCheckedInToday(now: d7, state: s6))
+    }
+
+    func testV106ArcadeEightRanksProgressionAndClamping() {
+        let ranks = MacroArcadeEngine.allRanks
+        XCTAssertEqual(ranks.count, 8)
+        for idx in 0..<(ranks.count - 1) {
+            XCTAssertEqual(ranks[idx].nextXP, ranks[idx + 1].minXP)
+            XCTAssertNotEqual(ranks[idx].title(isChinese: false), ranks[idx].title(isChinese: true))
+        }
+        XCTAssertNil(ranks.last?.nextXP)
+
+        XCTAssertEqual(MacroArcadeEngine.rank(for: -50).level, 1)
+        XCTAssertEqual(MacroArcadeEngine.rank(for: 0).level, 1)
+        XCTAssertEqual(MacroArcadeEngine.rank(for: 50).progress(for: 50), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(MacroArcadeEngine.rank(for: 100).level, 2)
+        XCTAssertEqual(MacroArcadeEngine.rank(for: 250).level, 3)
+        XCTAssertEqual(MacroArcadeEngine.rank(for: 450).level, 4)
+        XCTAssertEqual(MacroArcadeEngine.rank(for: 700).level, 5)
+        XCTAssertEqual(MacroArcadeEngine.rank(for: 1_000).level, 6)
+        XCTAssertEqual(MacroArcadeEngine.rank(for: 1_400).level, 7)
+        XCTAssertEqual(MacroArcadeEngine.rank(for: 1_900).level, 8)
+        XCTAssertEqual(MacroArcadeEngine.rank(for: 5_000).progress(for: 5_000), 1.0, accuracy: 1e-9)
+    }
+
+    func testV106ArcadeEightMedalsUnlockConditions() {
+        let emptyMedals = MacroArcadeEngine.medals(for: .empty)
+        XCTAssertEqual(emptyMedals.count, 8)
+        XCTAssertEqual(Set(emptyMedals.map(\.id)).count, 8)
+        XCTAssertTrue(emptyMedals.allSatisfy { !$0.isUnlocked })
+        for medal in emptyMedals {
+            XCTAssertFalse(medal.iconName.isEmpty)
+            XCTAssertNotEqual(medal.title(isChinese: false), medal.title(isChinese: true))
+            XCTAssertNotEqual(medal.requirement(isChinese: false), medal.requirement(isChinese: true))
+        }
+
+        let hits = [
+            MacroPredictionCall(id: "c1", dayKey: "2026-12-01", asset: .gold, direction: .higher, entryPrice: 100, exitPrice: 105, grade: .hit),
+            MacroPredictionCall(id: "c2", dayKey: "2026-12-02", asset: .btc, direction: .higher, entryPrice: 100, exitPrice: 105, grade: .hit),
+            MacroPredictionCall(id: "c3", dayKey: "2026-12-03", asset: .nvda, direction: .higher, entryPrice: 100, exitPrice: 105, grade: .hit)
+        ]
+        let unlockedAll = MacroArcadeState(
+            calls: hits,
+            solvedQuizIDs: Set(MacroArcadeEngine.quizBank.map(\.id)),
+            bestStreak: 3,
+            stressRunsLogged: 3,
+            yieldCurveVisits: 1,
+            pdfExportsLogged: 1
+        )
+        XCTAssertTrue(MacroArcadeEngine.medals(for: unlockedAll).allSatisfy(\.isUnlocked))
+    }
+
+    func testV106ArcadeAccuracyPercentNilWhenUngradedAndRounded() {
+        XCTAssertNil(MacroArcadeEngine.accuracyPercent(for: .empty))
+        let pendingOnly = MacroArcadeState(calls: [
+            MacroPredictionCall(id: "p1", dayKey: "2026-12-15", asset: .gold, direction: .higher, entryPrice: 100, grade: .pending)
+        ])
+        XCTAssertNil(MacroArcadeEngine.accuracyPercent(for: pendingOnly))
+
+        let mixed = MacroArcadeState(calls: [
+            MacroPredictionCall(id: "h1", dayKey: "2026-12-11", asset: .gold, direction: .higher, entryPrice: 100, exitPrice: 105, grade: .hit),
+            MacroPredictionCall(id: "h2", dayKey: "2026-12-12", asset: .btc, direction: .higher, entryPrice: 100, exitPrice: 105, grade: .hit),
+            MacroPredictionCall(id: "m1", dayKey: "2026-12-13", asset: .sol, direction: .higher, entryPrice: 100, exitPrice: 95, grade: .miss),
+            MacroPredictionCall(id: "p1", dayKey: "2026-12-15", asset: .nvda, direction: .higher, entryPrice: 100, grade: .pending)
+        ])
+        XCTAssertEqual(MacroArcadeEngine.accuracyPercent(for: mixed), 67)
+        XCTAssertNil(MacroArcadeEngine.quizAccuracyPercent(for: .empty))
+        XCTAssertEqual(MacroArcadeEngine.quizAccuracyPercent(for: MacroArcadeState(quizAttempts: 4, quizCorrect: 3)), 75)
+    }
+
+    func testV106ArcadeStoreRoundTripAndCorruptFallback() throws {
+        let (suite, defaults) = try makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        XCTAssertEqual(MacroArcadeStore.load(defaults: defaults), .empty)
+
+        let stamp = Date(timeIntervalSince1970: 1_797_336_000)
+        var state = MacroArcadeEngine.submitCall(asset: .sol, direction: .higher, entryPrice: 55.7, note: "Momentum", now: stamp, state: .empty)
+        state = MacroArcadeEngine.recordRitualCheckIn(now: stamp, state: state)
+        MacroArcadeStore.save(state, defaults: defaults)
+        XCTAssertEqual(MacroArcadeStore.load(defaults: defaults), state)
+
+        SnapshotStore.saveArcadeData(Data("{corrupt".utf8), defaults: defaults)
+        XCTAssertEqual(MacroArcadeStore.load(defaults: defaults), .empty)
+    }
+
+    func testV106ArcadeStateResilientDecodingPartialAndNegativeJSON() throws {
+        let emptyDecoded = try JSONDecoder().decode(MacroArcadeState.self, from: Data("{}".utf8))
+        XCTAssertEqual(emptyDecoded, .empty)
+
+        let partial = try JSONDecoder().decode(
+            MacroArcadeState.self,
+            from: Data("{\"xp\":-250,\"quizAttempts\":2,\"bestStreak\":4}".utf8)
+        )
+        XCTAssertEqual(partial.xp, 0)
+        XCTAssertEqual(partial.quizAttempts, 2)
+        XCTAssertEqual(partial.bestStreak, 4)
+        XCTAssertTrue(partial.calls.isEmpty)
+
+        XCTAssertEqual(CallDirection.allCases, [.higher, .flat, .lower])
+        for dir in CallDirection.allCases {
+            XCTAssertFalse(dir.symbol.isEmpty)
+            XCTAssertNotEqual(dir.label(isChinese: false), dir.label(isChinese: true))
+        }
+        for grade in [CallGrade.pending, .hit, .miss] {
+            XCTAssertNotEqual(grade.label(isChinese: false), grade.label(isChinese: true))
+        }
+    }
+
+    // MARK: - MorningRitualEngine Tests
+
+    func testV106MorningRitualAlwaysFiveSlidesAndValidAccents() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        let assessment = RegimeEngine.evaluate(snapshot: baseline)
+        let slides = MorningRitualEngine.buildDeck(
+            snapshot: baseline,
+            assessment: assessment,
+            nextEventTitleEN: "US CPI",
+            nextEventTitleZH: "美国 CPI",
+            nextEventCountdown: "1d 12h",
+            streak: 4,
+            isChinese: false
+        )
+        XCTAssertEqual(MorningRitualEngine.slideCount, 5)
+        XCTAssertEqual(slides.count, 5)
+        XCTAssertEqual(slides.map(\.index), [0, 1, 2, 3, 4])
+        XCTAssertEqual(Set(slides.map(\.id)).count, 5)
+        let allowed: Set<String> = ["champagne", "emerald", "crimson", "cyan"]
+        for slide in slides {
+            XCTAssertTrue(allowed.contains(slide.accentTag), "Unexpected accentTag \(slide.accentTag)")
+        }
+    }
+
+    func testV106MorningRitualBilingualFieldsPopulated() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        let assessment = RegimeEngine.evaluate(snapshot: baseline)
+        let slides = MorningRitualEngine.buildDeck(
+            snapshot: baseline,
+            assessment: assessment,
+            nextEventTitleEN: "FOMC Decision",
+            nextEventTitleZH: "美联储利率决议",
+            nextEventCountdown: "3d 00h",
+            streak: 2,
+            isChinese: true
+        )
+        for slide in slides {
+            XCTAssertFalse(slide.eyebrow(isChinese: false).isEmpty)
+            XCTAssertFalse(slide.eyebrow(isChinese: true).isEmpty)
+            XCTAssertNotEqual(slide.eyebrow(isChinese: false), slide.eyebrow(isChinese: true))
+            XCTAssertFalse(slide.headline(isChinese: false).isEmpty)
+            XCTAssertFalse(slide.headline(isChinese: true).isEmpty)
+            XCTAssertFalse(slide.metricValue.isEmpty)
+            XCTAssertFalse(slide.metricCaption(isChinese: false).isEmpty)
+            XCTAssertFalse(slide.metricCaption(isChinese: true).isEmpty)
+            XCTAssertFalse(slide.body(isChinese: false).isEmpty)
+            XCTAssertFalse(slide.body(isChinese: true).isEmpty)
+            XCTAssertFalse(slide.highlights.isEmpty)
+        }
+    }
+
+    func testV106MorningRitualEmbedsStreakAndEventCountdown() throws {
+        let baseline = SnapshotStore.baselineSnapshot()
+        let assessment = RegimeEngine.evaluate(snapshot: baseline)
+        let enSlides = MorningRitualEngine.buildDeck(
+            snapshot: baseline,
+            assessment: assessment,
+            nextEventTitleEN: "US CPI",
+            nextEventTitleZH: "美国 CPI",
+            nextEventCountdown: "2d 04h",
+            streak: 5,
+            isChinese: false
+        )
+        let last = try XCTUnwrap(enSlides.last)
+        XCTAssertEqual(last.headlineEN, "US CPI")
+        XCTAssertEqual(last.headlineZH, "美国 CPI")
+        XCTAssertEqual(last.metricValue, "2d 04h")
+        XCTAssertTrue(last.metricCaptionEN.contains("5"))
+        XCTAssertTrue(last.highlights.contains("5D Streak"))
+
+        let quietSlides = MorningRitualEngine.buildDeck(
+            snapshot: baseline,
+            assessment: assessment,
+            nextEventTitleEN: nil,
+            nextEventTitleZH: nil,
+            nextEventCountdown: nil,
+            streak: 0,
+            isChinese: true
+        )
+        let quietLast = try XCTUnwrap(quietSlides.last)
+        XCTAssertEqual(quietLast.headlineEN, "Quiet Macro Window")
+        XCTAssertEqual(quietLast.headlineZH, "静默观察窗口")
+        XCTAssertEqual(quietLast.metricValue, "READY")
+    }
+
+    func testV106MorningRitualSignalSlideFallbackTiers() throws {
+        let baseline = SnapshotStore.baselineSnapshot()
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let gauge = MacroBreadthMetric(
+            id: "breadth_gold_silver",
+            code: "AU/AG",
+            titleEN: "Gold / Silver",
+            titleZH: "金银比",
+            valueText: "83.8x",
+            statusEN: "Neutral",
+            statusZH: "中性",
+            isConstructive: false,
+            isElevatedStress: false,
+            linkedAsset: .silver
+        )
+        let breadthOnly = RegimeAssessment(
+            regime: .expansion,
+            liquidityScore: 65,
+            growthScore: 25,
+            stressScore: 20,
+            coordinate: QuadrantCoordinate(x: 0.25, y: 0.30),
+            confidence: 80,
+            divergences: [],
+            breadthMetrics: [gauge],
+            evaluatedAt: now
+        )
+        let breadthDeck = MorningRitualEngine.buildDeck(
+            snapshot: baseline,
+            assessment: breadthOnly,
+            nextEventTitleEN: nil,
+            nextEventTitleZH: nil,
+            nextEventCountdown: nil,
+            streak: 0,
+            isChinese: false
+        )
+        XCTAssertEqual(breadthDeck[3].eyebrowEN, "04 · KEY GAUGE")
+
+        let noSignal = RegimeAssessment(
+            regime: .expansion,
+            liquidityScore: 65,
+            growthScore: 25,
+            stressScore: 20,
+            coordinate: QuadrantCoordinate(x: 0.25, y: 0.30),
+            confidence: 80,
+            divergences: [],
+            breadthMetrics: [],
+            evaluatedAt: now
+        )
+        let vixDeck = MorningRitualEngine.buildDeck(
+            snapshot: baseline,
+            assessment: noSignal,
+            nextEventTitleEN: nil,
+            nextEventTitleZH: nil,
+            nextEventCountdown: nil,
+            streak: 0,
+            isChinese: false
+        )
+        XCTAssertEqual(vixDeck[3].headlineEN, "Cross-Asset Alignment")
+    }
+
+    func testV106MorningRitualEmptySnapshotResilience() {
+        let empty = MarketSnapshot(quotes: [], updatedAt: Date(), freshness: .baseline, liveCount: 0, totalCount: 0)
+        let assessment = RegimeEngine.evaluate(snapshot: empty)
+        let slides = MorningRitualEngine.buildDeck(
+            snapshot: empty,
+            assessment: assessment,
+            nextEventTitleEN: nil,
+            nextEventTitleZH: nil,
+            nextEventCountdown: nil,
+            streak: 0,
+            isChinese: false
+        )
+        XCTAssertEqual(slides.count, 5)
+        XCTAssertEqual(slides[2].metricValue, "0.00%")
+        XCTAssertEqual(slides[2].headlineEN, "Awaiting Session Tape")
+    }
+
+    // MARK: - AssetDuelEngine Tests
+
+    func testV106AssetDuelSixFeaturedPairsDistinct() throws {
+        let pairs = AssetDuelEngine.featuredPairs
+        XCTAssertEqual(pairs.count, 6)
+        var seen: Set<String> = []
+        for (a, b) in pairs {
+            XCTAssertNotEqual(a, b)
+            let key = [a.rawValue, b.rawValue].sorted().joined(separator: "_")
+            XCTAssertTrue(seen.insert(key).inserted)
+        }
+        XCTAssertEqual(DuelChartMode.allCases, [.indexed100, .ratioAB])
+        for mode in DuelChartMode.allCases {
+            XCTAssertNotEqual(mode.label(isChinese: false), mode.label(isChinese: true))
+            let data = try JSONEncoder().encode(mode)
+            XCTAssertEqual(try JSONDecoder().decode(DuelChartMode.self, from: data), mode)
+        }
+    }
+
+    func testV106AssetDuelDayZeroExact100AndRatioAccuracy() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let snap = makeHistorySnapshot(
+            series: [
+                .nvda: [100.0, 110.0, 121.0, 110.0, 150.0],
+                .sox: [50.0, 50.0, 50.0, 50.0, 75.0]
+            ],
+            now: now
+        )
+        let result = AssetDuelEngine.compare(assetA: .nvda, assetB: .sox, snapshot: snap)
+        let first = try XCTUnwrap(result.points.first)
+        XCTAssertEqual(first.normA, 100.0, accuracy: 1e-12)
+        XCTAssertEqual(first.normB, 100.0, accuracy: 1e-12)
+        XCTAssertEqual(first.ratioAB, 2.0, accuracy: 1e-12)
+        XCTAssertEqual(result.returnAPercent, 50.0, accuracy: 1e-9)
+        XCTAssertEqual(result.returnBPercent, 50.0, accuracy: 1e-9)
+        XCTAssertEqual(result.outperformanceAMinusB, 0.0, accuracy: 1e-9)
+        XCTAssertEqual(result.currentRatio, 2.0, accuracy: 1e-9)
+        XCTAssertEqual(result.ratioChangePercent, 0.0, accuracy: 1e-9)
+    }
+
+    func testV106AssetDuelSameAssetIdentityAndCorrelation() {
+        let result = AssetDuelEngine.compare(assetA: .gold, assetB: .gold, snapshot: SnapshotStore.baselineSnapshot())
+        XCTAssertEqual(result.pearsonCorrelation, 1.0, accuracy: 1e-12)
+        XCTAssertEqual(result.outperformanceAMinusB, 0.0, accuracy: 1e-12)
+        XCTAssertEqual(result.ratioChangePercent, 0.0, accuracy: 1e-12)
+        XCTAssertEqual(result.winnerAsset, .gold)
+        XCTAssertTrue(result.points.allSatisfy { abs($0.ratioAB - 1.0) < 1e-12 })
+    }
+
+    func testV106AssetDuelOutperformanceSignWinnerAndNoNegativeZero() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let snap = makeHistorySnapshot(
+            series: [
+                .nvda: [100.0, 105.0, 110.0, 115.0, 120.0],
+                .aapl: [100.0, 97.0, 95.0, 92.0, 90.0],
+                .msft: [100.0, 100.0, 100.0, 100.0, 100.0],
+                .amzn: [100.0, 100.0, 100.0, 100.0, 100.0]
+            ],
+            now: now
+        )
+        let ab = AssetDuelEngine.compare(assetA: .nvda, assetB: .aapl, snapshot: snap)
+        XCTAssertEqual(ab.winnerAsset, .nvda)
+        XCTAssertEqual(ab.outperformanceAMinusB, 30.0, accuracy: 1e-6)
+
+        let ba = AssetDuelEngine.compare(assetA: .aapl, assetB: .nvda, snapshot: snap)
+        XCTAssertEqual(ba.winnerAsset, .nvda)
+        XCTAssertEqual(ba.outperformanceAMinusB, -30.0, accuracy: 1e-6)
+
+        let flat = AssetDuelEngine.compare(assetA: .msft, assetB: .amzn, snapshot: snap)
+        XCTAssertEqual(flat.outperformanceAMinusB.sign, .plus)
+        XCTAssertFalse(flat.summaryEN.contains("-0.00"))
+        XCTAssertFalse(flat.summaryZH.contains("-0.00"))
+    }
+
+    func testV106AssetDuelShortHistoryFallsBackTo30DCloses() throws {
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let singleGold = AssetQuote(
+            asset: .gold,
+            price: 3660.0,
+            previousClose: 3650.0,
+            change1D: 10.0,
+            change1DPercent: 0.27,
+            change30DPercent: 1.0,
+            high30D: 3700.0,
+            low30D: 3600.0,
+            history: [PricePoint(date: now, close: 3660.0)],
+            source: .yahooFinance,
+            marketTimestamp: now
+        )
+        let snap = MarketSnapshot(quotes: [singleGold], updatedAt: now, freshness: .live, liveCount: 1, totalCount: 1)
+        let result = AssetDuelEngine.compare(assetA: .gold, assetB: .btc, snapshot: snap)
+        XCTAssertGreaterThanOrEqual(result.points.count, 22)
+    }
+
+    func testV106AssetDuelBilingualSummariesAndCorrelationBounds() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        for (a, b) in AssetDuelEngine.featuredPairs {
+            let res = AssetDuelEngine.compare(assetA: a, assetB: b, snapshot: baseline)
+            XCTAssertTrue(res.pearsonCorrelation.isFinite)
+            XCTAssertTrue((-1.0...1.0).contains(res.pearsonCorrelation))
+            XCTAssertTrue(res.summary(isChinese: false).contains(a.shortTicker))
+            XCTAssertTrue(res.summary(isChinese: false).contains(b.shortTicker))
+            XCTAssertTrue(res.summary(isChinese: true).contains(a.shortTicker))
+            XCTAssertNotEqual(res.summary(isChinese: false), res.summary(isChinese: true))
+            XCTAssertFalse(res.summaryEN.contains("-0.00"))
+            XCTAssertFalse(res.summaryZH.contains("-0.00"))
+        }
+    }
+
+    // MARK: - PersonalDeskStore Tests
+
+    func testV106PersonalDeskStoreAvailableIconsAndEmptyLoad() throws {
+        XCTAssertEqual(PersonalDeskStore.availableIcons.count, 10)
+        XCTAssertEqual(Set(PersonalDeskStore.availableIcons).count, 10)
+        XCTAssertEqual(PersonalDeskStore.maxNoteLength, 280)
+
+        let (suite, defaults) = try makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        XCTAssertTrue(PersonalDeskStore.loadDesks(defaults: defaults).isEmpty)
+        XCTAssertTrue(PersonalDeskStore.loadNotes(defaults: defaults).isEmpty)
+    }
+
+    func testV106PersonalDeskStoreUpsertCreateUpdateAndDeduplicateAssets() throws {
+        let (suite, defaults) = try makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let createdAt = Date(timeIntervalSince1970: 1_797_336_000)
+        let desk = CustomWatchlistDesk(
+            id: "desk_ai",
+            name: "  AI Core  ",
+            iconName: "cpu",
+            assets: [.nvda, .tsm, .nvda, .sox],
+            createdAt: createdAt
+        )
+        let afterCreate = PersonalDeskStore.upsertDesk(desk, existing: [], defaults: defaults)
+        XCTAssertEqual(afterCreate.count, 1)
+        XCTAssertEqual(afterCreate[0].name, "AI Core")
+        XCTAssertEqual(afterCreate[0].assets, [.nvda, .tsm, .sox])
+        XCTAssertEqual(PersonalDeskStore.loadDesks(defaults: defaults), afterCreate)
+
+        let updatedDesk = CustomWatchlistDesk(
+            id: "desk_ai",
+            name: "AI Leaders",
+            iconName: "   ",
+            assets: [.nvda, .msft],
+            createdAt: createdAt
+        )
+        let afterUpdate = PersonalDeskStore.upsertDesk(updatedDesk, existing: afterCreate, defaults: defaults)
+        XCTAssertEqual(afterUpdate.count, 1)
+        XCTAssertEqual(afterUpdate[0].name, "AI Leaders")
+        XCTAssertEqual(afterUpdate[0].iconName, "star.fill")
+        XCTAssertEqual(afterUpdate[0].assets, [.nvda, .msft])
+
+        // Blank name is rejected
+        let blank = CustomWatchlistDesk(id: "desk_bad", name: "   ", assets: [.gold])
+        XCTAssertEqual(PersonalDeskStore.upsertDesk(blank, existing: afterUpdate, defaults: defaults), afterUpdate)
+    }
+
+    func testV106PersonalDeskStoreDeleteDeskAndCorruptFallback() throws {
+        let (suite, defaults) = try makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let d1 = CustomWatchlistDesk(id: "d1", name: "Rates", assets: [.us10y, .us5y])
+        let d2 = CustomWatchlistDesk(id: "d2", name: "Metals", assets: [.gold, .silver])
+        let both = PersonalDeskStore.upsertDesk(d2, existing: PersonalDeskStore.upsertDesk(d1, existing: [], defaults: defaults), defaults: defaults)
+        let remaining = PersonalDeskStore.deleteDesk(id: "d1", existing: both, defaults: defaults)
+        XCTAssertEqual(remaining.map(\.id), ["d2"])
+        XCTAssertEqual(PersonalDeskStore.loadDesks(defaults: defaults).map(\.id), ["d2"])
+
+        SnapshotStore.saveCustomDesksData(Data("bad-json".utf8), defaults: defaults)
+        XCTAssertTrue(PersonalDeskStore.loadDesks(defaults: defaults).isEmpty)
+    }
+
+    func testV106PersonalDeskStoreSaveNoteTrimCapAndDeleteOnEmpty() throws {
+        let (suite, defaults) = try makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let longText = "  \n" + String(repeating: "x", count: 350) + "\t  "
+        let saved = PersonalDeskStore.saveNote(longText, for: .nvda, existing: [:], defaults: defaults)
+        XCTAssertEqual(saved[MacroAssetID.nvda.rawValue]?.count, 280)
+        XCTAssertEqual(PersonalDeskStore.loadNotes(defaults: defaults)[MacroAssetID.nvda.rawValue]?.count, 280)
+
+        let deleted = PersonalDeskStore.saveNote("   \n  ", for: .nvda, existing: saved, defaults: defaults)
+        XCTAssertNil(deleted[MacroAssetID.nvda.rawValue])
+        XCTAssertTrue(PersonalDeskStore.loadNotes(defaults: defaults).isEmpty)
+    }
+
+    func testV106PersonalDeskStoreLoadNotesCorruptAndSanitization() throws {
+        let (suite, defaults) = try makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        SnapshotStore.saveAssetNotesData(Data("not-json".utf8), defaults: defaults)
+        XCTAssertTrue(PersonalDeskStore.loadNotes(defaults: defaults).isEmpty)
+
+        let raw: [String: String] = ["": "drop", "NVDA": "   ", "GOLD": "  Hold  "]
+        SnapshotStore.saveAssetNotesData(try JSONEncoder().encode(raw), defaults: defaults)
+        let loaded = PersonalDeskStore.loadNotes(defaults: defaults)
+        XCTAssertEqual(loaded, ["GOLD": "Hold"])
+    }
+
+    // MARK: - TechnicalIndicators & StressEngine v1.06 Tests
+
+    func testV106TechnicalIndicatorsSupportResistanceAndEmpty() throws {
+        XCTAssertNil(TechnicalIndicators.supportResistance(points: []))
+        XCTAssertNil(TechnicalIndicators.supportResistance(points: [PricePoint(timestamp: 1, close: .nan)]))
+
+        let pts = [
+            PricePoint(timestamp: 1, close: 90.0),
+            PricePoint(timestamp: 2, close: .nan),
+            PricePoint(timestamp: 3, close: 120.0),
+            PricePoint(timestamp: 4, close: 100.0)
+        ]
+        let levels = try XCTUnwrap(TechnicalIndicators.supportResistance(points: pts))
+        XCTAssertEqual(levels.low, 90.0, accuracy: 1e-9)
+        XCTAssertEqual(levels.high, 120.0, accuracy: 1e-9)
+        XCTAssertEqual(levels.fib50, 105.0, accuracy: 1e-9)
+        XCTAssertGreaterThanOrEqual(levels.high, levels.fib50)
+        XCTAssertGreaterThanOrEqual(levels.fib50, levels.low)
+    }
+
+    func testV106TechnicalIndicatorsMaxDrawdownPercentExact() {
+        XCTAssertEqual(TechnicalIndicators.maxDrawdownPercent(points: []), 0.0, accuracy: 1e-9)
+        XCTAssertEqual(TechnicalIndicators.maxDrawdownPercent(points: [PricePoint(timestamp: 1, close: 100)]), 0.0, accuracy: 1e-9)
+
+        let rising = [100.0, 105.0, 110.0].enumerated().map { PricePoint(timestamp: Double($0.offset), close: $0.element) }
+        XCTAssertEqual(TechnicalIndicators.maxDrawdownPercent(points: rising), 0.0, accuracy: 1e-9)
+
+        // Peak 120 -> trough 60 = -50%
+        let drawdownPts = [100.0, 120.0, 90.0, 110.0, 60.0].enumerated().map { PricePoint(timestamp: Double($0.offset), close: $0.element) }
+        XCTAssertEqual(TechnicalIndicators.maxDrawdownPercent(points: drawdownPts), -50.0, accuracy: 1e-9)
+
+        let baseline = SnapshotStore.baselineSnapshot()
+        for quote in baseline.quotes {
+            let dd = TechnicalIndicators.maxDrawdownPercent(points: quote.history)
+            XCTAssertTrue(dd.isFinite)
+            XCTAssertLessThanOrEqual(dd, 0.0)
+        }
+    }
+
+    func testV106TechnicalIndicatorsSimpleMovingAverageWarmStartAndTrailing() {
+        let pts = [10.0, 20.0, 30.0, 40.0, 50.0].enumerated().map { PricePoint(timestamp: Double($0.offset), close: $0.element) }
+        XCTAssertTrue(TechnicalIndicators.simpleMovingAverage(points: pts, period: 0).isEmpty)
+        XCTAssertTrue(TechnicalIndicators.simpleMovingAverage(points: pts, period: -3).isEmpty)
+        XCTAssertTrue(TechnicalIndicators.simpleMovingAverage(points: [PricePoint(timestamp: 0, close: 10)], period: 3).isEmpty)
+
+        let sma = TechnicalIndicators.simpleMovingAverage(points: pts, period: 3).map(\.close)
+        let expected = [10.0, 15.0, 20.0, 30.0, 40.0]
+        XCTAssertEqual(sma.count, expected.count)
+        for idx in 0..<expected.count {
+            XCTAssertEqual(sma[idx], expected[idx], accuracy: 1e-9)
+        }
+    }
+
+    func testV106TechnicalIndicatorsPearsonCorrelationIdentities() {
+        XCTAssertEqual(TechnicalIndicators.pearsonCorrelation(seriesA: [1, 2], seriesB: [1, 2]), 0.0, accuracy: 1e-9)
+        XCTAssertEqual(TechnicalIndicators.pearsonCorrelation(seriesA: [5, 5, 5, 5], seriesB: [1, 2, 3, 4]), 0.0, accuracy: 1e-9)
+        XCTAssertEqual(TechnicalIndicators.pearsonCorrelation(seriesA: [1, 2, 3, 4], seriesB: [2, 4, 6, 8]), 1.0, accuracy: 1e-9)
+        XCTAssertEqual(TechnicalIndicators.pearsonCorrelation(seriesA: [1, 2, 3, 4], seriesB: [-2, -4, -6, -8]), -1.0, accuracy: 1e-9)
+        // Tail alignment ignores leading outlier in longer series
+        XCTAssertEqual(TechnicalIndicators.pearsonCorrelation(seriesA: [999, 1, 2, 3, 4], seriesB: [10, 20, 30, 40]), 1.0, accuracy: 1e-9)
+    }
+
+    func testV106StressEngineRollingCorrelation30DSelfAndPairs() throws {
+        let baseline = SnapshotStore.baselineSnapshot()
+        for a in MacroAssetID.coreEight {
+            XCTAssertEqual(StressEngine.rollingCorrelation30D(between: a, and: a, snapshot: baseline), 1.0, accuracy: 1e-12)
+            for b in MacroAssetID.coreEight {
+                let rab = StressEngine.rollingCorrelation30D(between: a, and: b, snapshot: baseline)
+                let rba = StressEngine.rollingCorrelation30D(between: b, and: a, snapshot: baseline)
+                XCTAssertTrue(rab.isFinite)
+                XCTAssertTrue((-1.0...1.0).contains(rab))
+                XCTAssertEqual(rab, rba, accuracy: 1e-9)
+            }
+        }
+
+        let now = try makeUTCDate(2026, 12, 15, 12, 0)
+        let synth = makeHistorySnapshot(
+            series: [
+                .nvda: [100.0, 110.0, 100.0, 120.0, 110.0],
+                .sox: [200.0, 220.0, 200.0, 240.0, 220.0],
+                .gold: [100.0, 100.0 / 1.1, 100.0, 100.0 / 1.2, 100.0 / 1.1]
+            ],
+            now: now
+        )
+        XCTAssertEqual(StressEngine.rollingCorrelation30D(between: .nvda, and: .sox, snapshot: synth), 1.0, accuracy: 1e-9)
+        XCTAssertEqual(StressEngine.rollingCorrelation30D(between: .nvda, and: .gold, snapshot: synth), -1.0, accuracy: 1e-9)
+    }
+
+    func testV106StressEngineRollingCorrelationInsightBilingual() {
+        let baseline = SnapshotStore.baselineSnapshot()
+        let selfInsight = StressEngine.rollingCorrelationInsight(row: .gold, col: .gold, snapshot: baseline)
+        XCTAssertEqual(selfInsight.coefficient, 1.0, accuracy: 1e-12)
+        XCTAssertNotEqual(selfInsight.explanationEN, selfInsight.explanationZH)
+
+        let corePair = StressEngine.rollingCorrelationInsight(row: .gold, col: .btc, snapshot: baseline)
+        XCTAssertFalse(corePair.explanationEN.isEmpty)
+        XCTAssertFalse(corePair.explanationZH.isEmpty)
+        XCTAssertNotEqual(corePair.explanationEN, corePair.explanationZH)
+
+        let nonCorePair = StressEngine.rollingCorrelationInsight(row: .nvda, col: .sol, snapshot: baseline)
+        XCTAssertFalse(nonCorePair.explanationEN.isEmpty)
+        XCTAssertFalse(nonCorePair.explanationZH.isEmpty)
+        XCTAssertNotEqual(nonCorePair.explanationEN, nonCorePair.explanationZH)
+    }
+
+    func testV106StressEngineMixTemplatesFourSumTo100() {
+        let templates = StressEngine.mixTemplates
+        XCTAssertEqual(templates.count, 4)
+        XCTAssertEqual(templates.map(\.id), ["tpl_60_40", "tpl_all_weather", "tpl_ai_crypto", "tpl_barbell_gold"])
+        for tpl in templates {
+            XCTAssertEqual(tpl.mix.totalWeight, 100.0, accuracy: 1e-6)
+            XCTAssertFalse(tpl.title(isChinese: false).isEmpty)
+            XCTAssertFalse(tpl.title(isChinese: true).isEmpty)
+            XCTAssertNotEqual(tpl.title(isChinese: false), tpl.title(isChinese: true))
+        }
+    }
+
+    func testV106StressEngineDiversificationScoreExactValues() {
+        let equal = EducationalAssetMix(equitiesTech: 25, goldCommodities: 25, treasuriesCash: 25, digitalAssets: 25)
+        XCTAssertEqual(StressEngine.diversificationScore(mix: equal), 100)
+
+        let concentrated = EducationalAssetMix(equitiesTech: 100, goldCommodities: 0, treasuriesCash: 0, digitalAssets: 0)
+        XCTAssertEqual(StressEngine.diversificationScore(mix: concentrated), 0)
+
+        let classic = EducationalAssetMix(equitiesTech: 60, goldCommodities: 0, treasuriesCash: 40, digitalAssets: 0)
+        XCTAssertEqual(StressEngine.diversificationScore(mix: classic), 64)
+
+        let templateScores = StressEngine.mixTemplates.map { StressEngine.diversificationScore(mix: $0.mix) }
+        XCTAssertEqual(templateScores, [64, 95, 73, 87])
+
+        let zero = EducationalAssetMix(equitiesTech: 0, goldCommodities: 0, treasuriesCash: 0, digitalAssets: 0)
+        XCTAssertEqual(StressEngine.diversificationScore(mix: zero), 100)
+    }
+
+    func testV106StressEngineNewYieldTenorsUS5YUS30YImpulse() throws {
+        let sim = StressEngine.simulate(
+            snapshot: SnapshotStore.baselineSnapshot(),
+            shocks: ShockParameters(rateShockBps: 100, oilShockPercent: 0, vixShockPoints: 0, dxyShockPercent: 0)
+        )
+        let byAsset = Dictionary(uniqueKeysWithValues: sim.impulses.map { ($0.asset, $0) })
+        let us5y = try XCTUnwrap(byAsset[.us5y])
+        let us30y = try XCTUnwrap(byAsset[.us30y])
+        let sol = try XCTUnwrap(byAsset[.sol])
+        let dax = try XCTUnwrap(byAsset[.dax])
+        let nvda = try XCTUnwrap(byAsset[.nvda])
+
+        XCTAssertEqual(try XCTUnwrap(us5y.projectedYieldBpsChange), 90.0, accuracy: 1e-4)
+        XCTAssertEqual(try XCTUnwrap(us30y.projectedYieldBpsChange), 88.0, accuracy: 1e-4)
+        XCTAssertNil(sol.projectedYieldBpsChange)
+        XCTAssertNil(dax.projectedYieldBpsChange)
+        XCTAssertNil(nvda.projectedYieldBpsChange)
+        XCTAssertLessThan(sol.projectedReturnPercent, dax.projectedReturnPercent)
+    }
+
+    // MARK: - CalendarTimezone & SnapshotStore v1.06 Tests
+
+    func testV106CalendarTimezoneFiveCasesShortTagsAndCodable() throws {
+        XCTAssertEqual(CalendarTimezone.allCases, [.local, .beijing, .tokyo, .newYork, .gmt])
+        XCTAssertEqual(CalendarTimezone.local.shortTag(isChinese: false), "Local")
+        XCTAssertEqual(CalendarTimezone.local.shortTag(isChinese: true), "本地")
+        XCTAssertEqual(CalendarTimezone.beijing.shortTag(isChinese: false), "CST")
+        XCTAssertEqual(CalendarTimezone.beijing.shortTag(isChinese: true), "北京")
+        XCTAssertEqual(CalendarTimezone.tokyo.shortTag(isChinese: false), "JST")
+        XCTAssertEqual(CalendarTimezone.tokyo.shortTag(isChinese: true), "东京")
+        XCTAssertEqual(CalendarTimezone.newYork.shortTag(isChinese: false), "ET")
+        XCTAssertEqual(CalendarTimezone.newYork.shortTag(isChinese: true), "纽约")
+        XCTAssertEqual(CalendarTimezone.gmt.shortTag(isChinese: false), "GMT")
+        XCTAssertEqual(CalendarTimezone.gmt.shortTag(isChinese: true), "GMT")
+
+        XCTAssertEqual(CalendarTimezone.beijing.timeZone.secondsFromGMT(), 28_800)
+        XCTAssertEqual(CalendarTimezone.tokyo.timeZone.secondsFromGMT(), 32_400)
+        XCTAssertEqual(CalendarTimezone.gmt.timeZone.secondsFromGMT(), 0)
+
+        for tz in CalendarTimezone.allCases {
+            XCTAssertEqual(tz.id, tz.rawValue)
+            let data = try JSONEncoder().encode(tz)
+            XCTAssertEqual(try JSONDecoder().decode(CalendarTimezone.self, from: data), tz)
+        }
+    }
+
+    func testV106MacroEventFormattedDateTimeBeijingVsNewYork24H() throws {
+        // cpi_nov_2026: Dec 10, 2026 13:30 UTC (EST = UTC-5 -> 08:30; CST = UTC+8 -> 21:30; JST = UTC+9 -> 22:30)
+        let cpi = try XCTUnwrap(MacroEventSchedule.allEvents.first { $0.id == "cpi_nov_2026" })
+        let bjEN = cpi.formattedDateTime(in: .beijing, isChinese: false)
+        let bjZH = cpi.formattedDateTime(in: .beijing, isChinese: true)
+        let nyEN = cpi.formattedDateTime(in: .newYork, isChinese: false)
+        let nyZH = cpi.formattedDateTime(in: .newYork, isChinese: true)
+
+        XCTAssertEqual(bjEN, "Dec 10 · 21:30 CST")
+        XCTAssertEqual(bjZH, "12月10日 · 21:30 北京")
+        XCTAssertEqual(nyEN, "Dec 10 · 08:30 ET")
+        XCTAssertEqual(nyZH, "12月10日 · 08:30 纽约")
+        XCTAssertNotEqual(bjEN, nyEN)
+        XCTAssertFalse(bjEN.contains("09:30"))
+        XCTAssertEqual(cpi.formattedDateTime(in: .tokyo, isChinese: false), "Dec 10 · 22:30 JST")
+        XCTAssertEqual(cpi.formattedDateTime(in: .gmt, isChinese: false), "Dec 10 · 13:30 GMT")
+    }
+
+    func testV106SnapshotStorePreferencesRoundTripIsolated() throws {
+        let (suite, defaults) = try makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        XCTAssertTrue(SnapshotStore.loadHapticsEnabled(defaults: defaults))
+        SnapshotStore.saveHapticsEnabled(false, defaults: defaults)
+        XCTAssertFalse(SnapshotStore.loadHapticsEnabled(defaults: defaults))
+        SnapshotStore.saveHapticsEnabled(true, defaults: defaults)
+        XCTAssertTrue(SnapshotStore.loadHapticsEnabled(defaults: defaults))
+
+        XCTAssertNil(SnapshotStore.loadDefaultTabRaw(defaults: defaults))
+        SnapshotStore.saveDefaultTabRaw("stress", defaults: defaults)
+        XCTAssertEqual(SnapshotStore.loadDefaultTabRaw(defaults: defaults), "stress")
+
+        XCTAssertNil(SnapshotStore.loadCalendarTimezoneRaw(defaults: defaults))
+        SnapshotStore.saveCalendarTimezoneRaw("beijing", defaults: defaults)
+        XCTAssertEqual(SnapshotStore.loadCalendarTimezoneRaw(defaults: defaults), "beijing")
+
+        let arcade = Data("{\"xp\":120}".utf8)
+        SnapshotStore.saveArcadeData(arcade, defaults: defaults)
+        XCTAssertEqual(SnapshotStore.loadArcadeData(defaults: defaults), arcade)
+
+        let desks = Data("[{\"id\":\"d1\"}]".utf8)
+        SnapshotStore.saveCustomDesksData(desks, defaults: defaults)
+        XCTAssertEqual(SnapshotStore.loadCustomDesksData(defaults: defaults), desks)
+
+        let notes = Data("{\"NVDA\":\"note\"}".utf8)
+        SnapshotStore.saveAssetNotesData(notes, defaults: defaults)
+        XCTAssertEqual(SnapshotStore.loadAssetNotesData(defaults: defaults), notes)
+    }
+
+    func testV106SnapshotStoreResetAllPreferencesPreservesSnapshot() throws {
+        let (suite, defaults) = try makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let snapshotKey = "com.kzg.macropulse.lastGoodSnapshot.v1"
+        let sentinel = Data("{\"sentinel\":true}".utf8)
+        defaults.set(sentinel, forKey: snapshotKey)
+        defaults.set("zh-Hans", forKey: "com.kzg.macropulse.language.v1")
+
+        SnapshotStore.savePinnedAssets([.nvda, .sol], defaults: defaults)
+        SnapshotStore.saveEducationalMixWeights([60, 0, 40, 0], defaults: defaults)
+        SnapshotStore.saveThemeModeRaw("light", defaults: defaults)
+        SnapshotStore.saveKzgSignatureEnabled(false, defaults: defaults)
+        SnapshotStore.saveAlertRulesData(Data("[]".utf8), defaults: defaults)
+        SnapshotStore.savePreferredCurrencyRaw("cny", defaults: defaults)
+        SnapshotStore.saveActiveDeskRaw("aiMegaCap", defaults: defaults)
+        SnapshotStore.saveRiskBudgetPercent(5.0, defaults: defaults)
+        SnapshotStore.saveRegimeLedgerData(Data("[]".utf8), defaults: defaults)
+        SnapshotStore.saveHapticsEnabled(false, defaults: defaults)
+        SnapshotStore.saveDefaultTabRaw("brief", defaults: defaults)
+        SnapshotStore.saveCalendarTimezoneRaw("newYork", defaults: defaults)
+        SnapshotStore.saveArcadeData(Data("{\"xp\":50}".utf8), defaults: defaults)
+        SnapshotStore.saveCustomDesksData(Data("[]".utf8), defaults: defaults)
+        SnapshotStore.saveAssetNotesData(Data("{\"GOLD\":\"x\"}".utf8), defaults: defaults)
+
+        SnapshotStore.resetAllPreferences(defaults: defaults)
+
+        XCTAssertEqual(defaults.data(forKey: snapshotKey), sentinel)
+        XCTAssertNil(defaults.string(forKey: "com.kzg.macropulse.language.v1"))
+        XCTAssertTrue(SnapshotStore.loadPinnedAssets(defaults: defaults).isEmpty)
+        XCTAssertNil(SnapshotStore.loadEducationalMixWeights(defaults: defaults))
+        XCTAssertNil(SnapshotStore.loadThemeModeRaw(defaults: defaults))
+        XCTAssertTrue(SnapshotStore.loadKzgSignatureEnabled(defaults: defaults))
+        XCTAssertNil(SnapshotStore.loadAlertRulesData(defaults: defaults))
+        XCTAssertNil(SnapshotStore.loadPreferredCurrencyRaw(defaults: defaults))
+        XCTAssertNil(SnapshotStore.loadActiveDeskRaw(defaults: defaults))
+        XCTAssertNil(SnapshotStore.loadRiskBudgetPercent(defaults: defaults))
+        XCTAssertNil(SnapshotStore.loadRegimeLedgerData(defaults: defaults))
+        XCTAssertTrue(SnapshotStore.loadHapticsEnabled(defaults: defaults))
+        XCTAssertNil(SnapshotStore.loadDefaultTabRaw(defaults: defaults))
+        XCTAssertNil(SnapshotStore.loadCalendarTimezoneRaw(defaults: defaults))
+        XCTAssertNil(SnapshotStore.loadArcadeData(defaults: defaults))
+        XCTAssertNil(SnapshotStore.loadCustomDesksData(defaults: defaults))
+        XCTAssertNil(SnapshotStore.loadAssetNotesData(defaults: defaults))
+    }
+
+    // MARK: - ViewModel, BriefPoster & L10n v1.06 Tests
+
+    @MainActor
+    func testV106ViewModelDeepLinksSheetsAndRoutes() throws {
+        let backup = captureAndClearV106Defaults()
+        defer { restoreV106Defaults(backup) }
+
+        let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
+
+        vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://curve")))
+        XCTAssertEqual(vm.activeV106Sheet, .yieldCurve)
+        XCTAssertEqual(vm.arcadeState.yieldCurveVisits, 1)
+
+        vm.activeV106Sheet = nil
+        vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://yield-curve")))
+        XCTAssertEqual(vm.activeV106Sheet, .yieldCurve)
+        XCTAssertEqual(vm.arcadeState.yieldCurveVisits, 2)
+
+        vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://arcade")))
+        XCTAssertEqual(vm.activeV106Sheet, .arcade)
+
+        vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://arena")))
+        XCTAssertEqual(vm.activeV106Sheet, .arcade)
+
+        vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://ritual")))
+        XCTAssertEqual(vm.activeV106Sheet, .ritual)
+
+        vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://search")))
+        XCTAssertEqual(vm.activeV106Sheet, .search)
+
+        vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://duel/gold/btc")))
+        XCTAssertEqual(vm.activeV106Sheet, .duel(assetA: .gold, assetB: .btc))
+
+        vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://ratio/goldSilver")))
+        XCTAssertEqual(vm.activeV106Sheet, .spreadRatio(.goldSilver))
+
+        vm.selectedTab = .calendar
+        vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://asset/nvda")))
+        XCTAssertEqual(vm.selectedTab, .radar)
+        XCTAssertEqual(vm.selectedAsset, .nvda)
+        XCTAssertNil(vm.activeV106Sheet)
+
+        vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://asset/sol")))
+        XCTAssertEqual(vm.selectedAsset, .sol)
+
+        vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://brief/yield")))
+        XCTAssertEqual(vm.selectedTab, .brief)
+        XCTAssertEqual(vm.briefPosterPage, .yieldAndMovers)
+    }
+
+    @MainActor
+    func testV106ViewModelApplyMixTemplateAndDiversification() {
+        let backup = captureAndClearV106Defaults()
+        defer { restoreV106Defaults(backup) }
+
+        let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
+        for template in StressEngine.mixTemplates {
+            vm.applyMixTemplate(template)
+            XCTAssertEqual(vm.educationalMix.totalWeight, 100.0, accuracy: 1e-6)
+            XCTAssertEqual(vm.educationalMix.equitiesTech, template.mix.equitiesTech, accuracy: 1e-6)
+            XCTAssertEqual(vm.educationalMix.goldCommodities, template.mix.goldCommodities, accuracy: 1e-6)
+            XCTAssertEqual(vm.educationalMix.treasuriesCash, template.mix.treasuriesCash, accuracy: 1e-6)
+            XCTAssertEqual(vm.educationalMix.digitalAssets, template.mix.digitalAssets, accuracy: 1e-6)
+        }
+    }
+
+    @MainActor
+    func testV106ViewModelCustomDeskAndWatchlistDeskMutualExclusion() {
+        let backup = captureAndClearV106Defaults()
+        defer { restoreV106Defaults(backup) }
+
+        let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
+        let desk = CustomWatchlistDesk(id: "vm_desk_1", name: "AI Semi", iconName: "cpu", assets: [.nvda, .tsm, .sox])
+        vm.saveCustomDesk(desk)
+        XCTAssertEqual(vm.customDesks.count, 1)
+
+        vm.radarCategoryFilter = .rates
+        vm.selectCustomDesk("vm_desk_1")
+        XCTAssertEqual(vm.activeCustomDeskID, "vm_desk_1")
+        XCTAssertEqual(vm.activeCustomDesk?.id, "vm_desk_1")
+        XCTAssertNil(vm.radarCategoryFilter)
+        XCTAssertEqual(vm.filteredOrderedAssets, [.nvda, .tsm, .sox])
+
+        // Selecting a built-in watchlist desk clears activeCustomDeskID
+        vm.selectWatchlistDesk(.aiMegaCap)
+        XCTAssertNil(vm.activeCustomDeskID)
+        XCTAssertEqual(vm.activeWatchlistDesk, .aiMegaCap)
+        XCTAssertEqual(vm.filteredOrderedAssets.count, 8)
+
+        vm.selectCustomDesk("vm_desk_1")
+        vm.deleteCustomDesk(id: "vm_desk_1")
+        XCTAssertTrue(vm.customDesks.isEmpty)
+        XCTAssertNil(vm.activeCustomDeskID)
+    }
+
+    @MainActor
+    func testV106ViewModelSaveNoteAndHasNoteLifecycle() {
+        let backup = captureAndClearV106Defaults()
+        defer { restoreV106Defaults(backup) }
+
+        let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
+        XCTAssertFalse(vm.hasNote(for: .nvda))
+        XCTAssertEqual(vm.note(for: .nvda), "")
+
+        vm.saveNote("  Watch datacenter capex  ", for: .nvda)
+        XCTAssertTrue(vm.hasNote(for: .nvda))
+        XCTAssertEqual(vm.note(for: .nvda), "Watch datacenter capex")
+        XCTAssertFalse(vm.hasNote(for: .aapl))
+
+        vm.saveNote("   ", for: .nvda)
+        XCTAssertFalse(vm.hasNote(for: .nvda))
+        XCTAssertEqual(vm.note(for: .nvda), "")
+    }
+
+    @MainActor
+    func testV106ViewModelArcadeCallQuizAndMorningRitualCheckIn() throws {
+        let backup = captureAndClearV106Defaults()
+        defer { restoreV106Defaults(backup) }
+
+        let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
+        XCTAssertFalse(vm.hasCheckedInToday)
+        XCTAssertEqual(vm.arcadeState.xp, 0)
+        XCTAssertEqual(vm.arcadeRank.level, 1)
+
+        vm.submitArcadeCall(asset: .gold, direction: .higher, note: "Real yield easing")
+        XCTAssertEqual(vm.arcadeState.calls.count, 1)
+        XCTAssertEqual(vm.arcadeState.xp, 15)
+
+        let question = try XCTUnwrap(MacroArcadeEngine.quizBank.first)
+        let correct = vm.answerArcadeQuiz(questionID: question.id, selectedIndex: question.correctIndex)
+        XCTAssertTrue(correct)
+        XCTAssertEqual(vm.arcadeState.xp, 55)
+
+        vm.completeMorningRitualCheckIn()
+        XCTAssertTrue(vm.hasCheckedInToday)
+        XCTAssertEqual(vm.arcadeState.currentStreak, 1)
+        XCTAssertEqual(vm.arcadeState.xp, 80)
+
+        // Repeat check-in is idempotent
+        vm.completeMorningRitualCheckIn()
+        XCTAssertEqual(vm.arcadeState.xp, 80)
+    }
+
+    @MainActor
+    func testV106ViewModelResetAllLocalPreferences() {
+        let backup = captureAndClearV106Defaults()
+        defer { restoreV106Defaults(backup) }
+
+        let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
+        vm.hapticsEnabled = false
+        vm.defaultLandingTab = .stress
+        vm.calendarTimezone = .newYork
+        vm.isRollingCorrelationMode = true
+        vm.moverSortMode = .zScore
+        vm.saveNote("Thesis", for: .gold)
+        vm.saveCustomDesk(CustomWatchlistDesk(id: "tmp", name: "Tmp", assets: [.gold]))
+        vm.selectCustomDesk("tmp")
+        vm.submitArcadeCall(asset: .btc, direction: .lower, note: "Reset check")
+        vm.completeMorningRitualCheckIn()
+        vm.openSearch()
+
+        vm.resetAllLocalPreferences()
+
+        XCTAssertTrue(vm.hapticsEnabled)
+        XCTAssertTrue(HapticsManager.shared.isEnabled)
+        XCTAssertEqual(vm.defaultLandingTab, .radar)
+        XCTAssertEqual(vm.calendarTimezone, .local)
+        XCTAssertFalse(vm.isRollingCorrelationMode)
+        XCTAssertEqual(vm.moverSortMode, .oneDay)
+        XCTAssertTrue(vm.customDesks.isEmpty)
+        XCTAssertNil(vm.activeCustomDeskID)
+        XCTAssertFalse(vm.hasNote(for: .gold))
+        XCTAssertEqual(vm.arcadeState, .empty)
+        XCTAssertNil(vm.activeV106Sheet)
+        XCTAssertEqual(vm.activeWatchlistDesk, .all24)
+        XCTAssertEqual(vm.snapshot.quotes.count, 36)
+    }
+
+    @MainActor
+    func testV106ViewModelComputedTelemetryProperties() {
+        let backup = captureAndClearV106Defaults()
+        defer { restoreV106Defaults(backup) }
+
+        let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
+        XCTAssertEqual(vm.yieldCurve.points.count, 4)
+        XCTAssertEqual(vm.marketSessions.count, 5)
+        XCTAssertEqual(vm.ritualDeck.count, 5)
+        XCTAssertEqual(vm.topMovers.mode, .oneDay)
+
+        vm.moverSortMode = .zScore
+        XCTAssertEqual(vm.topMovers.mode, .zScore)
+
+        vm.openSpreadRatio(breadthID: "breadth_gold_silver")
+        XCTAssertEqual(vm.activeV106Sheet, .spreadRatio(.goldSilver))
+        vm.openCustomDeskComposer()
+        XCTAssertEqual(vm.activeV106Sheet, .customDeskComposer)
+    }
+
+    @MainActor
+    func testV106BriefPosterPageThreeCasesAndRenderYieldAndMovers() throws {
+        XCTAssertEqual(BriefPosterPage.allCases, [.executivePulse, .attributionScorecard, .yieldAndMovers])
+        XCTAssertEqual(BriefPosterPage.yieldAndMovers.title(isChinese: false), "Yield & Movers")
+        XCTAssertEqual(BriefPosterPage.yieldAndMovers.title(isChinese: true), "曲线与异动")
+        XCTAssertEqual(L10n(isChinese: false).briefPageYieldMoversTitle, "Yield & Movers")
+        XCTAssertEqual(L10n(isChinese: true).briefPageYieldMoversTitle, "曲线与异动")
+        XCTAssertEqual(L10n(isChinese: false).assetCategoryAll, "All (36)")
+        XCTAssertEqual(L10n(isChinese: true).assetCategoryAll, "全部 36 项")
+
+        let snapshot = SnapshotStore.baselineSnapshot()
+        let assessment = RegimeEngine.evaluate(snapshot: snapshot)
+        let rendered = BriefPosterView.renderPoster(
+            snapshot: snapshot,
+            assessment: assessment,
+            nextEvent: MacroEventSchedule.allEvents.first,
+            l10n: L10n(isChinese: false),
+            theme: .obsidianGold,
+            page: .yieldAndMovers
+        )
+        let image = try XCTUnwrap(rendered.image)
+        let pngData = try XCTUnwrap(rendered.pngData)
+        XCTAssertFalse(pngData.isEmpty)
+        XCTAssertEqual(Int((image.size.width * image.scale).rounded()), 1080)
+        XCTAssertEqual(Int((image.size.height * image.scale).rounded()), 1350)
+    }
+
+    private struct V106DefaultsBackup: Sendable {
+        let language: String?
+        let pinned: [String]?
+        let mix: [Double]?
+        let theme: String?
+        let kzgSig: Bool?
+        let alerts: Data?
+        let currency: String?
+        let desk: String?
+        let budget: Double?
+        let ledger: Data?
+        let haptics: Bool?
+        let defaultTab: String?
+        let calendarTZ: String?
+        let arcade: Data?
+        let customDesks: Data?
+        let notes: Data?
+        let hapticsManagerEnabled: Bool
+    }
+
+    @MainActor
+    private func captureAndClearV106Defaults() -> V106DefaultsBackup {
+        let std = UserDefaults.standard
+        let backup = V106DefaultsBackup(
+            language: std.string(forKey: "com.kzg.macropulse.language.v1"),
+            pinned: std.stringArray(forKey: "com.kzg.macropulse.pinnedAssets.v1"),
+            mix: std.array(forKey: "com.kzg.macropulse.educationalMix.v1") as? [Double],
+            theme: std.string(forKey: "com.kzg.macropulse.themeMode.v1"),
+            kzgSig: std.object(forKey: "com.kzg.macropulse.kzgSignature.v1") as? Bool,
+            alerts: std.data(forKey: "com.kzg.macropulse.alertRules.v1"),
+            currency: std.string(forKey: "com.kzg.macropulse.preferredCurrency.v1"),
+            desk: std.string(forKey: "com.kzg.macropulse.activeDesk.v1"),
+            budget: std.object(forKey: "com.kzg.macropulse.riskBudgetPercent.v1") as? Double,
+            ledger: std.data(forKey: "com.kzg.macropulse.regimeLedger.v1"),
+            haptics: std.object(forKey: "com.kzg.macropulse.hapticsEnabled.v1") as? Bool,
+            defaultTab: std.string(forKey: "com.kzg.macropulse.defaultTab.v1"),
+            calendarTZ: std.string(forKey: "com.kzg.macropulse.calendarTimezone.v1"),
+            arcade: std.data(forKey: "com.kzg.macropulse.arcadeData.v1"),
+            customDesks: std.data(forKey: "com.kzg.macropulse.customDesksData.v1"),
+            notes: std.data(forKey: "com.kzg.macropulse.assetNotesData.v1"),
+            hapticsManagerEnabled: HapticsManager.shared.isEnabled
+        )
+        SnapshotStore.resetAllPreferences()
+        HapticsManager.shared.isEnabled = true
+        return backup
+    }
+
+    @MainActor
+    private func restoreV106Defaults(_ backup: V106DefaultsBackup) {
+        let std = UserDefaults.standard
+        SnapshotStore.resetAllPreferences()
+        if let v = backup.language { std.set(v, forKey: "com.kzg.macropulse.language.v1") }
+        if let v = backup.pinned { std.set(v, forKey: "com.kzg.macropulse.pinnedAssets.v1") }
+        if let v = backup.mix { std.set(v, forKey: "com.kzg.macropulse.educationalMix.v1") }
+        if let v = backup.theme { std.set(v, forKey: "com.kzg.macropulse.themeMode.v1") }
+        if let v = backup.kzgSig { std.set(v, forKey: "com.kzg.macropulse.kzgSignature.v1") }
+        if let v = backup.alerts { std.set(v, forKey: "com.kzg.macropulse.alertRules.v1") }
+        if let v = backup.currency { std.set(v, forKey: "com.kzg.macropulse.preferredCurrency.v1") }
+        if let v = backup.desk { std.set(v, forKey: "com.kzg.macropulse.activeDesk.v1") }
+        if let v = backup.budget { std.set(v, forKey: "com.kzg.macropulse.riskBudgetPercent.v1") }
+        if let v = backup.ledger { std.set(v, forKey: "com.kzg.macropulse.regimeLedger.v1") }
+        if let v = backup.haptics { std.set(v, forKey: "com.kzg.macropulse.hapticsEnabled.v1") }
+        if let v = backup.defaultTab { std.set(v, forKey: "com.kzg.macropulse.defaultTab.v1") }
+        if let v = backup.calendarTZ { std.set(v, forKey: "com.kzg.macropulse.calendarTimezone.v1") }
+        if let v = backup.arcade { std.set(v, forKey: "com.kzg.macropulse.arcadeData.v1") }
+        if let v = backup.customDesks { std.set(v, forKey: "com.kzg.macropulse.customDesksData.v1") }
+        if let v = backup.notes { std.set(v, forKey: "com.kzg.macropulse.assetNotesData.v1") }
+        HapticsManager.shared.isEnabled = backup.hapticsManagerEnabled
+        if backup.haptics == nil {
+            std.removeObject(forKey: "com.kzg.macropulse.hapticsEnabled.v1")
+        }
+    }
+
+    // MARK: - v1.06 Test Helpers
+
+    private func makeIsolatedDefaults() throws -> (String, UserDefaults) {
+        let suiteName = "test.macropulse.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        return (suiteName, defaults)
+    }
+
+    private func makeUTCDate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) throws -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        let comps = DateComponents(year: year, month: month, day: day, hour: hour, minute: minute, second: 0)
+        return try XCTUnwrap(calendar.date(from: comps))
+    }
+
+    private func makeHistorySnapshot(series: [MacroAssetID: [Double]], now: Date) -> MarketSnapshot {
+        let quotes = series.compactMap { asset, closes -> AssetQuote? in
+            guard let last = closes.last else { return nil }
+            let first = closes.first ?? last
+            let prev = closes.count >= 2 ? closes[closes.count - 2] : last
+            let d1 = last - prev
+            let pct1 = abs(prev) > 1e-9 ? (d1 / prev) * 100.0 : 0.0
+            let pct30 = abs(first) > 1e-9 ? ((last - first) / first) * 100.0 : 0.0
+            let count = closes.count
+            let history = closes.enumerated().map { idx, close in
+                PricePoint(date: now.addingTimeInterval(-Double(count - 1 - idx) * 86_400.0), close: close)
+            }
+            return AssetQuote(
+                asset: asset,
+                price: last,
+                previousClose: prev,
+                change1D: d1,
+                change1DPercent: pct1,
+                change30DPercent: pct30,
+                high30D: closes.max() ?? last,
+                low30D: closes.min() ?? last,
+                history: history,
+                source: .yahooFinance,
+                marketTimestamp: now
+            )
+        }
+        return MarketSnapshot(quotes: quotes, updatedAt: now, freshness: .live, liveCount: quotes.count, totalCount: quotes.count)
     }
 
     // MARK: - Synthetic Fixture Helper

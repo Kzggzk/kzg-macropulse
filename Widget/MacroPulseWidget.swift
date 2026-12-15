@@ -166,6 +166,10 @@ private enum WidgetDeepLink {
     static var calendar: URL? { url("macropulse://calendar") }
     static var brief: URL? { url("macropulse://brief") }
     static let ledger: URL? = url("macropulse://ledger")
+    static var curve: URL? { url("macropulse://curve") }
+    static var arcade: URL? { url("macropulse://arcade") }
+    static var ritual: URL? { url("macropulse://ritual") }
+    static var search: URL? { url("macropulse://search") }
 
     static func asset(_ asset: MacroAssetID) -> URL? {
         url("macropulse://asset/\(asset.shortTicker)")
@@ -189,6 +193,10 @@ public struct MacroPulseWidgetEntry: TimelineEntry, Sendable {
     public let kzgSignatureEnabled: Bool
     public let triggeredAlertCount: Int
     public let topAlertText: String?
+    public let yieldCurve10Y3MBps: Int
+    public let yieldCurveIsWarning: Bool
+    public let topMover: RankedMover?
+    public let streakDays: Int
 
     public init(
         date: Date,
@@ -198,7 +206,11 @@ public struct MacroPulseWidgetEntry: TimelineEntry, Sendable {
         themeModeRaw: String? = nil,
         kzgSignatureEnabled: Bool = true,
         triggeredAlertCount: Int = 0,
-        topAlertText: String? = nil
+        topAlertText: String? = nil,
+        yieldCurve10Y3MBps: Int = 0,
+        yieldCurveIsWarning: Bool = false,
+        topMover: RankedMover? = nil,
+        streakDays: Int = 0
     ) {
         self.date = date
         self.snapshot = snapshot
@@ -208,11 +220,41 @@ public struct MacroPulseWidgetEntry: TimelineEntry, Sendable {
         self.kzgSignatureEnabled = kzgSignatureEnabled
         self.triggeredAlertCount = triggeredAlertCount
         self.topAlertText = topAlertText
+        self.yieldCurve10Y3MBps = yieldCurve10Y3MBps
+        self.yieldCurveIsWarning = yieldCurveIsWarning
+        self.topMover = topMover
+        self.streakDays = streakDays
     }
 }
 
 public struct MacroPulseTimelineProvider: TimelineProvider {
     public init() {}
+
+    private static func isYieldAsset(_ asset: MacroAssetID) -> Bool {
+        asset.unit == .percent
+    }
+
+    private static func strongestNonYieldMover(in snapshot: MarketSnapshot) -> RankedMover? {
+        let nonYieldQuotes = snapshot.quotes.filter { !isYieldAsset($0.asset) }
+        guard !nonYieldQuotes.isEmpty else { return nil }
+        let filteredSnapshot = MarketSnapshot(
+            quotes: nonYieldQuotes,
+            updatedAt: snapshot.updatedAt,
+            freshness: snapshot.freshness,
+            liveCount: snapshot.liveCount,
+            totalCount: nonYieldQuotes.count
+        )
+        let summary = TopMoversEngine.rank(snapshot: filteredSnapshot, mode: .oneDay, limit: 1)
+        let candidates = [summary.gainers.first, summary.losers.first].compactMap { $0 }
+        return candidates.max { lhs, rhs in
+            let lhsAbs = abs(lhs.metricValue)
+            let rhsAbs = abs(rhs.metricValue)
+            if lhsAbs != rhsAbs {
+                return lhsAbs < rhsAbs
+            }
+            return lhs.asset.shortTicker > rhs.asset.shortTicker
+        }
+    }
 
     private static func makeEntry(
         date: Date,
@@ -230,6 +272,11 @@ public struct MacroPulseTimelineProvider: TimelineProvider {
         let topAlertText: String? = triggered.first.map { alert in
             "\(alert.rule.metric.shortCode) \(alert.formattedCurrent) \(alert.rule.direction.symbol) \(alert.formattedThreshold)"
         }
+        let curve = YieldCurveEngine.analyze(snapshot: snapshot)
+        let yieldCurve10Y3MBps = curve.spread10Y3MBps.isFinite ? Int(curve.spread10Y3MBps.rounded()) : 0
+        let yieldCurveIsWarning = curve.shape.isWarning
+        let topMover = strongestNonYieldMover(in: snapshot)
+        let streakDays = max(0, MacroArcadeStore.load().currentStreak)
         return MacroPulseWidgetEntry(
             date: date,
             snapshot: snapshot,
@@ -238,7 +285,11 @@ public struct MacroPulseTimelineProvider: TimelineProvider {
             themeModeRaw: themeModeRaw,
             kzgSignatureEnabled: kzgSignatureEnabled,
             triggeredAlertCount: triggered.count,
-            topAlertText: topAlertText
+            topAlertText: topAlertText,
+            yieldCurve10Y3MBps: yieldCurve10Y3MBps,
+            yieldCurveIsWarning: yieldCurveIsWarning,
+            topMover: topMover,
+            streakDays: streakDays
         )
     }
 
@@ -340,10 +391,10 @@ public struct MacroPulseWidgetEntryView: View {
         entry.snapshot.quote(for: asset) ?? SnapshotStore.baselineQuote(for: asset)
     }
 
-    private var curveSpreadBps: Double {
-        let y10 = quote(.us10y).price
-        let y3m = quote(.us3m).price
-        return (y10 - y3m) * 100.0
+    private var curveSpreadColor: Color {
+        if entry.yieldCurve10Y3MBps < 0 { return palette.crimson }
+        if entry.yieldCurveIsWarning || entry.yieldCurve10Y3MBps < 25 { return palette.champagne }
+        return palette.emerald
     }
 
     private func quadrantCode(_ regime: MacroRegime) -> String {
@@ -369,10 +420,15 @@ public struct MacroPulseWidgetEntryView: View {
         return rounded > 0 ? "+\(rounded)" : "\(rounded)"
     }
 
-    private func compactCurveSpreadText(_ bps: Double) -> String {
-        let rounded = Int(bps.rounded())
-        let sign = rounded > 0 ? "+" : ""
-        return "\(sign)\(rounded)bp"
+    private func compactCurveSpreadText(_ bps: Int) -> String {
+        let sign = bps > 0 ? "+" : ""
+        return "\(sign)\(bps)bp"
+    }
+
+    private func compactPercentText(_ value: Double) -> String {
+        guard value.isFinite else { return "--" }
+        let normalized = abs(value) < 0.05 ? 0.0 : value
+        return MacroFormatting.signedPercent(normalized, decimals: 1)
     }
 
     @ViewBuilder
@@ -466,7 +522,7 @@ public struct MacroPulseWidgetEntryView: View {
         let liq = Int(entry.assessment.liquidityScore.rounded())
         let grw = signedInt(entry.assessment.growthScore)
         let str = Int(entry.assessment.stressScore.rounded())
-        let curveTag = compactCurveSpreadText(curveSpreadBps)
+        let curveTag = compactCurveSpreadText(entry.yieldCurve10Y3MBps)
 
         return VStack(alignment: .leading, spacing: 2.5) {
             HStack(spacing: 3) {
@@ -636,7 +692,7 @@ public struct MacroPulseWidgetEntryView: View {
         .widgetURL(entry.triggeredAlertCount > 0 ? WidgetDeepLink.alerts : WidgetDeepLink.radar)
     }
 
-    // MARK: - 5. Home Screen Medium (Dual-Pane Institutional Deck + 10Y-3M Curve Pill)
+    // MARK: - 5. Home Screen Medium (Dual-Pane Institutional Deck + Micro-Pills)
 
     private var mediumWidgetView: some View {
         let benchmarks: [MacroAssetID] = [.us10y, .dxy, .vix, .spx]
@@ -644,17 +700,16 @@ public struct MacroPulseWidgetEntryView: View {
         let liq = Int(entry.assessment.liquidityScore.rounded())
         let grw = signedInt(entry.assessment.growthScore)
         let str = Int(entry.assessment.stressScore.rounded())
-        let spreadBps = curveSpreadBps
-        let spreadColor: Color = spreadBps < 0 ? palette.crimson : (spreadBps < 25 ? palette.champagne : palette.emerald)
 
-        return HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
+        return HStack(spacing: 11) {
+            VStack(alignment: .leading, spacing: 5.5) {
                 HStack(spacing: 5) {
                     Text("MACROPULSE")
-                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                        .tracking(0.9)
+                        .font(.system(size: 8.4, weight: .bold, design: .monospaced))
+                        .tracking(0.8)
                         .foregroundStyle(palette.champagne)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Spacer(minLength: 2)
                     if entry.kzgSignatureEnabled {
                         kzgMicroHallmark
@@ -664,7 +719,7 @@ public struct MacroPulseWidgetEntryView: View {
                 HStack {
                     Spacer(minLength: 0)
                     miniCompass
-                        .frame(width: 58, height: 58)
+                        .frame(width: 56, height: 56)
                     Spacer(minLength: 0)
                 }
 
@@ -672,13 +727,13 @@ public struct MacroPulseWidgetEntryView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
                             Text(qCode)
-                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                .font(.system(size: 8.4, weight: .bold, design: .monospaced))
                                 .foregroundStyle(regimeColor)
                                 .padding(.horizontal, 4)
                                 .padding(.vertical, 1)
                                 .background(regimeColor.opacity(palette.isLight ? 0.13 : 0.16), in: Capsule(style: .continuous))
                             Text(entry.isChinese ? entry.assessment.regime.shortTagZH : entry.assessment.regime.shortTagEN)
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(.system(size: 11.4, weight: .semibold))
                                 .foregroundStyle(palette.textPrimary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.75)
@@ -689,7 +744,7 @@ public struct MacroPulseWidgetEntryView: View {
                                 ? "流\(liq) · 增\(grw) · 压\(str)"
                                 : "LIQ \(liq) · GRW \(grw) · STR \(str)"
                         )
-                        .font(.system(size: 8.4, weight: .medium, design: .monospaced))
+                        .font(.system(size: 8.2, weight: .medium, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
@@ -703,30 +758,39 @@ public struct MacroPulseWidgetEntryView: View {
                 .fill(palette.hairline)
                 .frame(width: 0.5)
 
-            VStack(alignment: .leading, spacing: 5.5) {
+            VStack(alignment: .leading, spacing: 4.5) {
                 HStack(spacing: 4) {
                     Text(entry.isChinese ? "核心脉搏" : "CORE PULSE")
-                        .font(.system(size: 8.0, weight: .semibold, design: .monospaced))
-                        .tracking(0.5)
+                        .font(.system(size: 7.8, weight: .semibold, design: .monospaced))
+                        .tracking(0.4)
                         .foregroundStyle(palette.textMuted)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.72)
 
                     Spacer(minLength: 2)
 
-                    Text("10Y-3M \(compactCurveSpreadText(spreadBps))")
-                        .font(.system(size: 7.6, weight: .bold, design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundStyle(spreadColor)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(spreadColor.opacity(palette.isLight ? 0.12 : 0.15), in: Capsule(style: .continuous))
-                        .lineLimit(1)
+                    yieldCurveMicroPill
                 }
 
                 ForEach(benchmarks) { asset in
                     deepLink(to: WidgetDeepLink.asset(asset)) {
                         compactRow(label: asset.shortTicker, quote: quote(asset))
                     }
+                }
+
+                if entry.topMover != nil || entry.streakDays > 0 {
+                    HStack(spacing: 4) {
+                        if let mover = entry.topMover {
+                            topMoverMicroPill(mover)
+                        }
+
+                        Spacer(minLength: 2)
+
+                        if entry.streakDays > 0 {
+                            streakMicroPill
+                        }
+                    }
+                    .padding(.top, 0.5)
                 }
 
                 HStack(spacing: 4) {
@@ -738,19 +802,24 @@ public struct MacroPulseWidgetEntryView: View {
                             ? (entry.isChinese ? "实时同步" : "LIVE FEED")
                             : (entry.isChinese ? "离线快照" : "SNAPSHOT")
                     )
-                    .font(.system(size: 7.4, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 7.2, weight: .semibold, design: .monospaced))
                     .foregroundStyle(palette.textMuted)
-                    Spacer()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+                    Spacer(minLength: 2)
                     Text("\(Int(entry.assessment.confidence.rounded()))% CONF")
-                        .font(.system(size: 7.4, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 7.2, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(palette.champagne)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
                 }
-                .padding(.top, 1)
+                .padding(.top, 0.5)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(13)
+        .padding(.horizontal, 12.5)
+        .padding(.vertical, 11.5)
         .containerBackground(for: .widget) {
             widgetBackground(radialCenter: .topLeading, endRadius: 210)
         }
@@ -760,7 +829,7 @@ public struct MacroPulseWidgetEntryView: View {
     // MARK: - 6. Home Screen Large (Full Institutional Command Deck Widget)
 
     private var largeWidgetView: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 5.5) {
             largeHeaderSection
 
             Rectangle()
@@ -771,8 +840,10 @@ public struct MacroPulseWidgetEntryView: View {
             largeBreadthSection
             largeMatrixSection
             largeFooterSection
+            largeQuickActionsRow
         }
-        .padding(14)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 11)
         .containerBackground(for: .widget) {
             widgetBackground(radialCenter: .topTrailing, endRadius: 260)
         }
@@ -783,66 +854,84 @@ public struct MacroPulseWidgetEntryView: View {
         let qCode = quadrantCode(entry.assessment.regime)
         let confPct = Int(entry.assessment.confidence.rounded())
 
-        return deepLink(to: WidgetDeepLink.radar) {
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text("MACROPULSE")
-                            .font(.system(size: 9.2, weight: .bold, design: .monospaced))
-                            .tracking(1.1)
-                            .foregroundStyle(palette.champagne)
-                            .lineLimit(1)
+        return VStack(alignment: .leading, spacing: 4.5) {
+            deepLink(to: WidgetDeepLink.radar) {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2.5) {
+                        HStack(spacing: 6) {
+                            Text("MACROPULSE")
+                                .font(.system(size: 9.0, weight: .bold, design: .monospaced))
+                                .tracking(1.0)
+                                .foregroundStyle(palette.champagne)
+                                .lineLimit(1)
 
-                        if entry.kzgSignatureEnabled {
-                            kzgMicroHallmark
+                            if entry.kzgSignatureEnabled {
+                                kzgMicroHallmark
+                            }
+
+                            Spacer(minLength: 2)
+
+                            HStack(spacing: 3) {
+                                Circle()
+                                    .fill(entry.snapshot.freshness.isLiveAny ? palette.emerald : palette.textMuted)
+                                    .frame(width: 5, height: 5)
+                                Text(
+                                    entry.snapshot.freshness.isLiveAny
+                                        ? (entry.isChinese ? "\(entry.snapshot.totalCount) · 实时" : "\(entry.snapshot.totalCount) · LIVE")
+                                        : (entry.isChinese ? "\(entry.snapshot.totalCount) · 快照" : "\(entry.snapshot.totalCount) · SYNC")
+                                )
+                                .font(.system(size: 7.4, weight: .semibold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(entry.snapshot.freshness.isLiveAny ? palette.emerald : palette.textMuted)
+                                .lineLimit(1)
+                                .fixedSize()
+                            }
                         }
 
-                        Spacer(minLength: 2)
-
-                        HStack(spacing: 3) {
-                            Circle()
-                                .fill(entry.snapshot.freshness.isLiveAny ? palette.emerald : palette.textMuted)
-                                .frame(width: 5, height: 5)
-                            Text(
-                                entry.snapshot.freshness.isLiveAny
-                                    ? (entry.isChinese ? "\(entry.snapshot.totalCount) · 实时" : "\(entry.snapshot.totalCount) · LIVE")
-                                    : (entry.isChinese ? "\(entry.snapshot.totalCount) · 快照" : "\(entry.snapshot.totalCount) · SYNC")
-                            )
-                            .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundStyle(entry.snapshot.freshness.isLiveAny ? palette.emerald : palette.textMuted)
+                        Text(entry.isChinese ? entry.assessment.regime.titleZH : entry.assessment.regime.titleEN)
+                            .font(.system(size: 16, weight: .semibold, design: .serif))
+                            .foregroundStyle(palette.textPrimary)
                             .lineLimit(1)
-                            .fixedSize()
+                            .minimumScaleFactor(0.8)
+
+                        HStack(spacing: 5) {
+                            Text("\(qCode) · \(confPct)%")
+                                .font(.system(size: 8.0, weight: .bold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(regimeColor)
+                                .padding(.horizontal, 5.5)
+                                .padding(.vertical, 1.6)
+                                .background(regimeColor.opacity(palette.isLight ? 0.13 : 0.16), in: Capsule(style: .continuous))
+                                .lineLimit(1)
+
+                            Text(entry.isChinese ? "30日轨迹" : "30D TRAIL")
+                                .font(.system(size: 7.6, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(palette.champagne)
+                                .padding(.horizontal, 5.5)
+                                .padding(.vertical, 1.6)
+                                .background(palette.champagne.opacity(palette.isLight ? 0.11 : 0.14), in: Capsule(style: .continuous))
+                                .lineLimit(1)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Text(entry.isChinese ? entry.assessment.regime.titleZH : entry.assessment.regime.titleEN)
-                        .font(.system(size: 17, weight: .semibold, design: .serif))
-                        .foregroundStyle(palette.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-
-                    HStack(spacing: 5) {
-                        Text("\(qCode) · \(confPct)%")
-                            .font(.system(size: 8.4, weight: .bold, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundStyle(regimeColor)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(regimeColor.opacity(palette.isLight ? 0.13 : 0.16), in: Capsule(style: .continuous))
-
-                        Text(entry.isChinese ? "30日轨迹" : "30D TRAIL")
-                            .font(.system(size: 8.0, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(palette.champagne)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(palette.champagne.opacity(palette.isLight ? 0.11 : 0.14), in: Capsule(style: .continuous))
-                    }
+                    miniCompass
+                        .frame(width: 48, height: 48)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
-                miniCompass
-                    .frame(width: 60, height: 60)
+            HStack(spacing: 5) {
+                yieldCurveMicroPill
+
+                if let mover = entry.topMover {
+                    topMoverMicroPill(mover)
+                }
+
+                if entry.streakDays > 0 {
+                    streakMicroPill
+                }
+
+                Spacer(minLength: 0)
             }
         }
     }
@@ -861,7 +950,7 @@ public struct MacroPulseWidgetEntryView: View {
 
             Rectangle()
                 .fill(palette.hairline)
-                .frame(width: 0.5, height: 34)
+                .frame(width: 0.5, height: 30)
 
             deepLink(to: WidgetDeepLink.ledger) {
                 largeTriadColumn(
@@ -875,7 +964,7 @@ public struct MacroPulseWidgetEntryView: View {
 
             Rectangle()
                 .fill(palette.hairline)
-                .frame(width: 0.5, height: 34)
+                .frame(width: 0.5, height: 30)
 
             deepLink(to: WidgetDeepLink.stressCompare) {
                 largeTriadColumn(
@@ -891,8 +980,8 @@ public struct MacroPulseWidgetEntryView: View {
 
     private var largeBreadthSection: some View {
         let hygQuote = quote(.hyg)
-        let spreadBps = curveSpreadBps
-        let spreadColor: Color = spreadBps < 0 ? palette.crimson : (spreadBps < 25 ? palette.champagne : palette.emerald)
+        let spreadBps = entry.yieldCurve10Y3MBps
+        let spreadColor = curveSpreadColor
         let hygColor = palette.deltaColor(hygQuote.change1D)
 
         let curveBreadthValue = entry.assessment.breadthMetrics.first(where: { $0.linkedAsset == .us3m })?.valueText
@@ -902,56 +991,68 @@ public struct MacroPulseWidgetEntryView: View {
         let hygBreadthStatus = entry.assessment.breadthMetrics.first(where: { $0.linkedAsset == .hyg })?.status(isChinese: entry.isChinese)
             ?? MacroFormatting.primaryDelta(for: hygQuote)
 
-        return deepLink(to: WidgetDeepLink.stressCompare) {
-            HStack(spacing: 8) {
+        return HStack(spacing: 8) {
+            deepLink(to: WidgetDeepLink.curve) {
                 HStack(spacing: 4) {
                     Text("10Y-3M")
-                        .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                        .font(.system(size: 8.0, weight: .bold, design: .monospaced))
                         .foregroundStyle(palette.textMuted)
+                        .lineLimit(1)
                     Text(curveBreadthValue)
-                        .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                        .font(.system(size: 9.0, weight: .bold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(spreadColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                     Text(curveBreadthStatus)
-                        .font(.system(size: 8.0, weight: .medium))
+                        .font(.system(size: 7.8, weight: .medium))
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-                Rectangle()
-                    .fill(palette.hairline)
-                    .frame(width: 0.5, height: 14)
+            Rectangle()
+                .fill(palette.hairline)
+                .frame(width: 0.5, height: 13)
 
+            deepLink(to: WidgetDeepLink.stressCompare) {
                 HStack(spacing: 4) {
                     Text("HYG")
-                        .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                        .font(.system(size: 8.0, weight: .bold, design: .monospaced))
                         .foregroundStyle(palette.textMuted)
+                        .lineLimit(1)
                     Text(MacroFormatting.price(hygQuote.price, asset: .hyg, compact: true))
-                        .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                        .font(.system(size: 9.0, weight: .bold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(palette.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                     Text(hygBreadthStatus)
-                        .font(.system(size: 8.0, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 7.8, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(hygColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(palette.bgElevated)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(palette.hairline, lineWidth: 0.5)
-                    )
-            )
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4.5)
+        .background(
+            RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                .fill(palette.bgElevated)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                        .strokeBorder(palette.hairline, lineWidth: 0.5)
+                )
+        )
     }
 
     private var largeMatrixSection: some View {
@@ -959,10 +1060,10 @@ public struct MacroPulseWidgetEntryView: View {
 
         return LazyVGrid(
             columns: [
-                GridItem(.flexible(), spacing: 7),
-                GridItem(.flexible(), spacing: 7)
+                GridItem(.flexible(), spacing: 6.5),
+                GridItem(.flexible(), spacing: 6.5)
             ],
-            spacing: 6.5
+            spacing: 5
         ) {
             ForEach(matrixAssets) { asset in
                 deepLink(to: WidgetDeepLink.asset(asset)) {
@@ -1011,7 +1112,7 @@ public struct MacroPulseWidgetEntryView: View {
                         .foregroundStyle(palette.crimson.opacity(0.85))
                 }
                 .padding(.horizontal, 9)
-                .padding(.vertical, 5.5)
+                .padding(.vertical, 4.0)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(palette.crimson.opacity(palette.isLight ? 0.08 : 0.12))
@@ -1035,7 +1136,7 @@ public struct MacroPulseWidgetEntryView: View {
                         .lineLimit(1)
 
                     Text(entry.isChinese ? topDiv.titleZH : topDiv.titleEN)
-                        .font(.system(size: 9.2, weight: .medium))
+                        .font(.system(size: 9.0, weight: .medium))
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
@@ -1043,7 +1144,7 @@ public struct MacroPulseWidgetEntryView: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 9)
-                .padding(.vertical, 5.5)
+                .padding(.vertical, 4.0)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(sevColor.opacity(palette.isLight ? 0.08 : 0.11))
@@ -1064,13 +1165,13 @@ public struct MacroPulseWidgetEntryView: View {
                         .fill(palette.champagne)
                         .frame(width: 5, height: 5)
                     Text(fallbackText)
-                        .font(.system(size: 9.0, weight: .medium))
+                        .font(.system(size: 8.8, weight: .medium))
                         .foregroundStyle(palette.textSecondary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 9)
-                .padding(.vertical, 5.5)
+                .padding(.vertical, 4.0)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(palette.bgPanel)
@@ -1083,7 +1184,145 @@ public struct MacroPulseWidgetEntryView: View {
         }
     }
 
+    private var largeQuickActionsRow: some View {
+        HStack(spacing: 5) {
+            widgetQuickActionChip(
+                title: entry.isChinese ? "晨间" : "Ritual",
+                systemImage: "sun.horizon",
+                tint: palette.champagne,
+                destination: WidgetDeepLink.ritual
+            )
+            widgetQuickActionChip(
+                title: entry.isChinese ? "竞技" : "Arena",
+                systemImage: "trophy",
+                tint: palette.champagne,
+                destination: WidgetDeepLink.arcade
+            )
+            widgetQuickActionChip(
+                title: entry.isChinese ? "曲线" : "Curve",
+                systemImage: "chart.xyaxis.line",
+                tint: curveSpreadColor,
+                destination: WidgetDeepLink.curve
+            )
+            widgetQuickActionChip(
+                title: entry.isChinese ? "搜索" : "Search",
+                systemImage: "magnifyingglass",
+                tint: palette.textSecondary,
+                destination: WidgetDeepLink.search
+            )
+        }
+    }
+
     // MARK: - Shared Institutional Subcomponents
+
+    private var yieldCurveMicroPill: some View {
+        let tint = curveSpreadColor
+        let borderOpacity: Double = entry.yieldCurveIsWarning ? 0.42 : 0.22
+        return deepLink(to: WidgetDeepLink.curve) {
+            Text("10Y-3M \(compactCurveSpreadText(entry.yieldCurve10Y3MBps))")
+                .font(.system(size: 7.4, weight: .bold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.74)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1.8)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(tint.opacity(palette.isLight ? 0.12 : 0.15))
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(tint.opacity(borderOpacity), lineWidth: 0.5)
+                        )
+                )
+        }
+    }
+
+    private func topMoverMicroPill(_ mover: RankedMover) -> some View {
+        let tint = palette.deltaColor(mover.metricValue)
+        let destination = WidgetDeepLink.asset(mover.asset) ?? WidgetDeepLink.search
+        return deepLink(to: destination) {
+            HStack(spacing: 3) {
+                Circle()
+                    .fill(tint)
+                    .frame(width: 4, height: 4)
+                Text("\(mover.asset.shortTicker) \(compactPercentText(mover.metricValue))")
+                    .font(.system(size: 7.4, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(tint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1.8)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(tint.opacity(palette.isLight ? 0.11 : 0.15))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(tint.opacity(0.28), lineWidth: 0.5)
+                    )
+            )
+        }
+    }
+
+    private var streakMicroPill: some View {
+        deepLink(to: WidgetDeepLink.arcade) {
+            HStack(spacing: 2) {
+                Image(systemName: "flame.fill")
+                    .font(.system(size: 6.8, weight: .bold))
+                Text(entry.isChinese ? "\(entry.streakDays)天" : "\(entry.streakDays)d")
+                    .font(.system(size: 7.4, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .foregroundStyle(palette.champagne)
+            .padding(.horizontal, 4.8)
+            .padding(.vertical, 1.8)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(palette.champagne.opacity(palette.isLight ? 0.12 : 0.16))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(palette.champagne.opacity(0.32), lineWidth: 0.5)
+                    )
+            )
+        }
+    }
+
+    private func widgetQuickActionChip(
+        title: String,
+        systemImage: String,
+        tint: Color,
+        destination: URL?
+    ) -> some View {
+        deepLink(to: destination) {
+            HStack(spacing: 3) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 7.6, weight: .semibold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.system(size: 7.6, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(palette.bgElevated)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(palette.hairline, lineWidth: 0.5)
+                    )
+            )
+            .contentShape(Rectangle())
+        }
+        .frame(maxWidth: .infinity)
+    }
 
     private var kzgMicroHallmark: some View {
         HStack(spacing: 3) {
@@ -1113,15 +1352,15 @@ public struct MacroPulseWidgetEntryView: View {
         progress: Double,
         tint: Color
     ) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2.2) {
             Text(label)
-                .font(.system(size: 7.6, weight: .semibold, design: .monospaced))
+                .font(.system(size: 7.4, weight: .semibold, design: .monospaced))
                 .tracking(0.5)
                 .foregroundStyle(palette.textMuted)
                 .lineLimit(1)
 
             Text(valueText)
-                .font(.system(size: 16.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: 15.5, weight: .semibold, design: .monospaced))
                 .monospacedDigit()
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
@@ -1144,7 +1383,7 @@ public struct MacroPulseWidgetEntryView: View {
     private func largeBenchmarkCell(quote: AssetQuote) -> some View {
         HStack(spacing: 4) {
             Text(quote.asset.shortTicker)
-                .font(.system(size: 8.8, weight: .bold, design: .monospaced))
+                .font(.system(size: 8.6, weight: .bold, design: .monospaced))
                 .foregroundStyle(palette.textSecondary)
                 .lineLimit(1)
 
@@ -1152,14 +1391,14 @@ public struct MacroPulseWidgetEntryView: View {
 
             VStack(alignment: .trailing, spacing: 1) {
                 Text(MacroFormatting.price(quote.price, asset: quote.asset, compact: true))
-                    .font(.system(size: 10.2, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 9.8, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
 
                 Text(MacroFormatting.primaryDelta(for: quote))
-                    .font(.system(size: 8.0, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 7.8, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(palette.deltaColor(quote.change1D))
                     .lineLimit(1)
@@ -1167,7 +1406,7 @@ public struct MacroPulseWidgetEntryView: View {
             }
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 5.5)
+        .padding(.vertical, 4.0)
         .background(
             RoundedRectangle(cornerRadius: 8.5, style: .continuous)
                 .fill(palette.bgElevated)
@@ -1322,7 +1561,7 @@ public struct MacroPulseWidget: Widget {
             MacroPulseWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("MacroPulse Regime")
-        .description("Live 24-benchmark macro regime compass, 8 breadth gauges, and core curves across Lock & Home Screen.")
+        .description("Live 36-benchmark macro regime compass, 8 breadth gauges, and core curves across Lock & Home Screen.")
         .contentMarginsDisabled()
         .supportedFamilies([
             .accessoryCircular,

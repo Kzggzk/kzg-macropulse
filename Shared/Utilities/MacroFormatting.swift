@@ -4,7 +4,7 @@ public enum MacroFormatting: Sendable {
     public static func price(_ value: Double, asset: MacroAssetID, compact: Bool = false) -> String {
         guard value.isFinite else { return "--" }
         switch asset {
-        case .us10y, .us3m:
+        case .us10y, .us3m, .us5y, .us30y:
             return String(format: "%.2f%%", value)
         case .dxy, .vix:
             return String(format: "%.2f", value)
@@ -14,13 +14,14 @@ public enum MacroFormatting: Sendable {
             return "¥" + grouped(value, decimals: compact ? 1 : 2)
         case .usdcny:
             return "¥" + grouped(value, decimals: compact ? 2 : 3)
-        case .wti, .hyg, .copper, .tlt, .tip, .lqd, .silver, .natgas:
+        case .wti, .hyg, .copper, .tlt, .tip, .lqd, .silver, .natgas,
+             .eem, .xlf, .sol, .nvda, .aapl, .msft, .tsla, .tsm, .amzn:
             return "$" + grouped(value, decimals: 2)
         case .gold:
             return "$" + grouped(value, decimals: compact ? 0 : 1)
         case .btc, .eth:
             return "$" + grouped(value, decimals: compact ? 0 : 2)
-        case .ndx, .sox, .spx, .rut, .nikkei:
+        case .ndx, .sox, .spx, .rut, .nikkei, .dax:
             return grouped(value, decimals: compact ? 0 : 2)
         case .hstech:
             return "HK$" + grouped(value, decimals: 2)
@@ -41,12 +42,14 @@ public enum MacroFormatting: Sendable {
         return "\(sign)\(String(format: "%.\(decimals)f", rounded)) bps"
     }
 
-    /// Uses bps for Treasury yields (`^TNX`, `^IRX`) and percentage for all other asset classes.
+    /// Uses bps for Treasury yields (`^IRX`, `^FVX`, `^TNX`, `^TYX`) and percentage for all other asset classes.
     public static func primaryDelta(for quote: AssetQuote) -> String {
-        if quote.asset == .us10y || quote.asset == .us3m {
+        switch quote.asset {
+        case .us10y, .us3m, .us5y, .us30y:
             return signedBps(quote.change1DBps, decimals: 1)
+        default:
+            return signedPercent(quote.change1DPercent, decimals: 2)
         }
-        return signedPercent(quote.change1DPercent, decimals: 2)
     }
 
     public static func relativeAge(from date: Date, now: Date = Date(), isChinese: Bool) -> String {

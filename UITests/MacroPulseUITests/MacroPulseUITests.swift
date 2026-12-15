@@ -68,7 +68,7 @@ final class MacroPulseUITests: XCTestCase {
 
         // Verify 30D trajectory scrubber checkpoint & reset
         let step1 = app.buttons["compass_step_1"]
-        scrollUntilVisible(element: step1, in: app, maxSwipes: 3)
+        scrollUntilVisible(element: step1, in: app, maxSwipes: 6)
         if step1.waitForExistence(timeout: 4.0) && step1.isHittable {
             step1.tap()
             Thread.sleep(forTimeInterval: 0.20)
@@ -81,8 +81,8 @@ final class MacroPulseUITests: XCTestCase {
 
         // 15 (v1.02/v1.04): Light Ivory Asset Detail + ±1σ Volatility Band + 4-Quadrant Playbook
         let us10yTile = app.buttons["asset_tile_US10Y"]
-        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 12)
-        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 24-benchmark pulse grid.")
+        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 18)
+        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 36-benchmark pulse grid.")
         us10yTile.tap()
 
         let closeDetail = app.buttons["asset_detail_close"]
@@ -93,7 +93,7 @@ final class MacroPulseUITests: XCTestCase {
         attachScreenshot(app: app, named: "15_light_detail")
 
         let playbook = app.descendants(matching: .any)["asset_regime_playbook"].firstMatch
-        scrollUntilVisible(element: playbook, in: app, maxSwipes: 10)
+        scrollUntilVisible(element: playbook, in: app, maxSwipes: 14)
         XCTAssertTrue(playbook.waitForExistence(timeout: 4.0), "4-Quadrant Regime Playbook should render inside AssetDetailSheet.")
         closeDetail.tap()
 
@@ -123,6 +123,7 @@ final class MacroPulseUITests: XCTestCase {
         radarTab.tap()
 
         let alertsButton = app.buttons["radar_alerts_button"]
+        scrollDownUntilVisible(element: alertsButton, in: app, maxSwipes: 12)
         XCTAssertTrue(alertsButton.waitForExistence(timeout: 5.0), "Masthead Macro Alerts button should exist on Radar.")
         alertsButton.tap()
 
@@ -187,7 +188,7 @@ final class MacroPulseUITests: XCTestCase {
         XCTAssertTrue(compass.waitForExistence(timeout: 8.0), "Radar regime compass should render immediately.")
 
         let quadrantPill = app.buttons["compass_quadrant_panicFlush"]
-        scrollUntilVisible(element: quadrantPill, in: app, maxSwipes: 3)
+        scrollUntilVisible(element: quadrantPill, in: app, maxSwipes: 6)
         XCTAssertTrue(quadrantPill.waitForExistence(timeout: 5.0), "Quadrant Encyclopedia pill should appear inside Radar Compass card.")
         quadrantPill.tap()
 
@@ -199,8 +200,8 @@ final class MacroPulseUITests: XCTestCase {
 
         // 21 (v1.04): Asset Detail Recursive Rabbit-Hole (RSI/Z-Score + Sensitivity + Peer Web + Live Morph + Back Pill)
         let us10yTile = app.buttons["asset_tile_US10Y"]
-        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 12)
-        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 24-benchmark pulse grid.")
+        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 18)
+        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 36-benchmark pulse grid.")
         us10yTile.tap()
 
         let closeDetail = app.buttons["asset_detail_close"]
@@ -216,7 +217,7 @@ final class MacroPulseUITests: XCTestCase {
         XCTAssertTrue(peerWeb.waitForExistence(timeout: 4.0), "Interactive Peer Correlation Web should render.")
 
         let tltPeerChip = app.buttons["asset_peer_chip_TLT"]
-        scrollUntilVisible(element: tltPeerChip, in: app, maxSwipes: 8)
+        scrollUntilVisible(element: tltPeerChip, in: app, maxSwipes: 12)
         XCTAssertTrue(tltPeerChip.waitForExistence(timeout: 5.0), "TLT peer chip should appear inside US10Y Peer Correlation Web.")
         tltPeerChip.tap()
 
@@ -270,7 +271,7 @@ final class MacroPulseUITests: XCTestCase {
         XCTAssertTrue(compass.waitForExistence(timeout: 8.0), "Radar regime compass should render immediately.")
 
         let ledgerButton = app.buttons["radar_ledger_button"]
-        scrollUntilVisible(element: ledgerButton, in: app, maxSwipes: 3)
+        scrollUntilVisible(element: ledgerButton, in: app, maxSwipes: 6)
         XCTAssertTrue(ledgerButton.waitForExistence(timeout: 5.0), "Radar should expose Regime History Ledger button.")
         ledgerButton.tap()
 
@@ -282,7 +283,7 @@ final class MacroPulseUITests: XCTestCase {
 
         // 23 (v1.05): Institutional Watchlist Desk Switch -> Inflation & Real -> Gold Detail -> CNY ¥/克 Overlay
         let all24Desk = app.buttons["radar_desk_all24"]
-        scrollUntilVisible(element: all24Desk, in: app, maxSwipes: 12)
+        scrollUntilVisible(element: all24Desk, in: app, maxSwipes: 18)
         XCTAssertTrue(all24Desk.waitForExistence(timeout: 5.0), "Watchlist Desk switcher should appear on Radar.")
 
         let inflationDesk = app.buttons["radar_desk_inflationCommodities"]
@@ -319,7 +320,7 @@ final class MacroPulseUITests: XCTestCase {
         }
         closeDetail.tap()
 
-        // Reset Watchlist Desk back to All 24 so persisted state never leaks across tests
+        // Reset Watchlist Desk back to All 36 so persisted state never leaks across tests
         scrollUntilVisible(element: inflationDesk, in: app, maxSwipes: 5)
         if inflationDesk.exists {
             scrollHorizontalStripUntilVisible(
@@ -350,7 +351,7 @@ final class MacroPulseUITests: XCTestCase {
         XCTAssertTrue(budgetCard.waitForExistence(timeout: 5.0), "Drawdown Risk Budget card should exist in Stress Lab.")
 
         let chip5 = app.buttons["risk_budget_chip_5"]
-        scrollUntilVisible(element: chip5, in: app, maxSwipes: 24)
+        scrollUntilVisible(element: chip5, in: app, maxSwipes: 34)
         XCTAssertTrue(chip5.waitForExistence(timeout: 5.0), "-5% risk budget chip should be scrollable and tappable.")
         chip5.tap()
         Thread.sleep(forTimeInterval: 0.30)
@@ -368,6 +369,169 @@ final class MacroPulseUITests: XCTestCase {
             chip8.tap()
             Thread.sleep(forTimeInterval: 0.15)
         }
+    }
+
+    @MainActor
+    func testCaptureV106MegaUniverse() throws {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            throw XCTSkip("v1.06 Mega-Universe iPhone capture suite runs on iPhone Simulator.")
+        }
+
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestMode", "-UITestChinese", "-UITestDark"]
+        app.launch()
+
+        let compass = app.descendants(matching: .any)["radar_regime_compass"].firstMatch
+        XCTAssertTrue(compass.waitForExistence(timeout: 8.0), "Radar regime compass should render immediately on launch.")
+
+        // 26 (v1.06): Live 4-Tenor US Treasury Yield Curve Sheet
+        let yieldCurveButton = app.buttons["radar_yield_curve_button"]
+        XCTAssertTrue(yieldCurveButton.waitForExistence(timeout: 6.0), "Radar Yield Curve button should exist in quick-action strip.")
+        yieldCurveButton.tap()
+
+        let closeYieldCurve = app.buttons["yield_curve_sheet_close"]
+        XCTAssertTrue(closeYieldCurve.waitForExistence(timeout: 6.0), "YieldCurveSheet should present cleanly.")
+        Thread.sleep(forTimeInterval: 0.65)
+        attachScreenshot(app: app, named: "26_v106_yield_curve")
+        closeYieldCurve.tap()
+        Thread.sleep(forTimeInterval: 0.55)
+
+        // 28 (v1.06): Universal Market Search Sheet + NVDA chip filter
+        let searchButton = app.buttons["radar_search_button"]
+        XCTAssertTrue(searchButton.waitForExistence(timeout: 6.0), "Radar Search button should exist in quick-action strip.")
+        searchButton.tap()
+
+        let searchField = app.textFields["market_search_field"]
+        XCTAssertTrue(searchField.waitForExistence(timeout: 6.0), "MarketSearchSheet search field should present cleanly.")
+        let nvdaChip = app.buttons["market_search_chip_NVDA"]
+        XCTAssertTrue(nvdaChip.waitForExistence(timeout: 6.0), "NVDA suggestion chip should render inside MarketSearchSheet.")
+        nvdaChip.tap()
+        let nvdaRow = app.buttons["market_search_row_asset_nvda"]
+        _ = nvdaRow.waitForExistence(timeout: 6.0)
+        Thread.sleep(forTimeInterval: 0.65)
+        attachScreenshot(app: app, named: "28_v106_search")
+        let closeSearch = app.buttons["market_search_close"]
+        XCTAssertTrue(closeSearch.waitForExistence(timeout: 6.0))
+        closeSearch.tap()
+        Thread.sleep(forTimeInterval: 0.55)
+
+        // 29 (v1.06): 60-Second Morning Ritual 5-Card Deck + Check-In
+        let ritualButton = app.buttons["radar_ritual_button"]
+        XCTAssertTrue(ritualButton.waitForExistence(timeout: 6.0), "Radar Morning Ritual button should exist in quick-action strip.")
+        ritualButton.tap()
+
+        let closeRitual = app.buttons["ritual_sheet_close"]
+        XCTAssertTrue(closeRitual.waitForExistence(timeout: 6.0), "MorningRitualSheet should present cleanly.")
+        Thread.sleep(forTimeInterval: 0.65)
+        attachScreenshot(app: app, named: "29_v106_morning_ritual")
+
+        let nextRitual = app.buttons["ritual_next_button"]
+        for _ in 0..<4 {
+            XCTAssertTrue(nextRitual.waitForExistence(timeout: 6.0), "MorningRitualSheet Next button should advance slides 1..4.")
+            nextRitual.tap()
+            Thread.sleep(forTimeInterval: 0.30)
+        }
+        let checkInButton = app.buttons["ritual_checkin_button"]
+        XCTAssertTrue(checkInButton.waitForExistence(timeout: 6.0), "Slide 5 should reveal Morning Check-In button.")
+        checkInButton.tap()
+        Thread.sleep(forTimeInterval: 0.50)
+        if closeRitual.exists && closeRitual.isHittable {
+            closeRitual.tap()
+            Thread.sleep(forTimeInterval: 0.55)
+        }
+
+        // 30 (v1.06): Macro Arcade -> Time Machine Quiz -> Reveal Answer
+        let arcadeButton = app.buttons["radar_arcade_button"]
+        XCTAssertTrue(arcadeButton.waitForExistence(timeout: 6.0), "Radar Macro Arcade button should exist in quick-action strip.")
+        arcadeButton.tap()
+
+        let closeArcade = app.buttons["arcade_sheet_close"]
+        XCTAssertTrue(closeArcade.waitForExistence(timeout: 6.0), "MacroArcadeSheet should present cleanly.")
+        let quizTab = app.buttons["arcade_tab_quiz"]
+        scrollUntilVisible(element: quizTab, in: app, maxSwipes: 4)
+        XCTAssertTrue(quizTab.waitForExistence(timeout: 6.0), "MacroArcadeSheet Quiz tab should exist.")
+        quizTab.tap()
+        Thread.sleep(forTimeInterval: 0.45)
+
+        let quizOpt0 = app.buttons["arcade_quiz_opt_0"]
+        scrollUntilVisible(element: quizOpt0, in: app, maxSwipes: 6)
+        XCTAssertTrue(quizOpt0.waitForExistence(timeout: 6.0), "First quiz answer button should be visible.")
+        quizOpt0.tap()
+        Thread.sleep(forTimeInterval: 0.65)
+        attachScreenshot(app: app, named: "30_v106_arcade_quiz")
+        closeArcade.tap()
+        Thread.sleep(forTimeInterval: 0.55)
+
+        // 27 (v1.06): Tappable Breadth Gauge -> 8-Ratio Spread Explorer Sheet
+        let breadthGoldSilver = app.buttons["breadth_metric_breadth_gold_silver"]
+        scrollUntilVisible(element: breadthGoldSilver, in: app, maxSwipes: 16)
+        XCTAssertTrue(breadthGoldSilver.waitForExistence(timeout: 6.0), "Gold/Silver breadth gauge button should appear on Radar.")
+        breadthGoldSilver.tap()
+
+        let closeRatio = app.buttons["spread_ratio_sheet_close"]
+        XCTAssertTrue(closeRatio.waitForExistence(timeout: 6.0), "SpreadRatioSheet should present cleanly.")
+        Thread.sleep(forTimeInterval: 0.65)
+        attachScreenshot(app: app, named: "27_v106_spread_ratio")
+        closeRatio.tap()
+        Thread.sleep(forTimeInterval: 0.55)
+
+        // 32 (v1.06): Custom Watchlist Desk Composer Sheet (+ New Desk + 2 asset chips)
+        let allDesk = app.buttons["radar_desk_all24"]
+        scrollUntilVisible(element: allDesk, in: app, maxSwipes: 16)
+        XCTAssertTrue(allDesk.waitForExistence(timeout: 6.0), "Watchlist Desk switcher should appear on Radar.")
+
+        let newDeskButton = app.buttons["radar_new_desk_button"]
+        scrollHorizontalStripUntilVisible(
+            element: newDeskButton,
+            anchor: allDesk,
+            swipeLeft: true,
+            in: app,
+            maxSwipes: 10
+        )
+        XCTAssertTrue(newDeskButton.waitForExistence(timeout: 6.0), "+ New Desk button should be reachable in desk strip.")
+        newDeskButton.tap()
+
+        let closeCustomDesk = app.buttons["custom_desk_close"]
+        let saveCustomDesk = app.buttons["custom_desk_save_button"]
+        XCTAssertTrue(closeCustomDesk.waitForExistence(timeout: 6.0), "CustomDeskComposerSheet should present cleanly.")
+        XCTAssertTrue(saveCustomDesk.waitForExistence(timeout: 6.0), "Custom desk Save button should exist.")
+
+        let chipUS10Y = app.buttons["custom_desk_asset_US10Y"]
+        scrollUntilVisible(element: chipUS10Y, in: app, maxSwipes: 6)
+        if chipUS10Y.waitForExistence(timeout: 6.0) && chipUS10Y.isHittable {
+            chipUS10Y.tap()
+            Thread.sleep(forTimeInterval: 0.20)
+        }
+        let chipTLT = app.buttons["custom_desk_asset_TLT"]
+        scrollUntilVisible(element: chipTLT, in: app, maxSwipes: 4)
+        if chipTLT.waitForExistence(timeout: 6.0) && chipTLT.isHittable {
+            chipTLT.tap()
+            Thread.sleep(forTimeInterval: 0.20)
+        }
+        Thread.sleep(forTimeInterval: 0.65)
+        attachScreenshot(app: app, named: "32_v106_custom_desk")
+        closeCustomDesk.tap()
+        Thread.sleep(forTimeInterval: 0.55)
+
+        // 31 (v1.06): Asset Detail -> 1-Tap PK Duel -> AssetDuelSheet
+        let goldTile = app.buttons["asset_tile_GOLD"]
+        scrollUntilVisible(element: goldTile, in: app, maxSwipes: 12)
+        XCTAssertTrue(goldTile.waitForExistence(timeout: 6.0), "GOLD tile should appear in 36-benchmark pulse grid.")
+        goldTile.tap()
+
+        let closeDetail = app.buttons["asset_detail_close"]
+        XCTAssertTrue(closeDetail.waitForExistence(timeout: 6.0), "GOLD AssetDetailSheet should present cleanly.")
+        let duelButton = app.buttons["detail_duel_button"]
+        scrollUntilVisible(element: duelButton, in: app, maxSwipes: 10)
+        XCTAssertTrue(duelButton.waitForExistence(timeout: 6.0), "PK Duel button should appear inside AssetDetailSheet.")
+        duelButton.tap()
+
+        let closeDuel = app.buttons["duel_sheet_close"]
+        XCTAssertTrue(closeDuel.waitForExistence(timeout: 6.0), "AssetDuelSheet should present after 340ms sheet handoff.")
+        Thread.sleep(forTimeInterval: 0.65)
+        attachScreenshot(app: app, named: "31_v106_asset_duel")
+        closeDuel.tap()
+        Thread.sleep(forTimeInterval: 0.45)
     }
 
     @MainActor
@@ -428,7 +592,7 @@ final class MacroPulseUITests: XCTestCase {
 
         // 11 (v1.01): Radar Factor Attribution Drawer & Regime-Flip Triggers (EN + ZH)
         let attributionToggle = app.buttons["radar_attribution_toggle"]
-        scrollUntilVisible(element: attributionToggle, in: app, maxSwipes: 5)
+        scrollUntilVisible(element: attributionToggle, in: app, maxSwipes: 9)
         XCTAssertTrue(attributionToggle.waitForExistence(timeout: 5.0), "Radar attribution toggle should appear inside the KPI ledger card.")
         attributionToggle.tap()
 
@@ -446,8 +610,8 @@ final class MacroPulseUITests: XCTestCase {
 
         // 02: Asset Detail Sheet (scroll to US10Y tile and open)
         let us10yTile = app.buttons["asset_tile_US10Y"]
-        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 12)
-        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 24-benchmark pulse grid.")
+        scrollUntilVisible(element: us10yTile, in: app, maxSwipes: 18)
+        XCTAssertTrue(us10yTile.waitForExistence(timeout: 5.0), "US10Y tile should appear in 36-benchmark pulse grid.")
         us10yTile.tap()
 
         let closeDetail = app.buttons["asset_detail_close"]
@@ -458,7 +622,7 @@ final class MacroPulseUITests: XCTestCase {
         // 06 (Wave 2A/2B): Radar Bloomberg Heatmap Mode + 30D Metric Toggle
         if captureExtendedWaveScreens {
             let heatmapButton = app.buttons["radar_mode_heatmap"]
-            scrollUntilVisible(element: heatmapButton, in: app, maxSwipes: 5)
+            scrollUntilVisible(element: heatmapButton, in: app, maxSwipes: 9)
             XCTAssertTrue(heatmapButton.waitForExistence(timeout: 5.0), "Radar Heatmap mode toggle should exist.")
             heatmapButton.tap()
 
@@ -496,7 +660,7 @@ final class MacroPulseUITests: XCTestCase {
         // 09 (Wave 2B/3): Stress Lab Impulse Chart + Mix Sensitivity + 8x8 Crosshair Correlation Matrix
         if captureExtendedWaveScreens {
             let matrixCard = app.descendants(matching: .any)["stress_correlation_matrix"].firstMatch
-            scrollUntilVisible(element: matrixCard, in: app, maxSwipes: 22)
+            scrollUntilVisible(element: matrixCard, in: app, maxSwipes: 34)
             XCTAssertTrue(
                 matrixCard.waitForExistence(timeout: 4.0) && matrixCard.isHittable,
                 "Stress Lab ScrollView should scroll smoothly past PrecisionFaderControls to reveal 8x8 Correlation Matrix."
@@ -525,7 +689,7 @@ final class MacroPulseUITests: XCTestCase {
             let firstChecklistToggle = app.buttons.matching(
                 NSPredicate(format: "identifier BEGINSWITH 'event_brief_toggle_'")
             ).firstMatch
-            scrollUntilVisible(element: firstChecklistToggle, in: app, maxSwipes: 4)
+            scrollUntilVisible(element: firstChecklistToggle, in: app, maxSwipes: 7)
             if firstChecklistToggle.waitForExistence(timeout: 4.0) {
                 firstChecklistToggle.tap()
                 Thread.sleep(forTimeInterval: 0.35)
@@ -584,7 +748,7 @@ final class MacroPulseUITests: XCTestCase {
 
         // 13 (v1.01): Evolution Log / Changelog Sheet in Settings (EN + ZH)
         let changelogButton = app.buttons["settings_changelog_button"]
-        scrollUntilVisible(element: changelogButton, in: app, maxSwipes: 18)
+        scrollUntilVisible(element: changelogButton, in: app, maxSwipes: 24)
         XCTAssertTrue(changelogButton.waitForExistence(timeout: 5.0), "Settings Evolution Log button should render at bottom of Brief tab.")
         changelogButton.tap()
 

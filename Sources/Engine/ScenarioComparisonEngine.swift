@@ -112,7 +112,7 @@ public enum ScenarioComparisonEngine: Sendable {
     public static let currentFadersOptionID = "live_faders"
 
     private static let nonAllocatableGauges: Set<MacroAssetID> = [
-        .us10y, .us3m, .vix, .usdjpy, .eurusd, .usdcny
+        .us10y, .us3m, .us5y, .us30y, .vix, .usdjpy, .eurusd, .usdcny
     ]
 
     private static let defensiveHedgeAssets: Set<MacroAssetID> = [

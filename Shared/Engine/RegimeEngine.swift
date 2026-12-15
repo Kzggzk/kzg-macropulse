@@ -703,7 +703,7 @@ public enum RegimeEngine: Sendable {
     ]
 
     /// Computes a deterministic 6-checkpoint 30-day regime trajectory trail derived directly
-    /// from all 24 benchmarks' 30D closing histories, terminating identically at `current`.
+    /// from all 36 benchmarks' 30D closing histories, terminating identically at `current`.
     private static func computeTrajectory(
         snapshot: MarketSnapshot,
         current: CoreScores

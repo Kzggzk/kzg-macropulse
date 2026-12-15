@@ -7,6 +7,8 @@ public enum MacroWatchlistDesk: String, Codable, CaseIterable, Identifiable, Has
     case usTechLiquidity
     case inflationCommodities
     case creditRecession
+    case aiMegaCap
+    case europeGlobal
 
     public var id: String { rawValue }
 
@@ -18,13 +20,15 @@ public enum MacroWatchlistDesk: String, Codable, CaseIterable, Identifiable, Has
         case .usTechLiquidity: return "cpu"
         case .inflationCommodities: return "flame"
         case .creditRecession: return "shield.lefthalf.filled"
+        case .aiMegaCap: return "sparkles"
+        case .europeGlobal: return "globe.europe.africa"
         }
     }
 
     public func title(isChinese: Bool) -> String {
         switch self {
         case .all24:
-            return isChinese ? "全部 24 项" : "All 24"
+            return isChinese ? "全部 36 项" : "All 36"
         case .pinned:
             return isChinese ? "已置顶" : "Pinned"
         case .asiaChinaDesk:
@@ -35,6 +39,10 @@ public enum MacroWatchlistDesk: String, Codable, CaseIterable, Identifiable, Has
             return isChinese ? "通胀商品" : "Inflation & Real"
         case .creditRecession:
             return isChinese ? "信用与衰退" : "Credit & Cycle"
+        case .aiMegaCap:
+            return isChinese ? "AI 龙头" : "AI & Mega-Cap"
+        case .europeGlobal:
+            return isChinese ? "欧亚新兴" : "Europe & EM"
         }
     }
 
@@ -42,8 +50,8 @@ public enum MacroWatchlistDesk: String, Codable, CaseIterable, Identifiable, Has
         switch self {
         case .all24:
             return isChinese
-                ? "覆盖 7 大宏观类别的 24 项全球实时基准全景雷达。"
-                : "Complete 24-benchmark global cross-asset radar across all 7 macro classes."
+                ? "覆盖 8 大宏观类别的 36 项全球实时基准全景雷达。"
+                : "Complete 36-benchmark global cross-asset radar across all 8 macro classes."
         case .pinned:
             return isChinese
                 ? "您手动星标置顶的核心观察基准，随时一键追踪。"
@@ -64,6 +72,14 @@ public enum MacroWatchlistDesk: String, Codable, CaseIterable, Identifiable, Has
             return isChinese
                 ? "高收益与投资级信用债、罗素小盘、10Y-3M 曲线、长债 TLT、恐慌与黄金。"
                 : "HY/IG credit spreads, Russell small caps, 10Y–3M yield curve, TLT, VIX & gold."
+        case .aiMegaCap:
+            return isChinese
+                ? "英伟达、台积电、微软、苹果、亚马逊、特斯拉与费城半导体、纳指 100。"
+                : "NVIDIA, TSMC, Microsoft, Apple, Amazon, Tesla paired with PHLX Semis & Nasdaq 100."
+        case .europeGlobal:
+            return isChinese
+                ? "德国 DAX40、新兴市场、日经、恒生科技叠加欧元、人民币、日元与美元指数。"
+                : "Germany DAX 40, EM equities, Nikkei, Hang Seng Tech paired with EUR, CNY, JPY & DXY."
         }
     }
 
@@ -82,6 +98,10 @@ public enum MacroWatchlistDesk: String, Codable, CaseIterable, Identifiable, Has
             return [.wti, .natgas, .gold, .silver, .copper, .tip, .us10y, .dxy]
         case .creditRecession:
             return [.hyg, .lqd, .rut, .tlt, .us10y, .us3m, .vix, .gold]
+        case .aiMegaCap:
+            return [.nvda, .tsm, .msft, .aapl, .amzn, .tsla, .sox, .ndx]
+        case .europeGlobal:
+            return [.dax, .eem, .nikkei, .hstech, .eurusd, .usdcny, .usdjpy, .dxy]
         }
     }
 }

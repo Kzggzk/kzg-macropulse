@@ -70,7 +70,10 @@ public enum CurrencyConversionEngine: Sendable {
 
     public static let supportedAssets: Set<MacroAssetID> = [
         .gold, .silver, .wti, .natgas, .copper,
-        .btc, .eth, .tlt, .lqd, .hyg, .tip
+        .btc, .eth, .sol,
+        .tlt, .lqd, .hyg, .tip,
+        .eem, .xlf,
+        .nvda, .aapl, .msft, .tsla, .tsm, .amzn
     ]
 
     public static func supports(_ asset: MacroAssetID) -> Bool {

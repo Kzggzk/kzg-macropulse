@@ -25,13 +25,25 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
     case natgas
     case rut
     case nikkei
+    case us5y
+    case us30y
+    case dax
+    case eem
+    case xlf
+    case sol
+    case nvda
+    case aapl
+    case msft
+    case tsla
+    case tsm
+    case amzn
     case yieldCurve10Y3M
     case goldSilverRatio
     case macroStressScore
 
     public var id: String { rawValue }
 
-    /// Direct benchmark instrument for the 24 asset metrics; `nil` for derived macro gauges.
+    /// Direct benchmark instrument for the 36 asset metrics; `nil` for derived macro gauges.
     private var directAsset: MacroAssetID? {
         switch self {
         case .us10y: return .us10y
@@ -58,6 +70,18 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
         case .natgas: return .natgas
         case .rut: return .rut
         case .nikkei: return .nikkei
+        case .us5y: return .us5y
+        case .us30y: return .us30y
+        case .dax: return .dax
+        case .eem: return .eem
+        case .xlf: return .xlf
+        case .sol: return .sol
+        case .nvda: return .nvda
+        case .aapl: return .aapl
+        case .msft: return .msft
+        case .tsla: return .tsla
+        case .tsm: return .tsm
+        case .amzn: return .amzn
         case .yieldCurve10Y3M, .goldSilverRatio, .macroStressScore: return nil
         }
     }
@@ -147,6 +171,18 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
         case .natgas: return 4.25
         case .rut: return 2600.0
         case .nikkei: return 56000.0
+        case .us5y: return 4.75
+        case .us30y: return 5.25
+        case .dax: return 25000.0
+        case .eem: return 55.0
+        case .xlf: return 52.0
+        case .sol: return 50.0
+        case .nvda: return 120.0
+        case .aapl: return 325.0
+        case .msft: return 420.0
+        case .tsla: return 350.0
+        case .tsm: return 315.0
+        case .amzn: return 250.0
         case .yieldCurve10Y3M: return 0.0
         case .goldSilverRatio: return 85.0
         case .macroStressScore: return 75.0
@@ -155,7 +191,7 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
 
     public var stepSize: Double {
         switch self {
-        case .us10y, .us3m: return 0.05
+        case .us10y, .us3m, .us5y, .us30y: return 0.05
         case .dxy: return 0.5
         case .vix: return 1.0
         case .gold: return 25.0
@@ -178,6 +214,16 @@ public enum MacroAlertMetric: String, Codable, CaseIterable, Identifiable, Hasha
         case .natgas: return 0.10
         case .rut: return 25.0
         case .nikkei: return 500.0
+        case .dax: return 200.0
+        case .eem: return 0.50
+        case .xlf: return 0.50
+        case .sol: return 2.0
+        case .nvda: return 2.5
+        case .aapl: return 5.0
+        case .msft: return 5.0
+        case .tsla: return 5.0
+        case .tsm: return 5.0
+        case .amzn: return 5.0
         case .yieldCurve10Y3M: return 10.0
         case .goldSilverRatio: return 1.0
         case .macroStressScore: return 5.0

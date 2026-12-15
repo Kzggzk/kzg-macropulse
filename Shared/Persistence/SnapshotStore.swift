@@ -112,6 +112,12 @@ public enum SnapshotStore: Sendable {
     private static let activeDeskStorageKey = "com.kzg.macropulse.activeDesk.v1"
     private static let riskBudgetPercentStorageKey = "com.kzg.macropulse.riskBudgetPercent.v1"
     private static let regimeLedgerStorageKey = "com.kzg.macropulse.regimeLedger.v1"
+    private static let hapticsEnabledStorageKey = "com.kzg.macropulse.hapticsEnabled.v1"
+    private static let defaultTabStorageKey = "com.kzg.macropulse.defaultTab.v1"
+    private static let calendarTimezoneStorageKey = "com.kzg.macropulse.calendarTimezone.v1"
+    private static let arcadeDataStorageKey = "com.kzg.macropulse.arcadeData.v1"
+    private static let customDesksDataStorageKey = "com.kzg.macropulse.customDesksData.v1"
+    private static let assetNotesDataStorageKey = "com.kzg.macropulse.assetNotesData.v1"
 
     public static func saveLanguageRaw(_ rawValue: String) {
         UserDefaults.standard.set(rawValue, forKey: languageStorageKey)
@@ -352,6 +358,165 @@ public enum SnapshotStore: Sendable {
             return shared
         }
         return defaults.data(forKey: regimeLedgerStorageKey)
+    }
+
+    public static func saveHapticsEnabled(
+        _ enabled: Bool,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(enabled, forKey: hapticsEnabledStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(enabled, forKey: hapticsEnabledStorageKey)
+        }
+    }
+
+    public static func loadHapticsEnabled(
+        defaults: UserDefaults = .standard
+    ) -> Bool {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           sharedDefaults.object(forKey: hapticsEnabledStorageKey) != nil {
+            return sharedDefaults.bool(forKey: hapticsEnabledStorageKey)
+        }
+        if defaults.object(forKey: hapticsEnabledStorageKey) != nil {
+            return defaults.bool(forKey: hapticsEnabledStorageKey)
+        }
+        return true
+    }
+
+    public static func saveDefaultTabRaw(
+        _ rawValue: String,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(rawValue, forKey: defaultTabStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(rawValue, forKey: defaultTabStorageKey)
+        }
+    }
+
+    public static func loadDefaultTabRaw(
+        defaults: UserDefaults = .standard
+    ) -> String? {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let stored = sharedDefaults.string(forKey: defaultTabStorageKey) {
+            return stored
+        }
+        return defaults.string(forKey: defaultTabStorageKey)
+    }
+
+    public static func saveCalendarTimezoneRaw(
+        _ rawValue: String,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(rawValue, forKey: calendarTimezoneStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(rawValue, forKey: calendarTimezoneStorageKey)
+        }
+    }
+
+    public static func loadCalendarTimezoneRaw(
+        defaults: UserDefaults = .standard
+    ) -> String? {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let stored = sharedDefaults.string(forKey: calendarTimezoneStorageKey) {
+            return stored
+        }
+        return defaults.string(forKey: calendarTimezoneStorageKey)
+    }
+
+    public static func saveArcadeData(
+        _ data: Data,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(data, forKey: arcadeDataStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(data, forKey: arcadeDataStorageKey)
+        }
+    }
+
+    public static func loadArcadeData(
+        defaults: UserDefaults = .standard
+    ) -> Data? {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let shared = sharedDefaults.data(forKey: arcadeDataStorageKey) {
+            return shared
+        }
+        return defaults.data(forKey: arcadeDataStorageKey)
+    }
+
+    public static func saveCustomDesksData(
+        _ data: Data,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(data, forKey: customDesksDataStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(data, forKey: customDesksDataStorageKey)
+        }
+    }
+
+    public static func loadCustomDesksData(
+        defaults: UserDefaults = .standard
+    ) -> Data? {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let shared = sharedDefaults.data(forKey: customDesksDataStorageKey) {
+            return shared
+        }
+        return defaults.data(forKey: customDesksDataStorageKey)
+    }
+
+    public static func saveAssetNotesData(
+        _ data: Data,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(data, forKey: assetNotesDataStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(data, forKey: assetNotesDataStorageKey)
+        }
+    }
+
+    public static func loadAssetNotesData(
+        defaults: UserDefaults = .standard
+    ) -> Data? {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let shared = sharedDefaults.data(forKey: assetNotesDataStorageKey) {
+            return shared
+        }
+        return defaults.data(forKey: assetNotesDataStorageKey)
+    }
+
+    /// Clears persisted user preferences, arcade progress, custom desks, asset notes,
+    /// alert rules, and regime ledger entries while keeping the cached market snapshot intact.
+    public static func resetAllPreferences(
+        defaults: UserDefaults = .standard
+    ) {
+        let keys = [
+            languageStorageKey,
+            pinnedAssetsStorageKey,
+            educationalMixStorageKey,
+            themeModeStorageKey,
+            kzgSignatureStorageKey,
+            alertRulesStorageKey,
+            preferredCurrencyStorageKey,
+            activeDeskStorageKey,
+            riskBudgetPercentStorageKey,
+            regimeLedgerStorageKey,
+            hapticsEnabledStorageKey,
+            defaultTabStorageKey,
+            calendarTimezoneStorageKey,
+            arcadeDataStorageKey,
+            customDesksDataStorageKey,
+            assetNotesDataStorageKey
+        ]
+        let sharedDefaults = defaults === UserDefaults.standard ? provisionedSharedDefaults() : nil
+        for key in keys {
+            defaults.removeObject(forKey: key)
+            sharedDefaults?.removeObject(forKey: key)
+        }
     }
 
     /// Only accesses the App Group suite when the provisioning container actually exists on this build.

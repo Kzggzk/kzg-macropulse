@@ -413,6 +413,29 @@ public struct EducationalMixSensitivityResult: Hashable, Sendable {
     }
 }
 
+public struct EducationalMixTemplate: Identifiable, Hashable, Sendable {
+    public let id: String
+    public let titleEN: String
+    public let titleZH: String
+    public let mix: EducationalAssetMix
+
+    public init(
+        id: String,
+        titleEN: String,
+        titleZH: String,
+        mix: EducationalAssetMix
+    ) {
+        self.id = id
+        self.titleEN = titleEN
+        self.titleZH = titleZH
+        self.mix = mix
+    }
+
+    public func title(isChinese: Bool) -> String {
+        isChinese ? titleZH : titleEN
+    }
+}
+
 public struct StressScenarioPreset: Identifiable, Hashable, Sendable {
     public let id: String
     public let titleEN: String
@@ -469,9 +492,9 @@ public struct AssetImpulseResult: Identifiable, Hashable, Sendable {
 
     public var id: MacroAssetID { asset }
 
-    /// For Treasury yields (`US10Y`, `US3M`), represents basis point move; nil for non-rate assets.
+    /// For Treasury yields (`US10Y`, `US3M`, `US5Y`, `US30Y`), represents basis point move; nil for non-rate assets.
     public var projectedYieldBpsChange: Double? {
-        guard asset == .us10y || asset == .us3m else { return nil }
+        guard asset == .us10y || asset == .us3m || asset == .us5y || asset == .us30y else { return nil }
         return projectedAbsoluteChange * 100.0
     }
 }
@@ -795,7 +818,7 @@ public enum StressEngine: Sendable {
     ]
 
     /// Returns a calibrated non-neutral 6-factor macro shock tailored to each benchmark's primary risk driver
-    /// for 1-tap Stress Lab launch from Asset Detail across all 24 benchmarks.
+    /// for 1-tap Stress Lab launch from Asset Detail across all 36 benchmarks.
     public static func driverShock(for asset: MacroAssetID) -> ShockParameters {
         switch asset {
         case .us10y:
@@ -846,6 +869,30 @@ public enum StressEngine: Sendable {
             return ShockParameters(rateShockBps: 65, oilShockPercent: 6, vixShockPoints: 16, dxyShockPercent: 2.5, creditShockBps: 145)
         case .nikkei:
             return ShockParameters(rateShockBps: -25, oilShockPercent: -6, vixShockPoints: 20, dxyShockPercent: -4.0, fxCarryShockPercent: -7.5)
+        case .us5y:
+            return ShockParameters(rateShockBps: 70, oilShockPercent: 5, vixShockPoints: 6, dxyShockPercent: 2.5)
+        case .us30y:
+            return ShockParameters(rateShockBps: 85, oilShockPercent: 12, vixShockPoints: 6, dxyShockPercent: 2.0)
+        case .dax:
+            return ShockParameters(rateShockBps: 35, oilShockPercent: 22, vixShockPoints: 14, dxyShockPercent: 4.0, creditShockBps: 90)
+        case .eem:
+            return ShockParameters(rateShockBps: 60, oilShockPercent: -6, vixShockPoints: 14, dxyShockPercent: 6.0, creditShockBps: 110)
+        case .xlf:
+            return ShockParameters(rateShockBps: -40, oilShockPercent: -10, vixShockPoints: 18, dxyShockPercent: 2.5, creditShockBps: 175)
+        case .sol:
+            return ShockParameters(rateShockBps: 65, oilShockPercent: -8, vixShockPoints: 18, dxyShockPercent: 5.0, creditShockBps: 120, fxCarryShockPercent: -5.0)
+        case .nvda:
+            return ShockParameters(rateShockBps: 55, oilShockPercent: 4, vixShockPoints: 16, dxyShockPercent: 3.0, fxCarryShockPercent: -5.5)
+        case .aapl:
+            return ShockParameters(rateShockBps: 55, oilShockPercent: 8, vixShockPoints: 10, dxyShockPercent: 4.5, fxCarryShockPercent: -2.0)
+        case .msft:
+            return ShockParameters(rateShockBps: 65, oilShockPercent: 4, vixShockPoints: 10, dxyShockPercent: 3.5)
+        case .tsla:
+            return ShockParameters(rateShockBps: 80, oilShockPercent: -10, vixShockPoints: 18, dxyShockPercent: 3.0, creditShockBps: 120)
+        case .tsm:
+            return ShockParameters(rateShockBps: 50, oilShockPercent: 10, vixShockPoints: 15, dxyShockPercent: 4.5, fxCarryShockPercent: -5.0)
+        case .amzn:
+            return ShockParameters(rateShockBps: 65, oilShockPercent: 16, vixShockPoints: 12, dxyShockPercent: 3.0, creditShockBps: 85)
         }
     }
 
@@ -866,7 +913,7 @@ public enum StressEngine: Sendable {
     }
 
     private static let betas: [MacroAssetID: BetaVector] = [
-        // Return-based sensitivities (%) for all 21 price-anchored benchmarks
+        // Return-based sensitivities (%) for all 31 price-anchored benchmarks
         .dxy:    BetaVector(per100BpsRate:   2.40, per10PctOil:  0.45, per10PtVix:   1.35, per5PctDxy:  5.00, per100BpsCredit:  1.80, per5PctFxCarry:  1.45),
         .gold:   BetaVector(per100BpsRate:  -4.80, per10PctOil:  1.35, per10PtVix:   2.10, per5PctDxy: -5.80, per100BpsCredit:  2.20, per5PctFxCarry: -1.40),
         .wti:    BetaVector(per100BpsRate:  -1.20, per10PctOil: 10.00, per10PtVix:  -3.40, per5PctDxy: -2.60, per100BpsCredit: -3.20, per5PctFxCarry:  1.40),
@@ -889,9 +936,22 @@ public enum StressEngine: Sendable {
         .natgas: BetaVector(per100BpsRate:  -0.90, per10PctOil:  6.80, per10PtVix:  -2.40, per5PctDxy: -2.10, per100BpsCredit: -1.50, per5PctFxCarry:  0.60),
         .rut:    BetaVector(per100BpsRate:  -7.10, per10PctOil: -1.60, per10PtVix:  -8.80, per5PctDxy: -2.60, per100BpsCredit: -7.40, per5PctFxCarry:  2.60),
         .nikkei: BetaVector(per100BpsRate:  -3.20, per10PctOil: -1.80, per10PtVix:  -7.40, per5PctDxy:  1.10, per100BpsCredit: -3.50, per5PctFxCarry:  4.60),
+        // v1.06 Expanded 10 price-anchored benchmarks (DAX, EEM, XLF, SOL, AI Mega-Caps)
+        .dax:    BetaVector(per100BpsRate:  -4.40, per10PctOil: -2.60, per10PtVix:  -7.60, per5PctDxy: -3.20, per100BpsCredit: -4.20, per5PctFxCarry:  2.40),
+        .eem:    BetaVector(per100BpsRate:  -6.80, per10PctOil: -0.90, per10PtVix:  -8.40, per5PctDxy: -6.90, per100BpsCredit: -5.40, per5PctFxCarry:  2.80),
+        .xlf:    BetaVector(per100BpsRate:   2.20, per10PctOil: -1.10, per10PtVix:  -7.80, per5PctDxy: -1.80, per100BpsCredit: -6.80, per5PctFxCarry:  2.10),
+        .sol:    BetaVector(per100BpsRate: -16.50, per10PctOil: -1.50, per10PtVix: -18.50, per5PctDxy: -10.40, per100BpsCredit: -9.20, per5PctFxCarry:  7.80),
+        .nvda:   BetaVector(per100BpsRate: -11.40, per10PctOil: -1.80, per10PtVix: -12.60, per5PctDxy: -5.10, per100BpsCredit: -5.20, per5PctFxCarry:  5.40),
+        .aapl:   BetaVector(per100BpsRate:  -6.40, per10PctOil: -1.10, per10PtVix:  -6.50, per5PctDxy: -4.60, per100BpsCredit: -2.80, per5PctFxCarry:  2.40),
+        .msft:   BetaVector(per100BpsRate:  -7.20, per10PctOil: -0.90, per10PtVix:  -6.90, per5PctDxy: -3.80, per100BpsCredit: -2.60, per5PctFxCarry:  2.80),
+        .tsla:   BetaVector(per100BpsRate: -12.80, per10PctOil:  1.40, per10PtVix: -14.20, per5PctDxy: -4.80, per100BpsCredit: -6.80, per5PctFxCarry:  5.20),
+        .tsm:    BetaVector(per100BpsRate:  -8.40, per10PctOil: -2.10, per10PtVix:  -9.80, per5PctDxy: -5.40, per100BpsCredit: -4.40, per5PctFxCarry:  4.60),
+        .amzn:   BetaVector(per100BpsRate:  -8.60, per10PctOil: -2.40, per10PtVix:  -8.50, per5PctDxy: -3.60, per100BpsCredit: -4.10, per5PctFxCarry:  3.20),
         // Direct-level anchors (computed in native yield/index units, included here for completeness)
         .us10y:  BetaVector(per100BpsRate:  20.00, per10PctOil:  1.60, per10PtVix:  -2.40, per5PctDxy:  2.00, per100BpsCredit: -3.60, per5PctFxCarry:  2.40),
         .us3m:   BetaVector(per100BpsRate:  13.00, per10PctOil:  0.70, per10PtVix:  -1.40, per5PctDxy:  1.40, per100BpsCredit: -2.40, per5PctFxCarry:  1.40),
+        .us5y:   BetaVector(per100BpsRate:  19.10, per10PctOil:  1.15, per10PtVix:  -2.00, per5PctDxy:  1.90, per100BpsCredit: -3.40, per5PctFxCarry:  2.10),
+        .us30y:  BetaVector(per100BpsRate:  16.80, per10PctOil:  1.65, per10PtVix:  -1.60, per5PctDxy:  1.55, per100BpsCredit: -2.85, per5PctFxCarry:  2.10),
         .vix:    BetaVector(per100BpsRate:  11.00, per10PctOil:  5.50, per10PtVix:  50.00, per5PctDxy:  7.00, per100BpsCredit: 22.00, per5PctFxCarry: -21.00)
     ]
 
@@ -982,6 +1042,66 @@ public enum StressEngine: Sendable {
                 vixContribution: (vixFlightToSafety / safeBase) * 100.0,
                 dxyContribution: (dxySpillover / safeBase) * 100.0,
                 creditContribution: (creditEasingPricing / safeBase) * 100.0,
+                fxCarryContribution: (carrySpillover / safeBase) * 100.0
+            )
+        } else if asset == .us5y {
+            // Belly 5Y Treasury tracks ~90% of parallel rate repricing plus inflation/safe-haven/credit pass-through
+            let directYieldDelta = (shocks.rateShockBps / 100.0) * 0.90
+            let oilPassThrough = oilUnit * 0.055
+            let vixFlightToSafety = vixUnit * -0.095
+            let dxySpillover = dxyUnit * 0.09
+            let creditFlightToSafety = creditUnit * -0.16
+            let carrySpillover = fxCarryUnit * 0.10
+            let totalYieldDelta = directYieldDelta
+                + oilPassThrough
+                + vixFlightToSafety
+                + dxySpillover
+                + creditFlightToSafety
+                + carrySpillover
+            let projectedYield = min(max(safeBase + totalYieldDelta, 0.25), 11.5)
+            let realizedDelta = projectedYield - safeBase
+            let returnPct = (realizedDelta / safeBase) * 100.0
+            return AssetImpulseResult(
+                asset: asset,
+                baselinePrice: safeBase,
+                projectedPrice: projectedYield,
+                projectedReturnPercent: returnPct,
+                projectedAbsoluteChange: realizedDelta,
+                rateContribution: (directYieldDelta / safeBase) * 100.0,
+                oilContribution: (oilPassThrough / safeBase) * 100.0,
+                vixContribution: (vixFlightToSafety / safeBase) * 100.0,
+                dxyContribution: (dxySpillover / safeBase) * 100.0,
+                creditContribution: (creditFlightToSafety / safeBase) * 100.0,
+                fxCarryContribution: (carrySpillover / safeBase) * 100.0
+            )
+        } else if asset == .us30y {
+            // Long-end 30Y Treasury tracks ~88% of parallel rate repricing with heavier inflation/term-premium sensitivity
+            let directYieldDelta = (shocks.rateShockBps / 100.0) * 0.88
+            let oilPassThrough = oilUnit * 0.085
+            let vixFlightToSafety = vixUnit * -0.085
+            let dxySpillover = dxyUnit * 0.08
+            let creditFlightToSafety = creditUnit * -0.15
+            let carrySpillover = fxCarryUnit * 0.11
+            let totalYieldDelta = directYieldDelta
+                + oilPassThrough
+                + vixFlightToSafety
+                + dxySpillover
+                + creditFlightToSafety
+                + carrySpillover
+            let projectedYield = min(max(safeBase + totalYieldDelta, 0.75), 12.5)
+            let realizedDelta = projectedYield - safeBase
+            let returnPct = (realizedDelta / safeBase) * 100.0
+            return AssetImpulseResult(
+                asset: asset,
+                baselinePrice: safeBase,
+                projectedPrice: projectedYield,
+                projectedReturnPercent: returnPct,
+                projectedAbsoluteChange: realizedDelta,
+                rateContribution: (directYieldDelta / safeBase) * 100.0,
+                oilContribution: (oilPassThrough / safeBase) * 100.0,
+                vixContribution: (vixFlightToSafety / safeBase) * 100.0,
+                dxyContribution: (dxySpillover / safeBase) * 100.0,
+                creditContribution: (creditFlightToSafety / safeBase) * 100.0,
                 fxCarryContribution: (carrySpillover / safeBase) * 100.0
             )
         } else if asset == .vix {
@@ -2178,6 +2298,74 @@ public enum StressEngine: Sendable {
         )
     }
 
+    /// Four canonical institutional educational allocation templates (strictly educational, not investment advice).
+    public static let mixTemplates: [EducationalMixTemplate] = [
+        EducationalMixTemplate(
+            id: "tpl_60_40",
+            titleEN: "Classic 60/40",
+            titleZH: "经典 60/40",
+            mix: EducationalAssetMix(
+                equitiesTech: 60.0,
+                goldCommodities: 0.0,
+                treasuriesCash: 40.0,
+                digitalAssets: 0.0
+            )
+        ),
+        EducationalMixTemplate(
+            id: "tpl_all_weather",
+            titleEN: "All-Weather",
+            titleZH: "全天候均衡",
+            mix: EducationalAssetMix(
+                equitiesTech: 30.0,
+                goldCommodities: 25.0,
+                treasuriesCash: 35.0,
+                digitalAssets: 10.0
+            )
+        ),
+        EducationalMixTemplate(
+            id: "tpl_ai_crypto",
+            titleEN: "AI & Crypto",
+            titleZH: "AI 与加密",
+            mix: EducationalAssetMix(
+                equitiesTech: 60.0,
+                goldCommodities: 5.0,
+                treasuriesCash: 5.0,
+                digitalAssets: 30.0
+            )
+        ),
+        EducationalMixTemplate(
+            id: "tpl_barbell_gold",
+            titleEN: "Gold Barbell",
+            titleZH: "黄金杠铃",
+            mix: EducationalAssetMix(
+                equitiesTech: 10.0,
+                goldCommodities: 45.0,
+                treasuriesCash: 35.0,
+                digitalAssets: 10.0
+            )
+        )
+    ]
+
+    /// Computes normalized Herfindahl-Hirschman diversification score (`0...100`) across the 4 buckets:
+    /// `100` represents an equal 25/25/25/25 split; `0` represents 100% concentration in a single bucket.
+    public static func diversificationScore(mix: EducationalAssetMix) -> Int {
+        let normalized = mix.normalized()
+        let shares = [
+            normalized.equitiesTech / 100.0,
+            normalized.goldCommodities / 100.0,
+            normalized.treasuriesCash / 100.0,
+            normalized.digitalAssets / 100.0
+        ]
+        guard shares.allSatisfy({ $0.isFinite }) else { return 0 }
+        let hhi = shares.reduce(0.0) { acc, weight in
+            acc + (weight * weight)
+        }
+        guard hhi.isFinite else { return 0 }
+        let normalizedIndex = (1.0 - hhi) / 0.75
+        let clamped = min(max(normalizedIndex * 100.0, 0.0), 100.0)
+        return min(max(Int(clamped.rounded()), 0), 100)
+    }
+
     private static func dampReturnPercent(_ rawPercent: Double) -> Double {
         if rawPercent >= 0 {
             return 90.0 * tanh(rawPercent / 90.0)
@@ -2241,6 +2429,124 @@ public enum StressEngine: Sendable {
             explanationEN: "\(row.shortTicker) and \(col.shortTicker) historically \(directionEN) (r = \(String(format: "%+.2f", r))) across shifting liquidity regimes.",
             explanationZH: "\(row.shortTicker) 与 \(col.shortTicker) 在历史宏观周期中总体\(directionZH)（r = \(String(format: "%+.2f", r))）。"
         )
+    }
+
+    // MARK: - Live Rolling 30D Empirical Correlation
+
+    /// Computes live rolling 30D realized Pearson correlation from tail-aligned positive daily log-returns
+    /// using `TechnicalIndicators.pearsonCorrelation`. Returns `1.0` when `a == b`, and `0.0` when fewer
+    /// than 3 aligned log-returns exist or either series has negligible variance (`< 1e-12`).
+    public static func rollingCorrelation30D(
+        between a: MacroAssetID,
+        and b: MacroAssetID,
+        snapshot: MarketSnapshot
+    ) -> Double {
+        if a == b { return 1.0 }
+        let closesA = validPositiveCloses(for: a, in: snapshot)
+        let closesB = validPositiveCloses(for: b, in: snapshot)
+
+        let alignedCount = min(min(closesA.count, closesB.count), 31)
+        guard alignedCount >= 4 else { return 0.0 }
+
+        let sliceA = Array(closesA.suffix(alignedCount))
+        let sliceB = Array(closesB.suffix(alignedCount))
+
+        var returnsA: [Double] = []
+        var returnsB: [Double] = []
+        returnsA.reserveCapacity(alignedCount - 1)
+        returnsB.reserveCapacity(alignedCount - 1)
+        for index in 1..<alignedCount {
+            let ratioA = sliceA[index] / sliceA[index - 1]
+            let ratioB = sliceB[index] / sliceB[index - 1]
+            guard ratioA > 0.0, ratioA.isFinite, ratioB > 0.0, ratioB.isFinite else { continue }
+            let retA = log(ratioA)
+            let retB = log(ratioB)
+            if retA.isFinite && retB.isFinite {
+                returnsA.append(retA)
+                returnsB.append(retB)
+            }
+        }
+        return TechnicalIndicators.pearsonCorrelation(seriesA: returnsA, seriesB: returnsB)
+    }
+
+    /// Returns a bilingual `CorrelationInsight` for the live rolling 30D realized correlation
+    /// between `row` and `col`, highlighting any regime shift versus the structural 8×8 baseline
+    /// when both assets belong to `MacroAssetID.coreEight`.
+    public static func rollingCorrelationInsight(
+        row: MacroAssetID,
+        col: MacroAssetID,
+        snapshot: MarketSnapshot
+    ) -> CorrelationInsight {
+        let r = rollingCorrelation30D(between: row, and: col, snapshot: snapshot)
+        if row == col {
+            return CorrelationInsight(
+                row: row,
+                col: col,
+                coefficient: 1.0,
+                explanationEN: "Live 30D self-correlation identity (r = +1.00). Select any off-diagonal pair to inspect realized log-return co-movement.",
+                explanationZH: "实时 30 日自相关恒等项（r = +1.00）。点击任意非对角线单元格，即可查看近 30 日实际对数收益率联动。"
+            )
+        }
+
+        let rText = String(format: "%+.2f", abs(r) < 0.005 ? 0.0 : r)
+        let absR = abs(r)
+        let regimeEN: String
+        let regimeZH: String
+        if absR >= 0.65 {
+            regimeEN = r >= 0 ? "strong positive co-movement" : "strong inverse coupling"
+            regimeZH = r >= 0 ? "强正相关联动" : "强反向跷跷板联动"
+        } else if absR >= 0.30 {
+            regimeEN = r >= 0 ? "moderate positive linkage" : "moderate inverse linkage"
+            regimeZH = r >= 0 ? "温和正相关" : "温和负相关"
+        } else {
+            regimeEN = "weak / near-uncorrelated"
+            regimeZH = "弱相关/接近中性"
+        }
+
+        let core = MacroAssetID.coreEight
+        if core.contains(row) && core.contains(col) {
+            let baseline = correlation(between: row, and: col)
+            let delta = r - baseline
+            let baseText = String(format: "%+.2f", baseline)
+            let deltaText = String(format: "%+.2f", delta)
+            if abs(delta) >= 0.25 {
+                return CorrelationInsight(
+                    row: row,
+                    col: col,
+                    coefficient: r,
+                    explanationEN: "Live 30D \(row.shortTicker) × \(col.shortTicker) correlation is \(rText) (\(regimeEN)), shifting \(deltaText) versus the structural baseline (\(baseText)).",
+                    explanationZH: "\(row.shortTicker) 与 \(col.shortTicker) 近 30 日实际相关性报 \(rText)（\(regimeZH)），较长期结构基准（\(baseText)）偏离 \(deltaText)。"
+                )
+            }
+            return CorrelationInsight(
+                row: row,
+                col: col,
+                coefficient: r,
+                explanationEN: "Live 30D \(row.shortTicker) × \(col.shortTicker) correlation is \(rText) (\(regimeEN)), tracking close to the structural baseline (\(baseText)).",
+                explanationZH: "\(row.shortTicker) 与 \(col.shortTicker) 近 30 日实际相关性报 \(rText)（\(regimeZH)），与长期结构基准（\(baseText)）基本一致。"
+            )
+        }
+
+        return CorrelationInsight(
+            row: row,
+            col: col,
+            coefficient: r,
+            explanationEN: "Live 30D realized correlation between \(row.shortTicker) and \(col.shortTicker) is \(rText) (\(regimeEN)), measured from aligned daily log-returns.",
+            explanationZH: "\(row.shortTicker) 与 \(col.shortTicker) 近 30 日实际相关性为 \(rText)（\(regimeZH)），基于对齐的日度对数收益率测算。"
+        )
+    }
+
+    private static func validPositiveCloses(
+        for asset: MacroAssetID,
+        in snapshot: MarketSnapshot
+    ) -> [Double] {
+        let raw = (snapshot.quote(for: asset)?.history ?? [])
+            .map(\.close)
+            .filter { $0.isFinite && $0 > 0.0 }
+        if raw.count >= 2 {
+            return raw
+        }
+        return asset.fallback30DCloses.filter { $0.isFinite && $0 > 0.0 }
     }
 
     private static func canonicalKey(_ a: MacroAssetID, _ b: MacroAssetID) -> String {

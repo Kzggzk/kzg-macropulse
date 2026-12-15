@@ -58,6 +58,29 @@ public struct BriefPosterView: View {
 
     private var l10n: L10n { viewModel.l10n }
 
+    private func t(_ en: String, _ zh: String) -> String {
+        l10n.isChinese ? zh : en
+    }
+
+    fileprivate static func pageMasthead(for page: BriefPosterPage, l10n: L10n) -> String {
+        switch page {
+        case .executivePulse:
+            return l10n.posterMasthead
+        case .attributionScorecard:
+            return l10n.briefScorecardHeader
+        case .yieldAndMovers:
+            return l10n.isChinese ? "美债曲线与跨资产异动" : "YIELD CURVE & TOP MOVERS"
+        }
+    }
+
+    fileprivate static func pageShareTitle(for page: BriefPosterPage, l10n: L10n) -> String {
+        "MacroPulse · \(pageMasthead(for: page, l10n: l10n))"
+    }
+
+    fileprivate static func pdfDocumentTitle(l10n: L10n) -> String {
+        l10n.isChinese ? "宏观脉搏 3页机构研报" : "MacroPulse 3-Page Executive Monograph"
+    }
+
     private var posterElevationShadow: Color {
         colorScheme == .light
             ? ObsidianTheme.textPrimary.opacity(0.14)
@@ -143,14 +166,12 @@ public struct BriefPosterView: View {
         }
     }
 
-    // MARK: - Morning Brief Swiss Monograph Poster Studio (2-Page × 3 Museum Editions + KZG Seal)
+    // MARK: - Morning Brief Swiss Monograph Poster Studio (3-Page × 3 Museum Editions + KZG Seal)
 
     private var posterShowcaseCard: some View {
         let theme = viewModel.posterTheme
         let activePage = viewModel.briefPosterPage
-        let shareTitle = activePage == .executivePulse
-            ? "MacroPulse · \(l10n.posterMasthead)"
-            : "MacroPulse · \(l10n.briefScorecardHeader)"
+        let shareTitle = Self.pageShareTitle(for: activePage, l10n: l10n)
 
         return VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
@@ -201,12 +222,13 @@ public struct BriefPosterView: View {
                         .fixedSize()
                 }
 
-                // Dual-Page Executive Brief Switcher (Page 1 · Pulse / Page 2 · Scorecard)
+                // 3-Page Executive Brief Switcher (Page 1 · Pulse / Page 2 · Scorecard / Page 3 · Yield & Movers)
                 BriefPosterPagePicker(
                     selectedPage: activePage,
                     l10n: l10n,
                     pulseIdentifier: "brief_page_pulse",
                     scorecardIdentifier: "brief_page_scorecard",
+                    yieldMoversIdentifier: "brief_page_yieldAndMovers",
                     containerBackground: ObsidianTheme.bgDeep
                 ) { chosen in
                     guard viewModel.briefPosterPage != chosen else { return }
@@ -260,6 +282,7 @@ public struct BriefPosterView: View {
                     snapshot: viewModel.snapshot,
                     assessment: viewModel.assessment,
                     attribution: viewModel.regimeAttribution,
+                    yieldCurve: viewModel.yieldCurve,
                     nextEvent: viewModel.nextMajorEvent,
                     triggeredAlerts: viewModel.triggeredAlerts,
                     l10n: l10n,
@@ -354,11 +377,12 @@ public struct BriefPosterView: View {
             if let pdfData = renderedPDFData {
                 let pdfPreviewImage: Image = renderedPreviewImage.map { Image(uiImage: $0) }
                     ?? Image(systemName: "doc.richtext")
+                let pdfTitle = Self.pdfDocumentTitle(l10n: l10n)
                 ShareLink(
                     item: MacroBriefPDF(pdfData: pdfData),
-                    subject: Text(l10n.briefPdfSubject),
+                    subject: Text(pdfTitle),
                     preview: SharePreview(
-                        l10n.briefPdfSubject,
+                        pdfTitle,
                         image: pdfPreviewImage
                     )
                 ) {
@@ -366,13 +390,13 @@ public struct BriefPosterView: View {
                         Image(systemName: "doc.richtext.fill")
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(ObsidianTheme.champagne)
-                        Text(l10n.briefExportPdfButton)
+                        Text(t("Export 3-Page PDF", "导出 3页 PDF 研报"))
                             .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.textPrimary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.82)
                         Spacer(minLength: 4)
-                        Text("2P · PDF")
+                        Text("3P · PDF")
                             .font(.system(size: 9.2, weight: .bold, design: .monospaced))
                             .monospacedDigit()
                             .foregroundStyle(ObsidianTheme.champagne)
@@ -523,6 +547,8 @@ public struct BriefPosterView: View {
     @MainActor
     private func regeneratePoster() {
         let report = viewModel.regimeAttribution
+        let curve = viewModel.yieldCurve
+        let movers = TopMoversEngine.rank(snapshot: viewModel.snapshot, mode: .oneDay, limit: 4)
         let page1Image = Self.renderPage1Image(
             snapshot: viewModel.snapshot,
             assessment: viewModel.assessment,
@@ -541,18 +567,49 @@ public struct BriefPosterView: View {
             theme: viewModel.posterTheme,
             includeKzgSeal: viewModel.kzgSignatureEnabled
         )
+        let page3Image = Self.renderPage3Image(
+            snapshot: viewModel.snapshot,
+            yieldCurve: curve,
+            movers: movers,
+            l10n: l10n,
+            theme: viewModel.posterTheme,
+            includeKzgSeal: viewModel.kzgSignatureEnabled
+        )
 
-        let activeImage = viewModel.briefPosterPage == .executivePulse ? page1Image : page2Image
+        let activeImage = Self.selectImage(
+            for: viewModel.briefPosterPage,
+            page1: page1Image,
+            page2: page2Image,
+            page3: page3Image
+        )
         renderedPreviewImage = activeImage
         renderedPNGData = activeImage?.pngData()
         renderedPDFData = Self.assembleExecutiveMonographPDF(
             page1Image: page1Image,
             page2Image: page2Image,
-            title: l10n.briefPdfSubject
+            page3Image: page3Image,
+            title: Self.pdfDocumentTitle(l10n: l10n)
         )
     }
 
-    /// Renders either Page 1 (Executive Pulse) or Page 2 (Attribution Scorecard) at scale 3.0 -> exact 1080×1350 px PNG.
+    private static func selectImage(
+        for page: BriefPosterPage,
+        page1: UIImage?,
+        page2: UIImage?,
+        page3: UIImage?
+    ) -> UIImage? {
+        switch page {
+        case .executivePulse:
+            return page1
+        case .attributionScorecard:
+            return page2
+        case .yieldAndMovers:
+            return page3
+        }
+    }
+
+    /// Renders Page 1 (Executive Pulse), Page 2 (Attribution Scorecard), or Page 3 (Yield Curve & Movers)
+    /// at scale 3.0 -> exact 1080×1350 px PNG.
     @MainActor
     public static func renderPoster(
         snapshot: MarketSnapshot,
@@ -563,7 +620,9 @@ public struct BriefPosterView: View {
         includeKzgSeal: Bool = true,
         page: BriefPosterPage = .executivePulse,
         attribution: RegimeAttributionReport? = nil,
-        triggeredAlerts: [MacroAlertEvaluation] = []
+        triggeredAlerts: [MacroAlertEvaluation] = [],
+        yieldCurve: YieldCurveSnapshot? = nil,
+        movers: TopMoversSummary? = nil
     ) -> (image: UIImage?, pngData: Data?) {
         switch page {
         case .executivePulse:
@@ -585,6 +644,18 @@ public struct BriefPosterView: View {
                 attribution: report,
                 nextEvent: nextEvent,
                 triggeredAlerts: triggeredAlerts,
+                l10n: l10n,
+                theme: theme,
+                includeKzgSeal: includeKzgSeal
+            )
+
+        case .yieldAndMovers:
+            let curve = yieldCurve ?? YieldCurveEngine.analyze(snapshot: snapshot)
+            let summary = movers ?? TopMoversEngine.rank(snapshot: snapshot, mode: .oneDay, limit: 4)
+            return renderYieldAndMovers(
+                snapshot: snapshot,
+                yieldCurve: curve,
+                movers: summary,
                 l10n: l10n,
                 theme: theme,
                 includeKzgSeal: includeKzgSeal
@@ -617,7 +688,28 @@ public struct BriefPosterView: View {
         return (image, image?.pngData())
     }
 
-    /// Renders a crisp 2-page institutional PDF monograph (Page 1: Executive Pulse + Page 2: Attribution Scorecard).
+    /// Renders Page 3 (Yield Curve & Top Movers) at scale 3.0 -> exact 1080×1350 px PNG.
+    @MainActor
+    public static func renderYieldAndMovers(
+        snapshot: MarketSnapshot,
+        yieldCurve: YieldCurveSnapshot,
+        movers: TopMoversSummary,
+        l10n: L10n,
+        theme: PosterTheme = .obsidianGold,
+        includeKzgSeal: Bool = true
+    ) -> (image: UIImage?, pngData: Data?) {
+        let image = renderPage3Image(
+            snapshot: snapshot,
+            yieldCurve: yieldCurve,
+            movers: movers,
+            l10n: l10n,
+            theme: theme,
+            includeKzgSeal: includeKzgSeal
+        )
+        return (image, image?.pngData())
+    }
+
+    /// Renders a crisp 3-page institutional PDF monograph (Page 1: Executive Pulse, Page 2: Attribution Scorecard, Page 3: Yield Curve & Top Movers).
     @MainActor
     public static func renderExecutiveMonographPDF(
         snapshot: MarketSnapshot,
@@ -627,7 +719,9 @@ public struct BriefPosterView: View {
         theme: PosterTheme = .obsidianGold,
         includeKzgSeal: Bool = true,
         attribution: RegimeAttributionReport? = nil,
-        triggeredAlerts: [MacroAlertEvaluation] = []
+        triggeredAlerts: [MacroAlertEvaluation] = [],
+        yieldCurve: YieldCurveSnapshot? = nil,
+        movers: TopMoversSummary? = nil
     ) -> Data? {
         let page1Image = renderPage1Image(
             snapshot: snapshot,
@@ -648,10 +742,21 @@ public struct BriefPosterView: View {
             theme: theme,
             includeKzgSeal: includeKzgSeal
         )
+        let curve = yieldCurve ?? YieldCurveEngine.analyze(snapshot: snapshot)
+        let summary = movers ?? TopMoversEngine.rank(snapshot: snapshot, mode: .oneDay, limit: 4)
+        let page3Image = renderPage3Image(
+            snapshot: snapshot,
+            yieldCurve: curve,
+            movers: summary,
+            l10n: l10n,
+            theme: theme,
+            includeKzgSeal: includeKzgSeal
+        )
         return assembleExecutiveMonographPDF(
             page1Image: page1Image,
             page2Image: page2Image,
-            title: l10n.briefPdfSubject
+            page3Image: page3Image,
+            title: pdfDocumentTitle(l10n: l10n)
         )
     }
 
@@ -706,12 +811,36 @@ public struct BriefPosterView: View {
     }
 
     @MainActor
+    private static func renderPage3Image(
+        snapshot: MarketSnapshot,
+        yieldCurve: YieldCurveSnapshot,
+        movers: TopMoversSummary,
+        l10n: L10n,
+        theme: PosterTheme,
+        includeKzgSeal: Bool
+    ) -> UIImage? {
+        let content = MacroBriefYieldMoversCanvas(
+            snapshot: snapshot,
+            yieldCurve: yieldCurve,
+            movers: movers,
+            l10n: l10n,
+            theme: theme,
+            includeKzgSeal: includeKzgSeal
+        )
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = 3.0
+        renderer.proposedSize = ProposedViewSize(width: 360, height: 450)
+        return renderer.uiImage
+    }
+
+    @MainActor
     private static func assembleExecutiveMonographPDF(
         page1Image: UIImage?,
         page2Image: UIImage?,
+        page3Image: UIImage?,
         title: String
     ) -> Data? {
-        guard let page1Image, let page2Image else {
+        guard let page1Image, let page2Image, let page3Image else {
             return nil
         }
         let pageBounds = CGRect(x: 0, y: 0, width: 360, height: 450)
@@ -727,43 +856,48 @@ public struct BriefPosterView: View {
 
             context.beginPage()
             page2Image.draw(in: pageBounds)
+
+            context.beginPage()
+            page3Image.draw(in: pageBounds)
         }
         return data.isEmpty ? nil : data
     }
 }
 
-/// Sleek 2-pill horological page switcher shared between BriefPosterView and FullPosterPreviewSheet.
+/// Sleek 3-pill horological page switcher shared between BriefPosterView and FullPosterPreviewSheet.
 @MainActor
 private struct BriefPosterPagePicker: View {
     let selectedPage: BriefPosterPage
     let l10n: L10n
     let pulseIdentifier: String
     let scorecardIdentifier: String
+    let yieldMoversIdentifier: String
     let containerBackground: Color
     let onSelect: (BriefPosterPage) -> Void
 
+    private func t(_ en: String, _ zh: String) -> String {
+        l10n.isChinese ? zh : en
+    }
+
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             ForEach(BriefPosterPage.allCases) { page in
                 let isSelected = page == selectedPage
-                let iconName = page == .executivePulse ? "doc.richtext" : "chart.bar.doc.horizontal"
-                let identifier = page == .executivePulse ? pulseIdentifier : scorecardIdentifier
-                let label = page == .executivePulse ? l10n.briefPagePulseTitle : l10n.briefPageScorecardTitle
 
                 Button {
                     onSelect(page)
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: iconName)
-                            .font(.system(size: 9.5, weight: .semibold))
-                        Text(label)
-                            .font(.system(size: 10.2, weight: .semibold, design: .monospaced))
+                    HStack(spacing: 3.5) {
+                        Image(systemName: iconName(for: page))
+                            .font(.system(size: 8.8, weight: .semibold))
+                        Text(pillLabel(for: page))
+                            .font(.system(size: 9.2, weight: .semibold, design: .monospaced))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.76)
+                            .minimumScaleFactor(0.75)
                     }
                     .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, 5)
                     .padding(.vertical, 7.5)
                     .background(
                         RoundedRectangle(cornerRadius: 8.5, style: .continuous)
@@ -771,9 +905,9 @@ private struct BriefPosterPagePicker: View {
                     )
                 }
                 .buttonStyle(NoDimPillButtonStyle())
-                .accessibilityLabel(label)
+                .accessibilityLabel(accessibilityTitle(for: page))
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityIdentifier(identifier)
+                .accessibilityIdentifier(identifier(for: page))
             }
         }
         .padding(3)
@@ -786,6 +920,50 @@ private struct BriefPosterPagePicker: View {
                 )
         )
     }
+
+    private func iconName(for page: BriefPosterPage) -> String {
+        switch page {
+        case .executivePulse:
+            return "doc.richtext"
+        case .attributionScorecard:
+            return "chart.bar.doc.horizontal"
+        case .yieldAndMovers:
+            return "chart.xyaxis.line"
+        }
+    }
+
+    private func identifier(for page: BriefPosterPage) -> String {
+        switch page {
+        case .executivePulse:
+            return pulseIdentifier
+        case .attributionScorecard:
+            return scorecardIdentifier
+        case .yieldAndMovers:
+            return yieldMoversIdentifier
+        }
+    }
+
+    private func pillLabel(for page: BriefPosterPage) -> String {
+        switch page {
+        case .executivePulse:
+            return t("01 · Pulse", "01 宏观总览")
+        case .attributionScorecard:
+            return t("02 · Score", "02 归因预警")
+        case .yieldAndMovers:
+            return t("03 · Curve", "03 曲线异动")
+        }
+    }
+
+    private func accessibilityTitle(for page: BriefPosterPage) -> String {
+        switch page {
+        case .executivePulse:
+            return l10n.briefPagePulseTitle
+        case .attributionScorecard:
+            return l10n.briefPageScorecardTitle
+        case .yieldAndMovers:
+            return t("Page 3 · Yield & Movers", "第3页 · 曲线与异动")
+        }
+    }
 }
 
 /// Displays the crisp 3× rendered poster image fitted smoothly to any iPhone/iPad width without clipping.
@@ -795,6 +973,7 @@ private struct ResponsivePosterDisplay: View {
     let snapshot: MarketSnapshot
     let assessment: RegimeAssessment
     let attribution: RegimeAttributionReport
+    let yieldCurve: YieldCurveSnapshot
     let nextEvent: MacroEvent?
     let triggeredAlerts: [MacroAlertEvaluation]
     let l10n: L10n
@@ -834,6 +1013,15 @@ private struct ResponsivePosterDisplay: View {
                                 theme: theme,
                                 includeKzgSeal: includeKzgSeal
                             )
+                        case .yieldAndMovers:
+                            MacroBriefYieldMoversCanvas(
+                                snapshot: snapshot,
+                                yieldCurve: yieldCurve,
+                                movers: TopMoversEngine.rank(snapshot: snapshot, mode: .oneDay, limit: 4),
+                                l10n: l10n,
+                                theme: theme,
+                                includeKzgSeal: includeKzgSeal
+                            )
                         }
                     }
                     .scaleEffect(scale, anchor: .topLeading)
@@ -860,6 +1048,10 @@ private struct FullPosterPreviewSheet: View {
     private var theme: PosterTheme { viewModel.posterTheme }
     private var activePage: BriefPosterPage { viewModel.briefPosterPage }
 
+    private func t(_ en: String, _ zh: String) -> String {
+        l10n.isChinese ? zh : en
+    }
+
     private var sheetPosterShadow: Color {
         colorScheme == .light
             ? ObsidianTheme.textPrimary.opacity(0.16)
@@ -867,8 +1059,8 @@ private struct FullPosterPreviewSheet: View {
     }
 
     var body: some View {
-        let mastheadLabel = activePage == .executivePulse ? l10n.posterMasthead : l10n.briefScorecardHeader
-        let shareTitle = "MacroPulse · \(mastheadLabel)"
+        let mastheadLabel = BriefPosterView.pageMasthead(for: activePage, l10n: l10n)
+        let shareTitle = BriefPosterView.pageShareTitle(for: activePage, l10n: l10n)
 
         NavigationStack {
             ScrollView {
@@ -889,12 +1081,13 @@ private struct FullPosterPreviewSheet: View {
                     }
                     .frame(maxWidth: 360)
 
-                    // In-Sheet Dual-Page Switcher (Page 1 · Pulse / Page 2 · Scorecard)
+                    // In-Sheet 3-Page Switcher (Page 1 · Pulse / Page 2 · Scorecard / Page 3 · Yield & Movers)
                     BriefPosterPagePicker(
                         selectedPage: activePage,
                         l10n: l10n,
                         pulseIdentifier: "sheet_brief_page_pulse",
                         scorecardIdentifier: "sheet_brief_page_scorecard",
+                        yieldMoversIdentifier: "sheet_brief_page_yieldAndMovers",
                         containerBackground: ObsidianTheme.milledGraphite
                     ) { chosen in
                         guard viewModel.briefPosterPage != chosen else { return }
@@ -946,6 +1139,7 @@ private struct FullPosterPreviewSheet: View {
                         snapshot: viewModel.snapshot,
                         assessment: viewModel.assessment,
                         attribution: viewModel.regimeAttribution,
+                        yieldCurve: viewModel.yieldCurve,
                         nextEvent: viewModel.nextMajorEvent,
                         triggeredAlerts: viewModel.triggeredAlerts,
                         l10n: l10n,
@@ -1001,11 +1195,12 @@ private struct FullPosterPreviewSheet: View {
                         if let pdfData {
                             let pdfPreviewImage: Image = previewImage.map { Image(uiImage: $0) }
                                 ?? Image(systemName: "doc.richtext")
+                            let pdfTitle = BriefPosterView.pdfDocumentTitle(l10n: l10n)
                             ShareLink(
                                 item: MacroBriefPDF(pdfData: pdfData),
-                                subject: Text(l10n.briefPdfSubject),
+                                subject: Text(pdfTitle),
                                 preview: SharePreview(
-                                    l10n.briefPdfSubject,
+                                    pdfTitle,
                                     image: pdfPreviewImage
                                 )
                             ) {
@@ -1013,7 +1208,7 @@ private struct FullPosterPreviewSheet: View {
                                     Image(systemName: "doc.richtext.fill")
                                         .font(.system(size: 12.5, weight: .semibold))
                                         .foregroundStyle(ObsidianTheme.champagne)
-                                    Text("\(l10n.briefExportPdfButton) · 2P")
+                                    Text("\(t("Export 3-Page PDF", "导出 3页 PDF 研报")) · 3P")
                                         .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
                                         .foregroundStyle(ObsidianTheme.textPrimary)
                                         .lineLimit(1)
@@ -1184,11 +1379,24 @@ public struct MorningBriefPosterCanvas: View {
                             .foregroundStyle(theme.primaryInk)
                             .lineLimit(1)
                             .minimumScaleFactor(0.80)
-                        Text(l10n.freshnessLabel(snapshot.freshness))
-                            .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
-                            .tracking(0.8)
-                            .foregroundStyle(snapshot.freshness.isLiveAny ? theme.positiveInk : theme.mutedInk)
-                            .lineLimit(1)
+                        HStack(spacing: 4) {
+                            Text(l10n.freshnessLabel(snapshot.freshness))
+                                .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                                .tracking(0.8)
+                                .foregroundStyle(snapshot.freshness.isLiveAny ? theme.positiveInk : theme.mutedInk)
+                                .lineLimit(1)
+                            Text("01 / 03")
+                                .font(.system(size: 6.8, weight: .bold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(theme.brandAccent)
+                                .padding(.horizontal, 4.5)
+                                .padding(.vertical, 1.2)
+                                .background(
+                                    theme.brandAccent.opacity(theme.isLightPaper ? 0.12 : 0.16),
+                                    in: Capsule(style: .continuous)
+                                )
+                                .fixedSize()
+                        }
                     }
                 }
                 .padding(.top, 9)
@@ -1672,7 +1880,7 @@ public struct MacroBriefScorecardCanvas: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.80)
 
-                Text("P2/2")
+                Text("02 / 03")
                     .font(.system(size: 7.0, weight: .bold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(theme.brandAccent)
@@ -2239,6 +2447,708 @@ public struct MacroBriefScorecardCanvas: View {
         if clean == 0.0 { return "0.0\(suffix)" }
         let sign = clean > 0 ? "+" : ""
         return "\(sign)\(String(format: "%.1f", clean))\(suffix)"
+    }
+}
+
+// MARK: - Page 3: 360×450 pt (1080×1350 px @3x) Yield Curve & Top 1D Movers Canvas
+
+@MainActor
+public struct MacroBriefYieldMoversCanvas: View {
+    let snapshot: MarketSnapshot
+    let yieldCurve: YieldCurveSnapshot
+    let movers: TopMoversSummary
+    let l10n: L10n
+    let theme: PosterTheme
+    let includeKzgSeal: Bool
+
+    public init(
+        snapshot: MarketSnapshot,
+        yieldCurve: YieldCurveSnapshot,
+        movers: TopMoversSummary,
+        l10n: L10n,
+        theme: PosterTheme = .obsidianGold,
+        includeKzgSeal: Bool = true
+    ) {
+        self.snapshot = snapshot
+        self.yieldCurve = yieldCurve
+        self.movers = movers
+        self.l10n = l10n
+        self.theme = theme
+        self.includeKzgSeal = includeKzgSeal
+    }
+
+    private func t(_ en: String, _ zh: String) -> String {
+        l10n.isChinese ? zh : en
+    }
+
+    private var cyanInk: Color {
+        theme.isLightPaper ? Color(hex: 0x2F6680) : ObsidianTheme.darkCyan
+    }
+
+    private var yDomain: (lower: Double, upper: Double) {
+        let values = yieldCurve.points.flatMap { [$0.currentYield, $0.prior30DYield] }.filter(\.isFinite)
+        guard let minV = values.min(), let maxV = values.max(), maxV > 0.001 else {
+            return (0.0, 5.0)
+        }
+        let span = max(maxV - minV, 0.30)
+        let lower = max(0.0, minV - span * 0.24)
+        let upper = maxV + span * 0.28
+        return (lower, upper)
+    }
+
+    public var body: some View {
+        ZStack(alignment: .top) {
+            theme.canvasBackground
+
+            // Subtle museum atmospheric corner sheen matching Pages 1 & 2
+            RadialGradient(
+                colors: [
+                    theme.brandAccent.opacity(theme.isLightPaper ? 0.06 : 0.09),
+                    Color.clear
+                ],
+                center: .topTrailing,
+                startRadius: 8,
+                endRadius: 230
+            )
+
+            VStack(alignment: .leading, spacing: 0) {
+                doubleRuleMasthead
+                headerSection
+                sectionHairline
+                yieldCurveSection
+                sectionHairline
+                topMoversSection
+
+                Spacer(minLength: 4)
+
+                footerSection
+            }
+            .padding(.horizontal, 19)
+            .padding(.vertical, 14)
+        }
+        .frame(width: 360, height: 450)
+    }
+
+    // MARK: - Page 3 Sections
+
+    private var doubleRuleMasthead: some View {
+        VStack(spacing: 2) {
+            Rectangle()
+                .fill(theme.brandAccent)
+                .frame(height: 1.5)
+            Rectangle()
+                .fill(theme.brandAccent.opacity(0.45))
+                .frame(height: 0.5)
+        }
+    }
+
+    private var sectionHairline: some View {
+        Rectangle()
+            .fill(theme.hairline)
+            .frame(height: 0.5)
+    }
+
+    private var headerSection: some View {
+        let shapeTint = shapeColor(yieldCurve.shape)
+        let slopeShiftColor = abs(yieldCurve.spread10Y3MChange30DBps) < 0.5
+            ? theme.mutedInk
+            : (yieldCurve.spread10Y3MChange30DBps > 0 ? theme.brandAccent : theme.negativeInk)
+
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 5) {
+                Text(includeKzgSeal ? "MACROPULSE · KZG DESK" : "MACROPULSE")
+                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    .tracking(1.3)
+                    .foregroundStyle(theme.brandAccent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+
+                Spacer(minLength: 4)
+
+                Text(MacroFormatting.localizedDateTime(snapshot.updatedAt, isChinese: l10n.isChinese))
+                    .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.primaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+
+                Text("03 / 03")
+                    .font(.system(size: 6.8, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.brandAccent)
+                    .padding(.horizontal, 4.5)
+                    .padding(.vertical, 1.5)
+                    .background(
+                        theme.brandAccent.opacity(theme.isLightPaper ? 0.12 : 0.16),
+                        in: Capsule(style: .continuous)
+                    )
+                    .fixedSize()
+            }
+
+            HStack(alignment: .center, spacing: 6) {
+                Text(t("PAGE 03 / 03 · YIELD CURVE & MOVERS", "第 03 / 03 页 · 曲线与异动"))
+                    .font(.system(size: 7.1, weight: .semibold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(theme.secondaryInk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.74)
+
+                Spacer(minLength: 4)
+
+                if includeKzgSeal {
+                    KZGMonographSeal(
+                        compact: true,
+                        isChinese: l10n.isChinese,
+                        accentColor: theme.brandAccent,
+                        inkColor: theme.primaryInk,
+                        surfaceColor: theme.cardBackground,
+                        hairlineColor: theme.strongBorder
+                    )
+                    .scaleEffect(0.66, anchor: .trailing)
+                    .frame(height: 13)
+                }
+            }
+
+            HStack(alignment: .center, spacing: 6) {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(shapeTint)
+                        .frame(width: 4.5, height: 4.5)
+                    Text(yieldCurve.shape.label(isChinese: l10n.isChinese))
+                        .font(.system(size: 7.9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(shapeTint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.80)
+                }
+                .padding(.horizontal, 6.5)
+                .padding(.vertical, 2.5)
+                .background(
+                    shapeTint.opacity(theme.isLightPaper ? 0.12 : 0.15),
+                    in: Capsule(style: .continuous)
+                )
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 4) {
+                    Text(t("30D 10Y-3M", "30日利差"))
+                        .font(.system(size: 7.0, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(theme.mutedInk)
+                        .lineLimit(1)
+                    Text(compactSignedBps(yieldCurve.spread10Y3MChange30DBps))
+                        .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(slopeShiftColor)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+        }
+        .padding(.top, 7)
+        .padding(.bottom, 7)
+    }
+
+    private var yieldCurveSection: some View {
+        let domain = yDomain
+        let midYield = (domain.lower + domain.upper) * 0.5
+        let chartHeight: CGFloat = 64
+
+        return VStack(alignment: .leading, spacing: 5.5) {
+            HStack(alignment: .center, spacing: 6) {
+                Text(t("U.S. TREASURY YIELD CURVE", "美国国债收益率曲线"))
+                    .font(.system(size: 7.1, weight: .semibold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(theme.mutedInk)
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 8) {
+                    HStack(spacing: 3.5) {
+                        Capsule(style: .continuous)
+                            .fill(theme.brandAccent)
+                            .frame(width: 9, height: 1.8)
+                        Text(t("TODAY", "今日"))
+                            .font(.system(size: 6.4, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(theme.primaryInk)
+                            .lineLimit(1)
+                    }
+
+                    HStack(spacing: 3.5) {
+                        HStack(spacing: 1.5) {
+                            Capsule(style: .continuous)
+                                .fill(theme.mutedInk)
+                                .frame(width: 3.5, height: 1.3)
+                            Capsule(style: .continuous)
+                                .fill(theme.mutedInk)
+                                .frame(width: 3.5, height: 1.3)
+                        }
+                        Text(t("30D AGO", "30日前"))
+                            .font(.system(size: 6.4, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(theme.mutedInk)
+                            .lineLimit(1)
+                    }
+                }
+                .fixedSize()
+            }
+
+            VStack(spacing: 5) {
+                HStack(alignment: .center, spacing: 6) {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(formatYield(domain.upper))
+                        Spacer(minLength: 0)
+                        Text(formatYield(midYield))
+                        Spacer(minLength: 0)
+                        Text(formatYield(domain.lower))
+                    }
+                    .font(.system(size: 6.4, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(theme.mutedInk)
+                    .frame(width: 28, height: chartHeight)
+
+                    yieldCurveCanvas(domain: domain)
+                        .frame(height: chartHeight)
+                }
+
+                Rectangle()
+                    .fill(theme.hairline)
+                    .frame(height: 0.5)
+
+                HStack(alignment: .center, spacing: 6) {
+                    Text(t("TENOR", "期限"))
+                        .font(.system(size: 5.9, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(theme.mutedInk)
+                        .frame(width: 28, alignment: .trailing)
+
+                    HStack(spacing: 0) {
+                        ForEach(yieldCurve.points) { point in
+                            VStack(spacing: 1) {
+                                Text(point.label)
+                                    .font(.system(size: 7.0, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(theme.mutedInk)
+                                Text(formatYield(point.currentYield))
+                                    .font(.system(size: 8.4, weight: .bold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(theme.primaryInk)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.80)
+                                Text(compactSignedBps(point.change30DBps))
+                                    .font(.system(size: 6.5, weight: .semibold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(theme.deltaColor(point.change30DBps))
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6.5)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(theme.cardBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(theme.hairline, lineWidth: 0.5)
+                    )
+            )
+
+            // 4-Stat Spread Readout Strip
+            HStack(spacing: 5) {
+                spreadStatCell(
+                    label: "10Y-3M",
+                    value: compactSignedBps(yieldCurve.spread10Y3MBps),
+                    tint: spread10Y3MColor(yieldCurve.spread10Y3MBps)
+                )
+                spreadStatCell(
+                    label: "30Y-5Y",
+                    value: compactSignedBps(yieldCurve.spread30Y5YBps),
+                    tint: spreadSlopeColor(yieldCurve.spread30Y5YBps, flatThreshold: 15.0)
+                )
+                spreadStatCell(
+                    label: "10Y-5Y",
+                    value: compactSignedBps(yieldCurve.spread10Y5YBps),
+                    tint: spreadSlopeColor(yieldCurve.spread10Y5YBps, flatThreshold: 10.0)
+                )
+                spreadStatCell(
+                    label: t("BUTTERFLY", "蝶式"),
+                    value: compactSignedBps(yieldCurve.butterflyBps),
+                    tint: butterflyColor(yieldCurve.butterflyBps)
+                )
+            }
+        }
+        .padding(.vertical, 7.5)
+    }
+
+    /// Synchronous pure SwiftUI Canvas/Path plot for reliable ImageRenderer & PDF output.
+    private func yieldCurveCanvas(domain: (lower: Double, upper: Double)) -> some View {
+        let points = yieldCurve.points
+        let gridInk = theme.isLightPaper
+            ? Color(hex: 0x171614).opacity(0.11)
+            : Color.white.opacity(0.09)
+        let priorInk = theme.mutedInk.opacity(theme.isLightPaper ? 0.72 : 0.80)
+        let accentInk = theme.brandAccent
+        let fillTop = theme.brandAccent.opacity(theme.isLightPaper ? 0.14 : 0.19)
+        let pinCore = theme.cardBackground
+
+        return Canvas { context, size in
+            let padY: CGFloat = 6.0
+            let plotHeight = max(size.height - padY * 2.0, 1.0)
+            let span = max(domain.upper - domain.lower, 0.01)
+
+            func yPosition(for value: Double) -> CGFloat {
+                let safe = value.isFinite ? value : domain.lower
+                let fraction = min(max((safe - domain.lower) / span, 0.0), 1.0)
+                return padY + CGFloat(1.0 - fraction) * plotHeight
+            }
+
+            // Horizontal hairline gridlines
+            for step in 0...2 {
+                let y = padY + plotHeight * CGFloat(step) * 0.5
+                var line = Path()
+                line.move(to: CGPoint(x: 0, y: y))
+                line.addLine(to: CGPoint(x: size.width, y: y))
+                context.stroke(
+                    line,
+                    with: .color(gridInk),
+                    style: StrokeStyle(lineWidth: 0.5, dash: step == 1 ? [2.0, 2.5] : [])
+                )
+            }
+
+            guard !points.isEmpty else { return }
+
+            var priorCoords: [CGPoint] = []
+            var todayCoords: [CGPoint] = []
+            priorCoords.reserveCapacity(points.count)
+            todayCoords.reserveCapacity(points.count)
+
+            for (index, point) in points.enumerated() {
+                let x = (CGFloat(index) + 0.5) / CGFloat(points.count) * size.width
+                priorCoords.append(CGPoint(x: x, y: yPosition(for: point.prior30DYield)))
+                todayCoords.append(CGPoint(x: x, y: yPosition(for: point.currentYield)))
+
+                // Subtle vertical tenor guide matching the 4-column readout row below
+                var guide = Path()
+                guide.move(to: CGPoint(x: x, y: padY))
+                guide.addLine(to: CGPoint(x: x, y: padY + plotHeight))
+                context.stroke(guide, with: .color(gridInk.opacity(0.65)), lineWidth: 0.45)
+            }
+
+            // Subtle shift connectors between 30D Ago and Today
+            for index in 0..<points.count {
+                let prior = priorCoords[index]
+                let today = todayCoords[index]
+                if abs(prior.y - today.y) > 2.5 {
+                    var connector = Path()
+                    connector.move(to: prior)
+                    connector.addLine(to: today)
+                    context.stroke(connector, with: .color(accentInk.opacity(0.26)), lineWidth: 0.65)
+                }
+            }
+
+            // 30D Ago dashed curve
+            if let firstPrior = priorCoords.first, priorCoords.count >= 2 {
+                var priorPath = Path()
+                priorPath.move(to: firstPrior)
+                for coord in priorCoords.dropFirst() {
+                    priorPath.addLine(to: coord)
+                }
+                context.stroke(
+                    priorPath,
+                    with: .color(priorInk),
+                    style: StrokeStyle(lineWidth: 1.25, lineCap: .round, lineJoin: .round, dash: [3.5, 2.5])
+                )
+            }
+            for coord in priorCoords {
+                let r: CGFloat = 1.9
+                context.fill(
+                    Path(ellipseIn: CGRect(x: coord.x - r, y: coord.y - r, width: r * 2, height: r * 2)),
+                    with: .color(priorInk)
+                )
+            }
+
+            // Today gradient wash & solid curve
+            if let firstToday = todayCoords.first, let lastToday = todayCoords.last, todayCoords.count >= 2 {
+                var areaPath = Path()
+                areaPath.move(to: firstToday)
+                for coord in todayCoords.dropFirst() {
+                    areaPath.addLine(to: coord)
+                }
+                areaPath.addLine(to: CGPoint(x: lastToday.x, y: padY + plotHeight))
+                areaPath.addLine(to: CGPoint(x: firstToday.x, y: padY + plotHeight))
+                areaPath.closeSubpath()
+                context.fill(
+                    areaPath,
+                    with: .linearGradient(
+                        Gradient(colors: [fillTop, Color.clear]),
+                        startPoint: CGPoint(x: 0, y: padY),
+                        endPoint: CGPoint(x: 0, y: padY + plotHeight)
+                    )
+                )
+
+                var todayPath = Path()
+                todayPath.move(to: firstToday)
+                for coord in todayCoords.dropFirst() {
+                    todayPath.addLine(to: coord)
+                }
+                context.stroke(
+                    todayPath,
+                    with: .color(accentInk),
+                    style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round)
+                )
+            }
+
+            // Today tenor pins
+            for coord in todayCoords {
+                context.fill(
+                    Path(ellipseIn: CGRect(x: coord.x - 4.4, y: coord.y - 4.4, width: 8.8, height: 8.8)),
+                    with: .color(accentInk.opacity(0.22))
+                )
+                context.fill(
+                    Path(ellipseIn: CGRect(x: coord.x - 2.5, y: coord.y - 2.5, width: 5.0, height: 5.0)),
+                    with: .color(accentInk)
+                )
+                context.fill(
+                    Path(ellipseIn: CGRect(x: coord.x - 1.0, y: coord.y - 1.0, width: 2.0, height: 2.0)),
+                    with: .color(pinCore)
+                )
+            }
+        }
+    }
+
+    private func spreadStatCell(label: String, value: String, tint: Color) -> some View {
+        VStack(spacing: 1.5) {
+            Text(label)
+                .font(.system(size: 6.4, weight: .semibold, design: .monospaced))
+                .tracking(0.4)
+                .foregroundStyle(theme.mutedInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(value)
+                .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 4.5)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(theme.panelBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(theme.hairline, lineWidth: 0.5)
+                )
+        )
+    }
+
+    private var topMoversSection: some View {
+        let gainers = Array(movers.gainers.prefix(4))
+        let losers = Array(movers.losers.prefix(4))
+
+        return VStack(alignment: .leading, spacing: 5.5) {
+            HStack(alignment: .center, spacing: 6) {
+                Text(t(
+                    "TOP 1D MOVERS (\(snapshot.totalCount) BENCH)",
+                    "单日领涨领跌（\(snapshot.totalCount) 项基准）"
+                ))
+                .font(.system(size: 7.1, weight: .semibold, design: .monospaced))
+                .tracking(1.0)
+                .foregroundStyle(theme.mutedInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.80)
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 3.5) {
+                    Text("\(movers.advancingCount)▲")
+                        .foregroundStyle(theme.positiveInk)
+                    Text("·")
+                        .foregroundStyle(theme.mutedInk)
+                    Text("\(movers.decliningCount)▼")
+                        .foregroundStyle(theme.negativeInk)
+                }
+                .font(.system(size: 6.9, weight: .bold, design: .monospaced))
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
+            }
+
+            HStack(alignment: .top, spacing: 0) {
+                moverColumn(
+                    title: t("TOP 4 GAINERS", "领涨 TOP 4"),
+                    items: gainers,
+                    isGainer: true
+                )
+                .padding(.trailing, 9)
+                .frame(maxWidth: .infinity)
+
+                Rectangle()
+                    .fill(theme.hairline)
+                    .frame(width: 0.5, height: 108)
+
+                moverColumn(
+                    title: t("TOP 4 LOSERS", "领跌 TOP 4"),
+                    items: losers,
+                    isGainer: false
+                )
+                .padding(.leading, 9)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.top, 7.5)
+        .padding(.bottom, 4)
+    }
+
+    private func moverColumn(title: String, items: [RankedMover], isGainer: Bool) -> some View {
+        let accent = isGainer ? theme.positiveInk : theme.negativeInk
+
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(accent)
+                    .frame(width: 4, height: 4)
+                Text(title)
+                    .font(.system(size: 6.8, weight: .bold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(accent)
+                    .lineLimit(1)
+            }
+
+            if items.isEmpty {
+                Text(t("No movers recorded", "暂无异动标的"))
+                    .font(.system(size: 7.4, weight: .regular))
+                    .foregroundStyle(theme.mutedInk)
+                    .padding(.vertical, 10)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { idx, mover in
+                        if idx > 0 {
+                            Rectangle()
+                                .fill(theme.hairline)
+                                .frame(height: 0.5)
+                        }
+                        HStack(alignment: .center, spacing: 4) {
+                            Text("\(idx + 1)")
+                                .font(.system(size: 6.7, weight: .bold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(theme.mutedInk)
+                                .frame(width: 9, alignment: .leading)
+
+                            VStack(alignment: .leading, spacing: 0.5) {
+                                Text(mover.asset.shortTicker)
+                                    .font(.system(size: 8.3, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(theme.primaryInk)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.80)
+                                Text(l10n.assetCompactName(mover.asset))
+                                    .font(.system(size: 6.3, weight: .regular))
+                                    .foregroundStyle(theme.mutedInk)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.74)
+                            }
+
+                            Spacer(minLength: 2)
+
+                            VStack(alignment: .trailing, spacing: 0.5) {
+                                Text(mover.formattedMetric)
+                                    .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(accent)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.76)
+                                Text(MacroFormatting.price(mover.quote.price, asset: mover.asset, compact: true))
+                                    .font(.system(size: 6.3, weight: .medium, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(theme.secondaryInk)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.72)
+                            }
+                        }
+                        .padding(.vertical, 2.8)
+                    }
+                }
+            }
+        }
+    }
+
+    private var footerSection: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(theme.brandAccent.opacity(0.42))
+                .frame(height: 0.5)
+                .padding(.bottom, 5.5)
+
+            HStack {
+                Text(t(
+                    "36 Benchmarks · 8 Asset Classes · Informational Only",
+                    "36 项基准 · 8 大资产类别 · 仅供信息参考"
+                ))
+                .font(.system(size: 6.6, weight: .regular))
+                .foregroundStyle(theme.mutedInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.74)
+
+                Spacer(minLength: 6)
+
+                Text(includeKzgSeal ? "KZG · EDITION 1.06" : "MACROPULSE · EDITION 1.06")
+                    .font(.system(size: 6.7, weight: .semibold, design: .monospaced))
+                    .tracking(0.55)
+                    .foregroundStyle(theme.brandAccent)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+    }
+
+    // MARK: - Formatting & Palette Helpers
+
+    private func shapeColor(_ shape: YieldCurveShape) -> Color {
+        switch shape {
+        case .normalSteep:
+            return theme.positiveInk
+        case .bullSteepener:
+            return cyanInk
+        case .bearSteepener, .flat:
+            return theme.brandAccent
+        case .inverted:
+            return theme.negativeInk
+        }
+    }
+
+    private func spread10Y3MColor(_ bps: Double) -> Color {
+        guard bps.isFinite else { return theme.secondaryInk }
+        if bps < -10.0 { return theme.negativeInk }
+        if bps < 20.0 { return theme.brandAccent }
+        return theme.positiveInk
+    }
+
+    private func spreadSlopeColor(_ bps: Double, flatThreshold: Double) -> Color {
+        guard bps.isFinite else { return theme.secondaryInk }
+        if bps < 0.0 { return theme.negativeInk }
+        if bps < flatThreshold { return theme.brandAccent }
+        return theme.positiveInk
+    }
+
+    private func butterflyColor(_ bps: Double) -> Color {
+        guard bps.isFinite else { return theme.secondaryInk }
+        if abs(bps) < 5.0 { return theme.secondaryInk }
+        return bps > 0 ? theme.brandAccent : cyanInk
+    }
+
+    private func formatYield(_ value: Double) -> String {
+        guard value.isFinite else { return "--" }
+        let clean = abs(value) < 0.0005 ? 0.0 : value
+        return String(format: "%.2f%%", clean)
+    }
+
+    private func compactSignedBps(_ bps: Double) -> String {
+        guard bps.isFinite else { return "--" }
+        let rounded = Int(bps.rounded())
+        if rounded == 0 { return "0bp" }
+        return rounded > 0 ? "+\(rounded)bp" : "\(rounded)bp"
     }
 }
 

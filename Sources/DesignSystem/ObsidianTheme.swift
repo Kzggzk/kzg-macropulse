@@ -171,6 +171,7 @@ public enum ObsidianTheme: Sendable {
         case .commodities: return champagneSoft
         case .equities: return emerald
         case .crypto: return cyan
+        case .megaCap: return champagne
         }
     }
 
@@ -424,7 +425,7 @@ public struct KZGMonographSeal: View {
                         .minimumScaleFactor(0.85)
                 }
 
-                Text(isChinese ? "独立宏观量化研究 · 瑞士精工版式" : "SWISS MONOGRAPH TELEMETRY · EDITION 1.04")
+                Text(isChinese ? "独立宏观量化研究 · 瑞士精工版式" : "SWISS MONOGRAPH TELEMETRY · EDITION 1.06")
                     .font(.system(size: 7.5, weight: .medium, design: .monospaced))
                     .tracking(isChinese ? 0.3 : 0.7)
                     .foregroundStyle(secondaryInk)
@@ -775,6 +776,9 @@ public enum ObsidianMotion: Sendable {
     public static var numericRoll: Animation {
         .spring(response: 0.28, dampingFraction: 0.92)
     }
+
+    /// Buoyant tactile spring for Morning Ritual check-in completion & correct Macro Arcade answers.
+    public static let celebrationSpring: Animation = .spring(response: 0.42, dampingFraction: 0.68)
 }
 
 /// Subtle concentric breathing halo for the live Radar Compass beacon & active status indicators.

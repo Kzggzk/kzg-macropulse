@@ -197,13 +197,53 @@ public struct MacroAlertsSheet: View {
     }
 
     private func isDirectAssetMetric(_ metric: MacroAlertMetric) -> Bool {
-        guard let asset = metric.linkedAsset else { return false }
-        return metric.shortCode.caseInsensitiveCompare(asset.shortTicker) == .orderedSame
+        switch metric {
+        case .yieldCurve10Y3M, .goldSilverRatio, .macroStressScore:
+            return false
+        default:
+            return metric.linkedAsset != nil
+        }
+    }
+
+    private func metricSectionHeader(title: String, count: Int) -> String {
+        "\(title) · \(count)"
+    }
+
+    private func metricCategoryLabel(for metric: MacroAlertMetric) -> String {
+        if isDirectAssetMetric(metric), let asset = metric.linkedAsset {
+            return l10n.categoryTitle(asset.category)
+        }
+        return l10n.alertsDerivedGaugesSection
+    }
+
+    private func metricCompactTitle(_ metric: MacroAlertMetric) -> String {
+        switch metric {
+        case .yieldCurve10Y3M:
+            return l10n.isChinese ? "10Y-3M 曲线" : "10Y–3M Curve"
+        case .goldSilverRatio:
+            return l10n.isChinese ? "金银比" : "Gold / Silver"
+        case .macroStressScore:
+            return l10n.isChinese ? "宏观压力分" : "Macro Stress"
+        default:
+            if let asset = metric.linkedAsset {
+                return l10n.isChinese ? asset.compactNameZH : asset.compactNameEN
+            }
+            return metric.displayName(isChinese: l10n.isChinese)
+        }
+    }
+
+    private func metricMenuSubtitle(_ metric: MacroAlertMetric) -> String {
+        let value = MacroAlertEngine.currentValue(
+            for: metric,
+            snapshot: viewModel.snapshot,
+            assessment: viewModel.assessment
+        )
+        return "\(metricCompactTitle(metric)) · \(metric.formatValue(value))"
     }
 
     private var addRuleComposerCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // 1. Metric Picker + Live Reading (Grouped across 27 institutional metrics)
+            // 1. Metric Picker + Live Reading (Grouped across 39 institutional metrics: 3 derived + 8 asset classes)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(l10n.alertsMetricLabel)
@@ -216,14 +256,14 @@ public struct MacroAlertsSheet: View {
                         .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.champagne)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.80)
+                        .minimumScaleFactor(0.76)
                         .contentTransition(.numericText())
                 }
 
                 Menu {
                     let derived = derivedAlertMetrics
                     if !derived.isEmpty {
-                        Section(l10n.alertsDerivedGaugesSection) {
+                        Section(metricSectionHeader(title: l10n.alertsDerivedGaugesSection, count: derived.count)) {
                             ForEach(derived) { metric in
                                 metricMenuButton(metric)
                             }
@@ -233,7 +273,7 @@ public struct MacroAlertsSheet: View {
                     ForEach(AssetCategory.allCases) { category in
                         let items = alertMetrics(for: category)
                         if !items.isEmpty {
-                            Section(l10n.categoryTitle(category)) {
+                            Section(metricSectionHeader(title: l10n.categoryTitle(category), count: items.count)) {
                                 ForEach(items) { metric in
                                     metricMenuButton(metric)
                                 }
@@ -248,27 +288,45 @@ public struct MacroAlertsSheet: View {
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, 7.5)
-                            .padding(.vertical, 3)
+                            .padding(.vertical, 3.5)
                             .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
 
-                        Text(selectedMetric.displayName(isChinese: l10n.isChinese))
-                            .font(.system(size: 13.5, weight: .semibold))
-                            .foregroundStyle(ObsidianTheme.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.78)
+                        VStack(alignment: .leading, spacing: 1.5) {
+                            Text(selectedMetric.displayName(isChinese: l10n.isChinese))
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(ObsidianTheme.textPrimary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.72)
+                                .multilineTextAlignment(.leading)
+
+                            Text(metricCategoryLabel(for: selectedMetric))
+                                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                .tracking(0.45)
+                                .foregroundStyle(ObsidianTheme.textSecondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.78)
+                        }
 
                         Spacer(minLength: 4)
 
                         Text("\(MacroAlertMetric.allCases.count)")
-                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
                             .monospacedDigit()
-                            .foregroundStyle(ObsidianTheme.textMuted)
+                            .foregroundStyle(ObsidianTheme.textSecondary)
                             .fixedSize(horizontal: true, vertical: false)
+                            .padding(.horizontal, 6.5)
+                            .padding(.vertical, 2.5)
+                            .background(ObsidianTheme.bgElevated, in: Capsule(style: .continuous))
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+                            )
 
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(ObsidianTheme.textSecondary)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                     .background(
@@ -279,7 +337,9 @@ public struct MacroAlertsSheet: View {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.6)
                     )
+                    .contentShape(Rectangle())
                 }
+                .menuOrder(.fixed)
                 .accessibilityIdentifier("alerts_metric_picker")
             }
 
@@ -425,12 +485,18 @@ public struct MacroAlertsSheet: View {
     }
 
     private func metricMenuButton(_ metric: MacroAlertMetric) -> some View {
-        Button {
+        let isSelected = metric == selectedMetric
+        return Button {
             HapticsManager.shared.playSelection()
             selectedMetric = metric
         } label: {
-            Text("\(metric.shortCode) · \(metric.displayName(isChinese: l10n.isChinese))")
+            Text(metric.shortCode)
+            Text(metricMenuSubtitle(metric))
+            if isSelected {
+                Image(systemName: "checkmark")
+            }
         }
+        .accessibilityIdentifier("alerts_metric_option_\(metric.rawValue)")
     }
 
     private func directionSegmentButton(_ direction: MacroAlertDirection) -> some View {
@@ -689,7 +755,7 @@ public struct MacroAlertsSheet: View {
         HapticsManager.shared.playSelection()
         let step = selectedMetric.stepSize
         let next = resolvedThreshold + (directionMultiplier * step)
-        let precision: Double = step < 0.1 ? 100.0 : (step < 1.0 ? 10.0 : 1.0)
+        let precision = roundingScale(for: step)
         let rounded = (next * precision).rounded() / precision
         thresholdValue = rounded
         thresholdText = formatEditableNumber(rounded, step: step)
@@ -718,16 +784,34 @@ public struct MacroAlertsSheet: View {
         }
     }
 
-    private func formatEditableNumber(_ value: Double, step: Double) -> String {
-        let decimals: Int
-        if step >= 1.0 {
-            decimals = 0
-        } else if step >= 0.1 {
-            decimals = 1
-        } else {
-            decimals = 2
+    private func decimalPlaces(for step: Double) -> Int {
+        let magnitude = abs(step)
+        guard magnitude > 0, magnitude.isFinite else { return 0 }
+        var scale = 1.0
+        for places in 0...4 {
+            let scaled = magnitude * scale
+            if abs(scaled - scaled.rounded()) < 1e-6 {
+                return places
+            }
+            scale *= 10.0
         }
+        return 2
+    }
+
+    private func roundingScale(for step: Double) -> Double {
+        let places = decimalPlaces(for: step)
+        var scale = 1.0
+        if places > 0 {
+            for _ in 0..<places {
+                scale *= 10.0
+            }
+        }
+        return scale
+    }
+
+    private func formatEditableNumber(_ value: Double, step: Double) -> String {
+        let decimals = decimalPlaces(for: step)
         let normalized = abs(value) < 1e-9 ? 0.0 : value
-        return String(format: "%.\(decimals)f", normalized)
+        return String(format: "%.\(decimals)f", locale: Locale(identifier: "en_US_POSIX"), normalized)
     }
 }

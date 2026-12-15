@@ -70,9 +70,72 @@ public struct ChangelogRelease: Codable, Identifiable, Hashable, Sendable {
 }
 
 public enum MacroPulseChangelog: Sendable {
-    public static let currentVersion: String = "1.05"
+    public static let currentVersion: String = "1.06"
 
     public static let releases: [ChangelogRelease] = [
+        ChangelogRelease(
+            id: "release_1_06",
+            version: "1.06",
+            releaseDate: "2026-12-15",
+            summaryEN: "36-Asset Sovereign Macro Terminal Upgrade: 36 Live Global Benchmarks with AI Mega-Cap Bellwethers across 8 Asset Classes, Live 4-Tenor US Treasury Yield Curve & 8-Ratio Explorer, 60-Second Morning Ritual & Macro Arcade (Daily Calls, 12-Crisis Time Machine & 8 Medals), Head-to-Head Asset Duel (PK) & Universal Search, Live Global Trading Floor Clock with Custom Desks & Notes, and Live Rolling 30D Correlation Matrix with 3-Page PDF Monograph Export.",
+            summaryZH: "36 大基准旗舰宏观终端升级：扩展至覆盖 8 大资产类别的 36 项全球实时基准（新增 AI 龙头风向标的）、实时 4 期限美债收益率曲线与 8 大宏观比值探索器、60 秒晨间仪式与宏观竞技场（每日方向预测、12 次历史危机时光机与 8 枚勋章）、资产 1v1 对决（PK）与全局搜索、全球交易大厅实时时钟及自定义席位/笔记，以及实时 30 日滚动相关性矩阵与三页高管级 PDF 宏观简报导出。",
+            highlights: [
+                ChangelogBullet(
+                    id: "v106_36_benchmarks",
+                    tagEN: "36 ASSETS",
+                    tagZH: "36 大基准",
+                    titleEN: "36 Global Benchmarks & AI Mega-Cap Bellwethers",
+                    titleZH: "36 项全球实时基准与 AI 龙头风向标的",
+                    detailEN: "Introduces the Mega-Cap 8th asset class (NVIDIA, Apple, Microsoft, Tesla, TSMC ADR, Amazon) alongside US 5Y/30Y Treasuries, Germany DAX 40, EM & US Financials ETFs, and Solana (with US-safe Coinbase/Kraken fallback), plus AI & Mega-Cap and Europe & EM curated desks and 20-asset multi-currency conversion.",
+                    detailZH: "新增第 8 大类「龙头风向」（英伟达、苹果、微软、特斯拉、台积电、亚马逊），并同步纳入 5Y/30Y 美债、德国 DAX40、新兴市场与美国金融 ETF 及 Solana（配备 Coinbase/Kraken 双重备用源），上线 AI 龙头与欧亚新兴席位及 20 项美元资产多币种换算。"
+                ),
+                ChangelogBullet(
+                    id: "v106_yield_curve_ratios",
+                    tagEN: "CURVE & RATIOS",
+                    tagZH: "曲线与比值",
+                    titleEN: "Live 4-Tenor US Treasury Yield Curve & 8-Ratio Explorer",
+                    titleZH: "实时 4 期限美债收益率曲线与 8 大宏观比值探索器",
+                    detailEN: "Plots the live 3M–5Y–10Y–30Y Treasury curve against its 30-day prior with slope, butterfly convexity, and shape classification, paired with an interactive 8-ratio explorer (10Y–3M, Gold/Silver, Copper/Gold, RUT/SPX, HYG/LQD, TIP/TLT, USD/JPY, HYG) featuring EMA(20), bands, and Z-score percentiles.",
+                    detailZH: "同图呈现 3M–5Y–10Y–30Y 实时美债曲线与 30 日前轨迹，量化斜率、蝶式凸度与形态判定；同步推出 8 大宏观比值深度探索器（含 EMA20、波动带、30 日 Z-Score 与历史分位）。"
+                ),
+                ChangelogBullet(
+                    id: "v106_ritual_arcade",
+                    tagEN: "RITUAL & ARCADE",
+                    tagZH: "晨课与挑战",
+                    titleEN: "Morning Ritual (60s) & Macro Arcade",
+                    titleZH: "60 秒晨间仪式与宏观竞技场",
+                    detailEN: "Start every session with a guided 60-second Morning Ritual covering regime posture, key movers, and next catalysts, then sharpen macro intuition in the Arcade via Daily Calls, the 12-Crisis Time Machine, and 8 unlockable discipline medals.",
+                    detailZH: "通过 60 秒引导式晨间仪式快速掌握当日体制象限、核心异动与待公布催化，并在宏观竞技场中挑战每日方向判断、12 场历史危机时光机复盘与 8 枚可解锁纪律勋章。"
+                ),
+                ChangelogBullet(
+                    id: "v106_duel_search",
+                    tagEN: "DUEL & SEARCH",
+                    tagZH: "对决与搜索",
+                    titleEN: "Head-to-Head Asset Duel (PK) & Universal Search",
+                    titleZH: "资产 1v1 捉对厮杀（PK）与全局即时搜索",
+                    detailEN: "Pit any two of the 36 benchmarks side by side with normalized return curves, relative-strength spread, realized volatility, and rolling correlation—and jump instantaneously across assets, desks, ratios, catalysts, and alerts via Universal Search.",
+                    detailZH: "任选 36 项基准中任意两项进行同屏对比，直览归一化收益曲线、相对强弱差、已实现波动率与滚动相关性；全新全局搜索支持跨资产、席位、比值、日历与预警毫秒直达。"
+                ),
+                ChangelogBullet(
+                    id: "v106_floor_clock_desks",
+                    tagEN: "DESK & CLOCK",
+                    tagZH: "时钟与笔记",
+                    titleEN: "Live Global Trading Floor Clock & Custom Desks / Notes",
+                    titleZH: "全球交易大厅实时时钟与自定义席位 / 笔记",
+                    detailEN: "Track Tokyo, Hong Kong/Shanghai, London, and New York live session states at a glance, assemble custom watchlist desks with persisted ordering, and attach private dated conviction notes directly to any benchmark across 39 alertable metrics.",
+                    detailZH: "一屏追踪东京、港沪、伦敦与纽约四大交易时段实时开闭市状态，支持自由创建并持久保存自定义观察席位，为任意基准撰写私密复盘笔记，并将宏观预警指标扩展至 39 项。"
+                ),
+                ChangelogBullet(
+                    id: "v106_corr_pdf",
+                    tagEN: "CORR & PDF",
+                    tagZH: "相关性与简报",
+                    titleEN: "Live Rolling 30D Correlation & 3-Page PDF Monograph",
+                    titleZH: "实时 30 日滚动相关性矩阵与三页 PDF 专著简报",
+                    detailEN: "Computes live realized 30-day rolling Pearson correlations alongside empirical structural priors to reveal cross-asset correlation-break shifts, and upgrades Executive PDF export to a publication-grade 3-page monograph including curve and correlation telemetry.",
+                    detailZH: "实时计算已实现 30 日滚动皮尔逊相关性并与经验结构先验对照，敏锐捕捉跨资产相关性断裂信号；高管级 PDF 导出升级为三页出版级专著，新增收益率曲线与相关性全景页。"
+                )
+            ]
+        ),
         ChangelogRelease(
             id: "release_1_05",
             version: "1.05",

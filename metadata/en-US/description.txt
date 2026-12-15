@@ -1,28 +1,28 @@
-MacroPulse distills 24 foundational global benchmarks across 7 asset classes into a single, disciplined cross-asset macro terminal for iPhone and iPad Pro.
+MacroPulse distills 36 global macro benchmarks across 8 asset classes into one disciplined cross-asset macro and yield desk for iPhone and iPad Pro.
 
-Designed with Swiss horological typography and dual-theme clarity—Carbon Obsidian Dark for desk work and Museum Ivory Light for daytime reading—MacroPulse replaces fragmented quote feeds with a coherent live view of global liquidity, growth momentum, cross-asset stress, and historical transmission regimes.
+Crafted with Swiss horological typography and dual-theme clarity—Carbon Obsidian Dark and Museum Ivory Light—MacroPulse replaces fragmented feeds with a coherent live view of global liquidity, Treasury curve structure, growth momentum, stress, and historical regimes.
 
 KEY CAPABILITIES
 
-• 24 Live Global Benchmarks Across 7 Asset Classes
-Monitor Rates (US10Y, US3M, TLT, US TIPS), Credit (HYG, LQD), FX (DXY, USD/JPY, EUR/USD, USD/CNY), Volatility (VIX), Commodities (COMEX Gold, Silver, WTI Crude, Natural Gas, Dr. Copper), Global Equities (S&P 500, Nasdaq 100, PHLX Semiconductor, Russell 2000, Nikkei 225, Hang Seng Tech ETF), and Crypto (BTC, ETH). Explore 8 live institutional breadth gauges, interactive Swift Charts with ±1σ volatility bands, RSI(14), 30-day Z-Scores, annualized volatility, macro factor sensitivities, 4-quadrant playbooks, and recursive peer-correlation navigation.
+• 36 Global Benchmarks Across 8 Asset Classes
+Monitor Rates (US 3M, 5Y, 10Y, 30Y, TLT, TIPS), Credit (HYG, LQD), FX (DXY, USD/JPY, EUR/USD, USD/CNY), Volatility (VIX), Commodities (Gold, Silver, WTI Crude, Natural Gas, Copper), Global Equities (S&P 500, Nasdaq 100, SOX, Russell 2000, Nikkei 225, Hang Seng Tech ETF, DAX 40, EEM, XLF), Crypto (BTC, ETH, SOL), and Mega-Cap Tech/AI (NVDA, AAPL, MSFT, TSLA, TSM, AMZN). Inspect interactive charts with Price/Return % toggle, ±1σ bands, Support/Resistance & Fib 50%, RSI(14), 30D Z-Scores, annualized volatility, Max Drawdown %, factor sensitivities, 4-quadrant playbooks, and recursive peer navigation.
 
-• 4-Quadrant Interactive Regime Compass & Quadrant Encyclopedia
-Track Global Liquidity (0–100) versus Growth Momentum (-100 to +100) across Expansion, Reflation, Stagflation, and Deleveraging Stress—complete with a 30-day trajectory replay scrubber, explainable signed factor attribution, quadrant-flip thresholds, automated cross-market divergence alerts, and an interactive Quadrant Encyclopedia.
+• Interactive 4-Tenor U.S. Yield Curve & 8 Ratio Spreads
+Compare today's 3M–5Y–10Y–30Y U.S. Treasury curve against 30 days ago with 10Y–3M, 30Y–5Y, 10Y–5Y, and butterfly convexity readouts across 5 curve-shape regimes. Tap any of 8 breadth & ratio spreads (10Y–3M, Gold/Silver, Copper/Gold, RUT/SPX, HYG/LQD, TIP/TLT, and more) to view 30D series, 20D EMA, ±1σ bands, Z-Score, and percentile.
 
-• 6-Factor Interactive Stress Lab, Historical Analog Matcher & Causal Transmission Explorer
-Simulate exogenous shocks across US 10Y Rates, WTI Crude, VIX, DXY, plus expandable Pro variables for High-Yield Credit Spreads (-100 to +250 bps) and USD/JPY Carry Unwinds (-10% to +10%) using ScrollView-safe tactile CoreHaptics faders. Match any custom shock vector against 6 canonical historical crises via cosine similarity, inspect a 3-stage interactive Causal Transmission Chain (Trigger → Channel → Asset Impact), compare two scenarios head-to-head (A vs B), evaluate 3 educational asset-mix tilt templates, and examine an 8×8 positive semi-definite correlation matrix.
+• Live Trading Floor Clock, Top Movers & Universal Search
+Track real-time session status across Tokyo, Hong Kong, London, New York, and 24/7 Digital markets. Scan 1D, 30D, and Z-Score Top Movers leaderboards, or jump directly to benchmarks, ratios, quadrants, and tools via Spotlight-style universal search.
 
-• Dual-Device iPhone & iPad Pro Adaptive Dual-Pane Terminal
-Switch seamlessly between a pocket-first iPhone instrument and a persistent dual-pane iPad Pro workspace pairing the live Regime Compass, breadth telemetry, and divergences alongside the 24-benchmark matrix and an inline quick inspector.
+• Regime Compass, Stress Lab & Calendar Timezones
+Track Liquidity vs. Growth with a 30D trajectory scrubber, explainable attribution, flip triggers, 90-day Regime History Ledger, and Quadrant Encyclopedia. Simulate 6-factor shocks, match 6 historical crises, explore 3-stage causal chains, compare scenarios A vs B, test Drawdown Risk Budgets with 1-tap auto-fit, toggle Structural 8×8 vs. Live 30D Rolling correlations, and inspect 4 educational mix templates with a Diversification Score. Follow 29 verified 2026–2027 catalysts using a 1-tap 5-timezone switcher (Local, CST, JST, ET, GMT) and 39-metric Threshold Watch.
 
-• Verified Global Macro Catalyst Calendar & Macro Threshold Watch
-Follow verified 2026–2027 FOMC, US CPI, PPI, Core PCE, Non-Farm Payrolls, ECB, BoJ, BoE, and marquee semiconductor earnings with live countdowns, 7-day recent release archive, 1-tap Catalyst-to-Stress simulation, and optional local reminders. Arm institutional Macro Threshold Watch rules across all 24 benchmarks plus 10Y–3M curve, Gold/Silver ratio, and Macro Stress.
+• 60-Second Morning Ritual & Macro Arena (Educational)
+Build macro-literacy habits with a swipeable 5-card Morning Ritual deck and streak tracking. In Macro Arena, keep an educational daily directional journal with next-day auto-grading, try a 12-question blind crisis quiz (1998–2025) with Stress Lab replay, and unlock 8 Swiss-engraved mastery medals—strictly for learning, with zero real money or prizes.
 
-• 6-Size Widgets, Watchlist Desks, Multi-Currency & 2-Page PDF Studio
-Glance at regime status, curve slope, credit breadth, and watch alerts across all 6 Home and Lock Screen widget sizes with direct deep-links. Filter via 6 curated watchlist desks, switch live USD/CNY (including Gold & Silver ¥/g)/JPY/EUR overlays, inspect your on-device Regime History Ledger, test Drawdown Risk Budgets with 1-tap auto-fit, and export 1080×1350 PNGs or a combined 2-page PDF monograph across 3 museum editions.
+• Asset Duel (1v1 PK), Custom Desks & Private Thesis Notes
+Compare any two benchmarks side by side with Base-100 and A/B ratio charts plus Pearson correlation. Organize assets across 8 curated desks plus unlimited local custom desks, and attach private 280-char thesis notes stored strictly on-device.
 
-• Instant Bilingual Support & Zero-Tracking Privacy
-Switch immediately between System, English, and Simplified Chinese (中文). No account required, zero third-party ad or analytics SDKs, and all preferences remain strictly on-device.
+• iPhone & iPad Pro Duo, 3-Page PDF & Zero-Tracking Privacy
+On iPad Pro, use the adaptive dual-pane Control Room with an inline mini yield curve and quick actions. Export 3-page 1080×1350 PDF monographs across 3 museum editions, glance at 6-size interactive widgets, convert 20 assets across USD/CNY (including Gold & Silver ¥/g)/JPY/EUR, and switch EN/ZH instantly. No accounts, zero tracking.
 
-DISCLAIMER: MacroPulse is an informational and educational macro analytics instrument. Market indicators, regime classifications, historical analogs, and stress simulations are quantitative models for research and education only and do not constitute investment advice, brokerage services, or trade recommendations.
+DISCLAIMER: MacroPulse is strictly an informational and educational analytics tool. It involves no real money or prizes, and does not constitute investment advice, brokerage services, or trade recommendations.

@@ -12,11 +12,17 @@ public struct MacroCalendarView: View {
     }
 
     private var l10n: L10n { viewModel.l10n }
+    private var isChinese: Bool { l10n.isChinese }
+
+    private func t(_ en: String, _ zh: String) -> String {
+        isChinese ? zh : en
+    }
 
     public var body: some View {
         NavigationStack {
             TimelineView(.periodic(from: .now, by: 1.0)) { context in
                 let now = context.date
+                let activeTimezone = viewModel.calendarTimezone
                 ScrollView {
                     VStack(spacing: 20) {
                         headerRow
@@ -29,9 +35,10 @@ public struct MacroCalendarView: View {
                             nextCatalystHeroCard(event: heroEvent, now: now)
                         }
 
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 9) {
                             tierFilterRow
                             categoryFilterStrip
+                            timezoneFilterStrip
                         }
 
                         let recent = viewModel.recentEvents
@@ -56,6 +63,7 @@ public struct MacroCalendarView: View {
                                     MacroEventRowCard(
                                         event: event,
                                         now: now,
+                                        timezone: activeTimezone,
                                         isScheduled: viewModel.scheduledEventIDs.contains(event.id),
                                         l10n: l10n,
                                         onToggleReminder: {
@@ -78,6 +86,7 @@ public struct MacroCalendarView: View {
                                     MacroEventRowCard(
                                         event: event,
                                         now: now,
+                                        timezone: activeTimezone,
                                         isScheduled: viewModel.scheduledEventIDs.contains(event.id),
                                         l10n: l10n,
                                         onToggleReminder: {
@@ -193,7 +202,7 @@ public struct MacroCalendarView: View {
 
                 Spacer(minLength: 6)
 
-                Text(formattedEventDateTime(event.date))
+                Text(formattedEventDateTime(event))
                     .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textSecondary)
@@ -330,6 +339,67 @@ public struct MacroCalendarView: View {
                         }
                     }
                 }
+            }
+            .padding(.vertical, 1)
+        }
+    }
+
+    private var timezoneFilterStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                HStack(spacing: 4) {
+                    Image(systemName: "globe")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(t("TZ", "时区"))
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .tracking(0.55)
+                }
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .fixedSize()
+                .padding(.trailing, 2)
+
+                HStack(spacing: 2) {
+                    ForEach(CalendarTimezone.allCases) { tz in
+                        let isSelected = viewModel.calendarTimezone == tz
+                        Button {
+                            guard viewModel.calendarTimezone != tz else { return }
+                            HapticsManager.shared.playSelection()
+                            withAnimation(ObsidianTheme.horologySpring) {
+                                viewModel.calendarTimezone = tz
+                            }
+                        } label: {
+                            Text(tz.shortTag(isChinese: isChinese))
+                                .font(.system(size: 9.8, weight: isSelected ? .bold : .medium, design: .monospaced))
+                                .tracking(0.3)
+                                .foregroundStyle(isSelected ? ObsidianTheme.champagne : ObsidianTheme.textSecondary)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    Capsule(style: .continuous)
+                                        .fill(isSelected ? ObsidianTheme.milledGraphite : Color.clear)
+                                )
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(isSelected ? ObsidianTheme.champagneHairline : Color.clear, lineWidth: 0.65)
+                                )
+                        }
+                        .buttonStyle(NoDimPillButtonStyle())
+                        .accessibilityLabel("\(t("Timezone", "时区")): \(tz.shortTag(isChinese: isChinese))")
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityIdentifier("calendar_tz_\(tz.rawValue)")
+                    }
+                }
+                .padding(2.5)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(ObsidianTheme.anodizedSlate)
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+                )
             }
             .padding(.vertical, 1)
         }
@@ -488,7 +558,7 @@ public struct MacroCalendarView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .center, spacing: 6) {
-                Text("\(formattedEventDateTime(event.date)) · \(event.historicalVolTag)")
+                Text("\(formattedEventDateTime(event)) · \(event.historicalVolTag)")
                     .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textMuted)
                     .lineLimit(1)
@@ -519,8 +589,8 @@ public struct MacroCalendarView: View {
         }
     }
 
-    private func formattedEventDateTime(_ date: Date) -> String {
-        MacroFormatting.localizedDateTime(date, isChinese: l10n.isChinese)
+    private func formattedEventDateTime(_ event: MacroEvent) -> String {
+        event.formattedDateTime(in: viewModel.calendarTimezone, isChinese: isChinese)
     }
 }
 
@@ -556,6 +626,7 @@ private struct VolatilityMeterBars: View {
 private struct MacroEventRowCard: View {
     let event: MacroEvent
     let now: Date
+    let timezone: CalendarTimezone
     let isScheduled: Bool
     let l10n: L10n
     let onToggleReminder: () -> Void
@@ -628,7 +699,7 @@ private struct MacroEventRowCard: View {
             }
 
             HStack(spacing: 6) {
-                Text(MacroFormatting.localizedDateTime(event.date, isChinese: l10n.isChinese))
+                Text(event.formattedDateTime(in: timezone, isChinese: l10n.isChinese))
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textMuted)

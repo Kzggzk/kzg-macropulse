@@ -8,6 +8,7 @@ public enum AssetCategory: String, CaseIterable, Codable, Identifiable, Hashable
     case commodities
     case equities
     case crypto
+    case megaCap
 
     public var id: String { rawValue }
 
@@ -20,6 +21,7 @@ public enum AssetCategory: String, CaseIterable, Codable, Identifiable, Hashable
         case .commodities: return "CMDTY"
         case .equities: return "EQUITY"
         case .crypto: return "CRYPTO"
+        case .megaCap: return "MEGA-CAP"
         }
     }
 
@@ -32,6 +34,7 @@ public enum AssetCategory: String, CaseIterable, Codable, Identifiable, Hashable
         case .commodities: return "商品"
         case .equities: return "权益"
         case .crypto: return "加密"
+        case .megaCap: return "龙头风向"
         }
     }
 
@@ -74,6 +77,18 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
     case natgas = "NG=F"
     case rut = "^RUT"
     case nikkei = "^N225"
+    case us5y = "^FVX"
+    case us30y = "^TYX"
+    case dax = "^GDAXI"
+    case eem = "EEM"
+    case xlf = "XLF"
+    case sol = "SOL-USD"
+    case nvda = "NVDA"
+    case aapl = "AAPL"
+    case msft = "MSFT"
+    case tsla = "TSLA"
+    case tsm = "TSM"
+    case amzn = "AMZN"
 
     public var id: String { rawValue }
 
@@ -105,6 +120,18 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .natgas: return "NATGAS"
         case .rut: return "RUT"
         case .nikkei: return "NIKKEI"
+        case .us5y: return "US5Y"
+        case .us30y: return "US30Y"
+        case .dax: return "DAX"
+        case .eem: return "EEM"
+        case .xlf: return "XLF"
+        case .sol: return "SOL"
+        case .nvda: return "NVDA"
+        case .aapl: return "AAPL"
+        case .msft: return "MSFT"
+        case .tsla: return "TSLA"
+        case .tsm: return "TSM"
+        case .amzn: return "AMZN"
         }
     }
 
@@ -134,6 +161,18 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .natgas: return "NYMEX Natural Gas"
         case .rut: return "Russell 2000 Small Caps"
         case .nikkei: return "Nikkei 225 Japan"
+        case .us5y: return "US 5Y Treasury Yield"
+        case .us30y: return "US 30Y Treasury Yield"
+        case .dax: return "Germany DAX 40"
+        case .eem: return "Emerging Markets ETF"
+        case .xlf: return "US Financials ETF"
+        case .sol: return "Solana Spot"
+        case .nvda: return "NVIDIA"
+        case .aapl: return "Apple"
+        case .msft: return "Microsoft"
+        case .tsla: return "Tesla"
+        case .tsm: return "TSMC ADR"
+        case .amzn: return "Amazon"
         }
     }
 
@@ -163,6 +202,18 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .natgas: return "NYMEX 天然气期货"
         case .rut: return "罗素 2000 小盘股"
         case .nikkei: return "日经 225 指数"
+        case .us5y: return "美债5年收益率"
+        case .us30y: return "美债30年收益率"
+        case .dax: return "德国DAX40"
+        case .eem: return "新兴市场ETF"
+        case .xlf: return "美国金融ETF"
+        case .sol: return "Solana现货"
+        case .nvda: return "英伟达"
+        case .aapl: return "苹果"
+        case .msft: return "微软"
+        case .tsla: return "特斯拉"
+        case .tsm: return "台积电"
+        case .amzn: return "亚马逊"
         }
     }
 
@@ -193,6 +244,18 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .natgas: return "Natural Gas"
         case .rut: return "Russell 2000"
         case .nikkei: return "Nikkei 225"
+        case .us5y: return "5Y Treasury"
+        case .us30y: return "30Y Treasury"
+        case .dax: return "DAX 40"
+        case .eem: return "EM Equities"
+        case .xlf: return "US Financials"
+        case .sol: return "Solana Spot"
+        case .nvda: return "NVIDIA"
+        case .aapl: return "Apple"
+        case .msft: return "Microsoft"
+        case .tsla: return "Tesla"
+        case .tsm: return "TSMC ADR"
+        case .amzn: return "Amazon"
         }
     }
 
@@ -222,36 +285,50 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .natgas: return "天然气"
         case .rut: return "罗素2000"
         case .nikkei: return "日经 225"
+        case .us5y: return "美债5年"
+        case .us30y: return "美债30年"
+        case .dax: return "德国DAX"
+        case .eem: return "新兴市场"
+        case .xlf: return "美国金融"
+        case .sol: return "SOL现货"
+        case .nvda: return "英伟达"
+        case .aapl: return "苹果"
+        case .msft: return "微软"
+        case .tsla: return "特斯拉"
+        case .tsm: return "台积电"
+        case .amzn: return "亚马逊"
         }
     }
 
     public var category: AssetCategory {
         switch self {
-        case .us10y, .us3m, .tlt, .tip: return .rates
+        case .us10y, .us3m, .us5y, .us30y, .tlt, .tip: return .rates
         case .hyg, .lqd: return .credit
         case .dxy, .usdjpy, .eurusd, .usdcny: return .fx
         case .vix: return .volatility
         case .gold, .wti, .copper, .silver, .natgas: return .commodities
-        case .ndx, .sox, .spx, .hstech, .rut, .nikkei: return .equities
-        case .btc, .eth: return .crypto
+        case .ndx, .sox, .spx, .hstech, .rut, .nikkei, .dax, .eem, .xlf: return .equities
+        case .btc, .eth, .sol: return .crypto
+        case .nvda, .aapl, .msft, .tsla, .tsm, .amzn: return .megaCap
         }
     }
 
     public var unit: AssetUnit {
         switch self {
-        case .us10y, .us3m: return .percent
-        case .gold, .wti, .btc, .hyg, .copper, .eth, .tlt, .tip, .lqd, .silver, .natgas: return .usd
+        case .us10y, .us3m, .us5y, .us30y: return .percent
+        case .gold, .wti, .btc, .hyg, .copper, .eth, .tlt, .tip, .lqd, .silver, .natgas,
+             .eem, .xlf, .sol, .nvda, .aapl, .msft, .tsla, .tsm, .amzn: return .usd
         case .hstech: return .hkd
         case .usdjpy, .nikkei: return .jpy
         case .usdcny: return .cny
-        case .dxy, .vix, .ndx, .sox, .spx, .eurusd, .rut: return .points
+        case .dxy, .vix, .ndx, .sox, .spx, .eurusd, .rut, .dax: return .points
         }
     }
 
     /// Indicates whether rising values generally represent tighter financial conditions or macro stress.
     public var isTighteningIndicator: Bool {
         switch self {
-        case .us10y, .us3m, .dxy, .vix, .usdjpy, .usdcny: return true
+        case .us10y, .us3m, .us5y, .us30y, .dxy, .vix, .usdjpy, .usdcny: return true
         default: return false
         }
     }
@@ -282,6 +359,18 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .natgas: return 3.971
         case .rut: return 2646.16
         case .nikkei: return 57564.61
+        case .us5y: return 4.705
+        case .us30y: return 5.242
+        case .dax: return 25176.70
+        case .eem: return 56.46
+        case .xlf: return 53.66
+        case .sol: return 55.70
+        case .nvda: return 123.62
+        case .aapl: return 332.67
+        case .msft: return 428.19
+        case .tsla: return 362.57
+        case .tsm: return 323.20
+        case .amzn: return 253.28
         }
     }
 
@@ -311,6 +400,18 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .natgas: return 3.974
         case .rut: return 2653.03
         case .nikkei: return 59814.04
+        case .us5y: return 4.734
+        case .us30y: return 5.267
+        case .dax: return 25358.32
+        case .eem: return 57.30
+        case .xlf: return 54.31
+        case .sol: return 55.79
+        case .nvda: return 127.53
+        case .aapl: return 338.65
+        case .msft: return 439.91
+        case .tsla: return 349.17
+        case .tsm: return 330.97
+        case .amzn: return 252.39
         }
     }
 
@@ -365,6 +466,30 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
             return [2788.40, 2772.10, 2754.60, 2765.20, 2741.80, 2722.50, 2705.90, 2692.40, 2710.80, 2726.30, 2735.10, 2714.50, 2691.20, 2678.60, 2696.40, 2708.10, 2681.50, 2648.90, 2642.10, 2658.40, 2653.03, 2646.16]
         case .nikkei:
             return [59920.00, 60140.50, 59880.20, 60050.80, 59790.40, 59510.00, 59280.60, 59040.20, 59360.00, 59620.40, 59890.10, 59640.80, 59210.50, 58980.00, 59310.40, 59590.20, 59420.60, 59150.80, 59480.20, 59720.50, 59814.04, 57564.61]
+        case .us5y:
+            return [4.542, 4.501, 4.518, 4.515, 4.612, 4.630, 4.715, 4.758, 4.730, 4.712, 4.688, 4.670, 4.558, 4.568, 4.552, 4.514, 4.590, 4.576, 4.642, 4.685, 4.734, 4.705]
+        case .us30y:
+            return [5.062, 5.020, 5.038, 5.040, 5.145, 5.162, 5.248, 5.292, 5.265, 5.246, 5.220, 5.202, 5.082, 5.095, 5.078, 5.034, 5.118, 5.105, 5.174, 5.220, 5.267, 5.242]
+        case .dax:
+            return [26140.50, 26020.15, 25885.40, 25948.20, 25790.60, 25665.80, 25540.25, 25455.90, 25582.40, 25695.10, 25760.80, 25615.30, 25468.70, 25392.40, 25510.60, 25598.20, 25420.45, 25265.10, 25218.80, 25312.50, 25358.32, 25176.70]
+        case .eem:
+            return [60.85, 60.48, 60.12, 59.86, 59.45, 59.02, 58.64, 58.18, 58.52, 58.78, 58.42, 57.96, 58.30, 58.55, 58.24, 57.92, 57.68, 57.45, 57.22, 57.08, 57.30, 56.46]
+        case .xlf:
+            return [56.42, 56.18, 55.88, 56.04, 55.72, 55.44, 55.16, 54.92, 55.20, 55.46, 55.62, 55.28, 54.86, 54.68, 54.98, 55.14, 54.76, 54.24, 54.12, 54.38, 54.31, 53.66]
+        case .sol:
+            return [78.40, 76.15, 73.90, 72.10, 73.25, 69.80, 67.45, 65.20, 68.10, 65.60, 63.40, 61.55, 62.80, 60.45, 58.60, 59.15, 61.20, 62.40, 58.95, 56.85, 55.79, 55.70]
+        case .nvda:
+            return [134.80, 133.45, 131.90, 132.85, 129.95, 128.40, 126.85, 125.10, 127.40, 129.80, 131.25, 128.60, 125.90, 124.20, 126.75, 128.30, 126.15, 123.80, 121.95, 125.90, 127.53, 123.62]
+        case .aapl:
+            return [348.20, 346.85, 345.10, 346.05, 343.90, 342.15, 340.60, 339.20, 341.10, 342.95, 344.20, 342.40, 339.85, 338.40, 340.25, 341.80, 339.10, 336.95, 335.40, 337.90, 338.65, 332.67]
+        case .msft:
+            return [454.60, 452.40, 450.25, 451.50, 448.30, 445.90, 443.75, 441.60, 444.20, 446.85, 448.90, 446.15, 442.40, 440.10, 442.95, 444.80, 441.20, 438.45, 436.10, 439.15, 439.91, 428.19]
+        case .tsla:
+            return [378.50, 372.40, 366.80, 370.20, 362.10, 355.90, 349.40, 343.80, 351.60, 358.90, 363.40, 356.20, 347.50, 341.90, 348.70, 354.30, 346.80, 339.50, 336.20, 344.60, 349.17, 362.57]
+        case .tsm:
+            return [342.60, 340.15, 337.40, 339.10, 333.80, 330.95, 328.20, 325.10, 329.40, 333.85, 336.50, 331.40, 326.75, 323.60, 328.45, 331.20, 327.90, 322.80, 319.15, 327.40, 330.97, 323.20]
+        case .amzn:
+            return [261.40, 259.95, 258.50, 259.40, 257.20, 255.60, 254.15, 252.80, 254.65, 256.30, 257.80, 255.90, 253.40, 251.95, 253.85, 255.20, 252.60, 250.45, 249.10, 251.55, 252.39, 253.28]
         }
     }
 
@@ -418,6 +543,30 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
             return "US domestic small-cap breadth benchmark. Highly sensitive to regional bank credit conditions, floating-rate debt costs, and cyclical expansion."
         case .nikkei:
             return "Japan flagship equity index capturing global export beta, yen-carry sensitivity, corporate governance reform, and BoJ policy shifts."
+        case .us5y:
+            return "Belly of the US Treasury curve anchoring medium-term Fed policy expectations, auto and corporate borrowing rates, and curve butterfly convexity."
+        case .us30y:
+            return "Ultra-long US Treasury benchmark reflecting fiscal deficit term premia, long-run inflation credibility, and institutional pension duration demand."
+        case .dax:
+            return "Germany flagship blue-chip equity index capturing European industrial exports, global manufacturing cycles, energy costs, and ECB policy."
+        case .eem:
+            return "Broad emerging-market equity ETF spanning Asia, Latin America, and EMEA. Highly sensitive to DXY liquidity cycles, China demand, and commodity flows."
+        case .xlf:
+            return "US Financials sector ETF tracking major banks, insurers, and capital markets. Reflects net interest margins, yield-curve slope, and credit quality."
+        case .sol:
+            return "High-beta Layer-1 smart-contract asset amplifying on-chain retail velocity, crypto risk budgets, and global marginal liquidity shifts."
+        case .nvda:
+            return "Primary AI compute accelerator bellwether. Directly proxies hyperscaler data-center capex, semiconductor pricing power, and global tech risk appetite."
+        case .aapl:
+            return "Global consumer-ecosystem and mega-cap quality anchor. Balances hardware replacement cycles, high-margin services cash flow, and defensive equity demand."
+        case .msft:
+            return "Enterprise cloud and AI software infrastructure flagship. Anchors institutional quality growth through recurring Azure and productivity cash flows."
+        case .tsla:
+            return "High-beta EV, energy-storage, and autonomous-mobility bellwether. Amplifies equity risk appetite, consumer financing sensitivity, and momentum flows."
+        case .tsm:
+            return "World-leading advanced semiconductor foundry ADR. Anchors the physical AI and mobile silicon supply chain alongside Asia-Pacific geopolitical risk."
+        case .amzn:
+            return "Dual-engine global e-commerce and AWS cloud leader. Bridges US household consumption resilience with enterprise AI infrastructure spending."
         }
     }
 
@@ -471,6 +620,30 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
             return "美国本土中小盘风险广度基准，对再融资利率、区域银行信用供给及实体经济扩张弹性极高。"
         case .nikkei:
             return "日本旗舰股市基准，融合全球出口景气、日元汇率弹性、企业治理改革与日央行政策路径。"
+        case .us5y:
+            return "美债曲线中段核心锚点，灵敏反映中期美联储政策利率路径、企业与消费信贷定价以及收益率曲线蝶式凸度。"
+        case .us30y:
+            return "超长端美债收益率基准，集中刻画财政赤字期限溢价、长期通胀锚定信誉及全球养老金机构久期配置需求。"
+        case .dax:
+            return "德国旗舰蓝筹股市基准，集中映射欧洲高端制造与出口景气、能源成本变化、全球贸易周期及欧央行政策预期。"
+        case .eem:
+            return "覆盖亚洲、拉美与欧洲新兴市场的宽基 ETF，对美元流动性周期、中国需求脉冲及全球大宗商品景气高度敏感。"
+        case .xlf:
+            return "美国金融板块 ETF，涵盖大型银行、保险与资本市场机构，直观反映净息差预期、收益率曲线斜率与信贷资产质量。"
+        case .sol:
+            return "高弹性高性能公链资产，对链上交易活跃度、加密市场风险预算扩张与全球边际美元流动性拐点具有显著放大效应。"
+        case .nvda:
+            return "全球 AI 算力芯片核心风向标，直接映射云巨头数据中心资本开支强度、半导体定价权与全球科技股风险偏好。"
+        case .aapl:
+            return "全球消费科技生态与高质量蓝筹之锚，兼具硬件换机周期、高毛利服务现金流以及震荡市中的防御配置属性。"
+        case .msft:
+            return "企业级云计算与 AI 软件基础设施旗舰，依托高确定性 Azure 与订阅现金流成为机构核心质量成长配置基准。"
+        case .tsla:
+            return "高弹性电动车、储能与自动驾驶风向标，放大反映市场动量情绪、消费端利率敏感度与前沿科技风险偏好。"
+        case .tsm:
+            return "全球领先先进制程晶圆代工龙头 ADR，稳居 AI 与移动芯片实体供应链核心，同时承载亚太出口与地缘风险定价。"
+        case .amzn:
+            return "全球电商零售与 AWS 云计算双引擎龙头，横跨美国居民消费韧性与企业级 AI 基础设施资本开支两大宏观主线。"
         }
     }
 
@@ -500,10 +673,22 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .natgas: return [.wti, .tip, .copper]
         case .rut: return [.spx, .hyg, .vix]
         case .nikkei: return [.usdjpy, .sox, .spx]
+        case .us5y: return [.us10y, .us30y, .tlt]
+        case .us30y: return [.tlt, .us10y, .us5y]
+        case .dax: return [.spx, .nikkei, .vix]
+        case .eem: return [.hstech, .dxy, .copper]
+        case .xlf: return [.spx, .rut, .hyg]
+        case .sol: return [.eth, .btc, .ndx]
+        case .nvda: return [.sox, .tsm, .ndx]
+        case .aapl: return [.ndx, .spx, .msft]
+        case .msft: return [.ndx, .spx, .amzn]
+        case .tsla: return [.ndx, .rut, .btc]
+        case .tsm: return [.sox, .nvda, .ndx]
+        case .amzn: return [.ndx, .spx, .msft]
         }
     }
 
-    /// Top 4 strongest positive/inverse institutional peer relationships across all 24 benchmarks
+    /// Top 4 strongest positive/inverse institutional peer relationships across all 36 benchmarks
     /// powering the AssetDetailSheet interactive Peer Correlation Web.
     public static func peerRelationships(
         for asset: MacroAssetID
@@ -677,10 +862,94 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
                 (.spx, 0.71, "Global developed-market equity allocation beta", "与标普500共享全球发达市场机构权益配置"),
                 (.vix, -0.65, "Global vol spikes trigger yen carry & Nikkei unwinds", "恐慌升温叠加日元平仓易放大日股回撤")
             ]
+        case .us5y:
+            return [
+                (.us10y, 0.94, "Tight parallel co-movement across the Treasury belly", "美债中长端收益率曲线呈现高度同步联动"),
+                (.tlt, -0.88, "Inverse Treasury duration link on rate shifts", "利率变动与长债 ETF 价格呈显著反向久期关系"),
+                (.us30y, 0.87, "Shared macro inflation & term-structure repricing", "共同反映宏观通胀预期与期限结构重定价"),
+                (.dxy, 0.62, "Medium-term yield spreads anchor broad dollar bids", "中期美债利差走阔直接吸引全球美元买盘")
+            ]
+        case .us30y:
+            return [
+                (.tlt, -0.96, "Direct inverse anchor for 20Y+ Treasury bond duration", "作为超长债 ETF 核心定价锚呈极强反向关系"),
+                (.us10y, 0.95, "Co-moves tightly with the 10Y benchmark yield", "与10年美债收益率紧密联动刻画长端利率中枢"),
+                (.us5y, 0.87, "Curve-wide sensitivity to Fed & fiscal term premia", "同步受美联储路径与财政期限溢价变化牵引"),
+                (.lqd, -0.81, "Long-duration IG corporate credit tracks 30Y yields", "长久期投资级企业债高度敏感于30年利率波动")
+            ]
+        case .dax:
+            return [
+                (.spx, 0.78, "Global developed-market equity risk-on co-movement", "与标普500共享全球发达市场风险偏好周期"),
+                (.nikkei, 0.69, "Export-heavy industrial & automotive beta overlap", "同属出口导向型工业制造基准，周期高度呼应"),
+                (.vix, -0.66, "Global implied vol spikes tighten European equity bids", "全球隐含波动率跃升往往触发欧股同步减仓"),
+                (.eem, 0.61, "Shared exposure to global trade & Asian demand", "共同受益于全球贸易扩张与亚洲制造需求回暖")
+            ]
+        case .eem:
+            return [
+                (.hstech, 0.74, "China & Greater Asia form the core EEM weight", "中国及大中华科技板块构成新兴市场核心权重"),
+                (.dxy, -0.68, "Stronger dollar tightens EM external liquidity", "强美元收紧新兴市场离岸美元融资与估值"),
+                (.copper, 0.64, "Industrial commodity & global trade cycle proxy", "同受全球工业补库与贸易扩张周期驱动"),
+                (.usdcny, -0.62, "Yuan stability anchors regional EM FX & inflows", "人民币汇价趋稳直接支撑亚洲新兴市场外资流入")
+            ]
+        case .xlf:
+            return [
+                (.spx, 0.86, "Core cyclical heavyweight inside the S&P 500", "作为标普500核心周期权重板块走势高度同频"),
+                (.rut, 0.81, "Shared domestic credit & regional-bank sensitivity", "与罗素小盘共享本土信贷与实体经济景气度"),
+                (.hyg, 0.73, "Tighter credit spreads strengthen bank asset quality", "信用利差收窄直接改善银行信贷与盈利预期"),
+                (.vix, -0.71, "Volatility spikes depress financial risk valuations", "恐慌升温阶段金融板块风险溢价迅速走阔")
+            ]
+        case .sol:
+            return [
+                (.eth, 0.84, "High-beta smart-contract ecosystem liquidity sibling", "同属智能合约公链生态，对风险预算高度共振"),
+                (.btc, 0.79, "Amplifies Bitcoin-led global crypto risk cycles", "放大跟随比特币主导的全球加密流动性周期"),
+                (.ndx, 0.56, "Tracks speculative growth & tech risk appetite", "与纳指共享高弹性科技成长与流动性偏好"),
+                (.dxy, -0.49, "Firmer dollar liquidity compresses high-beta crypto", "强美元收紧边际流动性压制高弹性加密资产")
+            ]
+        case .nvda:
+            return [
+                (.sox, 0.88, "Flagship weighting & cycle leader inside PHLX Semis", "作为费城半导体核心权重与算力周期绝对龙头"),
+                (.tsm, 0.82, "Direct advanced-node foundry manufacturing partner", "与核心先进制程代工厂台积电形成紧密供应链共振"),
+                (.ndx, 0.79, "Primary AI earnings driver for Nasdaq 100", "直接主导纳斯达克100的 AI 盈利预期与估值情绪"),
+                (.msft, 0.66, "Hyperscaler AI cloud capex customer linkage", "作为核心云巨头算力买家，资本开支周期高度绑定")
+            ]
+        case .aapl:
+            return [
+                (.ndx, 0.83, "Anchor constituent driving Nasdaq 100 index beta", "作为纳斯达克100压舱石权重走势高度同频"),
+                (.spx, 0.80, "Core mega-cap weighting across institutional S&P 500", "占据标普500核心权重，反映机构大盘配置动向"),
+                (.msft, 0.68, "Shared quality mega-cap & ecosystem leadership flows", "同享全球高质量科技巨头与被动指数配置资金"),
+                (.vix, -0.61, "Calm volatility supports mega-cap multiple stability", "低波动环境有利于龙头高确定性估值保持稳健")
+            ]
+        case .msft:
+            return [
+                (.ndx, 0.87, "Core cloud & AI weight anchoring Nasdaq 100", "作为纳指核心云计算与 AI 权重股高度联动"),
+                (.spx, 0.82, "Institutional quality-growth bellwether in S&P 500", "代表标普500机构级质量成长的核心盈利基准"),
+                (.amzn, 0.72, "Twin hyperscale cloud (Azure & AWS) capex peer", "同为全球超大规模云巨头，企业 IT 需求高度同步"),
+                (.aapl, 0.68, "Shared passive & defensive mega-cap capital flows", "共享全球被动指数与防御型科技龙头资金流")
+            ]
+        case .tsla:
+            return [
+                (.ndx, 0.67, "High-beta growth constituent inside Nasdaq 100", "作为纳指高弹性成长权重股放大跟随科技趋势"),
+                (.rut, 0.58, "Shared retail risk appetite & rate-sensitive beta", "与小盘股共享市场风险偏好及利率敏感度"),
+                (.btc, 0.52, "High-beta momentum & retail liquidity overlap", "与比特币在动量情绪与边际流动性上高度呼应"),
+                (.vix, -0.50, "Volatility jumps compress high-duration growth multiples", "恐慌抬头迅速压缩高估值高弹性成长溢价")
+            ]
+        case .tsm:
+            return [
+                (.sox, 0.87, "Cornerstone foundry inside the semiconductor index", "作为费城半导体核心代工基石与芯片周期高度同频"),
+                (.nvda, 0.82, "Primary manufacturing backbone for AI accelerators", "承载核心 AI 芯片先进制程代工，订单高度绑定"),
+                (.ndx, 0.76, "Tracks global hyperscaler & consumer-tech demand", "紧密映射纳指科技巨头硬件与算力采购需求"),
+                (.nikkei, 0.65, "Asian semiconductor supply-chain & export overlap", "与日股半导体设备及亚洲高端出口链条共振")
+            ]
+        case .amzn:
+            return [
+                (.ndx, 0.84, "Core consumer-tech & cloud driver of Nasdaq 100", "作为纳指消费科技与云基础设施核心成分高度联动"),
+                (.spx, 0.79, "Reflects broad US consumption & enterprise IT spend", "同步刻画美国居民消费韧性与企业云支出景气"),
+                (.msft, 0.72, "Shared AWS vs Azure enterprise cloud demand cycle", "与微软共享超大规模云计算与 AI 商业化周期"),
+                (.vix, -0.62, "Lower implied vol expands mega-cap growth appetite", "波动率回落释放机构对高质量成长龙头的风险预算")
+            ]
         }
     }
 
-    /// Concise educational 4-quadrant historical behavior playbook for each of the 24 benchmarks.
+    /// Concise educational 4-quadrant historical behavior playbook for each of the 36 benchmarks.
     public func regimePlaybook(for regime: MacroRegime, isChinese: Bool) -> String {
         switch (self, regime) {
         // US10Y
@@ -922,6 +1191,126 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
             return isChinese ? "日元套息急剧平仓叠加日元飙升形成双重打击，日经 225 常承受跨市场放大波动。" : "Abrupt yen appreciation during carry unwinds compounds global equity selloffs in Tokyo."
         case (.nikkei, .reflation):
             return isChinese ? "名义通胀回归、弱日元增厚出口盈利叠加日企治理改革，往往成为日股相对强势象限。" : "Domestic nominal reflation, firmer USD/JPY, and governance reforms historically favor Nikkei beta."
+
+        // US5Y
+        case (.us5y, .expansion):
+            return isChinese ? "降息预期温和兑现推动中端收益率回落，直接降低企业与居民中期融资成本。" : "Orderly easing expectations pull 5Y yields lower, lowering medium-term corporate borrowing costs."
+        case (.us5y, .stagflation):
+            return isChinese ? "滞胀制约央行宽松节奏，5年期收益率易维持高位粘性并推高曲线蝶式凸度。" : "Sticky inflation curbs easing speed, pinning 5Y yields elevated and lifting belly convexity."
+        case (.us5y, .panicFlush):
+            return isChinese ? "避险买盘与降息定价共振，中端美债收益率通常率先快速下行并推动曲线牛陡。" : "Flight-to-safety bids and rapid cut pricing typically pull the 5Y belly sharply lower."
+        case (.us5y, .reflation):
+            return isChinese ? "强劲名义增长抬升中性利率预期，5年期收益率同步上行收紧信用定价基准。" : "Firm nominal growth lifts neutral-rate pricing, pushing 5Y yields higher across credit markets."
+
+        // US30Y
+        case (.us30y, .expansion):
+            return isChinese ? "温和通胀与稳健增长锚定长期预期，30年期收益率趋于平稳或缓步下行。" : "Benign inflation expectations keep ultra-long yields anchored or drifting gently lower."
+        case (.us30y, .stagflation):
+            return isChinese ? "通胀粘性叠加上行财政赤字供给，推升30年期期限溢价使其难现顺畅回落。" : "Sticky inflation and fiscal issuance expand the 30Y term premium, capping bond rallies."
+        case (.us30y, .panicFlush):
+            return isChinese ? "流动性冲击消退后，机构长期避险配置往往压低超长端收益率提供久期缓冲。" : "Once acute liquidity stress clears, pension and haven bids pull 30Y yields lower."
+        case (.us30y, .reflation):
+            return isChinese ? "名义增长与通胀溢价共振是超长端最敏感阶段，30年期收益率易领涨并引发曲线熊陡。" : "Rising nominal growth and inflation premia lift 30Y yields fastest, driving bear steepening."
+
+        // DAX
+        case (.dax, .expansion):
+            return isChinese ? "全球贸易回暖与温和能源成本提振欧洲工业出口，DAX 40 估值与盈利同步修复。" : "Firmer global trade and calm energy costs lift European exporter earnings and DAX multiples."
+        case (.dax, .stagflation):
+            return isChinese ? "能源价格粘性与外需放缓双重挤压制造利润，德国蓝筹通常相对美股质量股承压。" : "Elevated energy input costs and softer external demand squeeze European industrial margins."
+        case (.dax, .panicFlush):
+            return isChinese ? "全球去杠杆与强美元避险压制周期性出口股，DAX 40 往往伴随高波动深度回调。" : "Global deleveraging and cyclical export exposure drive sharp drawdowns across German equities."
+        case (.dax, .reflation):
+            return isChinese ? "全球制造业补库与资本品需求扩张为工业权重股提供强劲名义盈利支撑。" : "Global industrial restocking and capital-goods demand underpin constructive cyclical DAX gains."
+
+        // EEM
+        case (.eem, .expansion):
+            return isChinese ? "弱美元与美联储宽松释放跨境资本，新兴市场往往迎来汇率与估值双击行情。" : "Softer USD and easing policy unlock capital inflows, creating classic EM expansion tailwinds."
+        case (.eem, .stagflation):
+            return isChinese ? "高利率叠加全球贸易减速拖累出口型经济体，内部走势向资源国与政策国分化。" : "Sticky global rates and slower trade weigh on broad EM, favoring commodity exporters over importers."
+        case (.eem, .panicFlush):
+            return isChinese ? "强美元现金回补触发新兴市场资金集中流出，离岸权益与本币汇价易同步承压。" : "Defensive USD squeezes spark sharp EM outflows, pressuring both equities and local currencies."
+        case (.eem, .reflation):
+            return isChinese ? "大宗商品景气提供盈利缓冲，但需警惕美债收益率上行与强美元的估值阻力。" : "Firmer commodity demand aids cyclical earnings, tempered by higher US yields and a firm dollar."
+
+        // XLF
+        case (.xlf, .expansion):
+            return isChinese ? "低违约率、温和正斜率曲线与活跃资本市场活动共同支撑金融板块稳健上行。" : "Benign credit losses, healthy curve slope, and active dealmaking support steady financial gains."
+        case (.xlf, .stagflation):
+            return isChinese ? "增长放缓引发拨备担忧叠加曲线趋平，银行净息差与估值扩张空间受限。" : "Slowing growth and flatter curves curb net interest margins while lifting credit-loss scrutiny."
+        case (.xlf, .panicFlush):
+            return isChinese ? "信用利差急剧走阔与流动性紧张直接冲击金融估值，板块往往同步承受显著抛压。" : "Widening credit spreads and funding stress weigh directly on bank and capital-market valuations."
+        case (.xlf, .reflation):
+            return isChinese ? "曲线熊陡增厚净息差叠加强劲名义信贷需求，金融板块常成为再通胀期轮动主力。" : "Bear-steepening curves lift net interest margins, making financials a classic reflation leader."
+
+        // SOL
+        case (.sol, .expansion):
+            return isChinese ? "充裕美元流动性推动资金向高弹性链上生态扩散，Solana 往往展现放大领涨弹性。" : "Abundant liquidity fuels rotation down the risk curve, amplifying high-beta Solana upside."
+        case (.sol, .stagflation):
+            return isChinese ? "风险预算收缩阶段高弹性山寨公链承压显著，波动率远高于比特币与主流权益。" : "Tighter risk budgets weigh heavily on high-beta Layer-1 tokens relative to Bitcoin."
+        case (.sol, .panicFlush):
+            return isChinese ? "跨资产去杠杆与链上清算共振，Solana 通常录得高于大盘的剧烈回撤波动。" : "Cross-asset deleveraging and leveraged liquidations typically trigger outsized Solana drawdowns."
+        case (.sol, .reflation):
+            return isChinese ? "高利率压制高风险溢价，走势高度依赖比特币动量与全球边际流动性边际改善。" : "Higher discount rates cap speculative multiples, keeping returns tied to net liquidity shifts."
+
+        // NVDA
+        case (.nvda, .expansion):
+            return isChinese ? "低贴现率叠加云巨头 AI 资本开支扩张，盈利上修与估值弹性形成强劲双击。" : "Benign discount rates plus accelerating AI data-center capex fuel powerful earnings and multiple gains."
+        case (.nvda, .stagflation):
+            return isChinese ? "宏观放缓引发资本开支增速审视，高预期估值端易出现阶段性高波动消化。" : "Macro deceleration triggers scrutiny of hyperscaler capex pacing, elevating valuation volatility."
+        case (.nvda, .panicFlush):
+            return isChinese ? "作为机构高拥挤高弹性算力龙头，系统性降杠杆期往往伴随剧烈流动性回撤。" : "High-beta institutional crowding exposes NVDA to sharp swings during systematic deleveraging."
+        case (.nvda, .reflation):
+            return isChinese ? "刚性算力需求与强劲营收增速对冲利率上行，但高估值仍对长端美债飙升敏感。" : "Strong AI compute earnings cushion higher yields, though rapid rate spikes cap multiples."
+
+        // AAPL
+        case (.aapl, .expansion):
+            return isChinese ? "温和利率与稳健消费需求支撑生态变现，苹果通常展现低波动稳健复利走势。" : "Benign yields and resilient consumer demand support steady compounding across hardware and services."
+        case (.aapl, .stagflation):
+            return isChinese ? "充沛现金流与持续回购赋予防御避风港属性，往往在滞胀期跑赢高弹性成长股。" : "Fortress cash flows and steady buybacks often make Apple a relative quality haven inside tech."
+        case (.aapl, .panicFlush):
+            return isChinese ? "虽难完全免受指数被动抛压，但优质资产负债表使其回撤通常浅于高 Beta 科技股。" : "Exposed to passive index selling, yet balance-sheet quality typically cushions drawdowns vs peers."
+        case (.aapl, .reflation):
+            return isChinese ? "名义消费韧性与定价权提供盈利支撑，但长久期估值端易跑输强周期价值板块。" : "Pricing power supports steady earnings, though multiples tend to lag cyclical value sectors."
+
+        // MSFT
+        case (.msft, .expansion):
+            return isChinese ? "企业云支出扩张叠加温和贴现率，高质量 AI 订阅盈利推动估值与股价稳步走高。" : "Expanding enterprise cloud budgets and calm yields lift recurring AI and software multiples."
+        case (.msft, .stagflation):
+            return isChinese ? "任务关键型企业软件与现金流确定性突出，往往成为机构防御科技配置的核心首选。" : "Mission-critical enterprise subscriptions and AAA balance-sheet strength anchor relative resilience."
+        case (.msft, .panicFlush):
+            return isChinese ? "去杠杆冲击下随宽基同步回撤，但高粘性经常性收入常使其成为率先企稳的龙头。" : "Pulls back with broad equities during risk-off waves, though recurring revenue aids early stabilization."
+        case (.msft, .reflation):
+            return isChinese ? "企业名义 IT 预算韧性与 AI 商业化抵消部分利率阻力，整体表现趋于稳健平衡。" : "Nominal IT spending resilience and AI monetization partially offset rising long-end discount rates."
+
+        // TSLA
+        case (.tsla, .expansion):
+            return isChinese ? "融资利率下行提振车贷需求与高久期成长溢价，特斯拉往往呈现显著高弹性领涨。" : "Lower financing rates boost auto affordability and long-duration growth multiples simultaneously."
+        case (.tsla, .stagflation):
+            return isChinese ? "高利率挤压消费端月供能力叠加供应链成本压力，盈利预期与波动率双向承压。" : "Elevated borrowing costs and cost stickiness weigh on vehicle demand and margin elasticity."
+        case (.tsla, .panicFlush):
+            return isChinese ? "高 Beta 动量属性在恐慌去杠杆阶段被迅速放大，回撤幅度通常显著高于纳指。" : "High-beta momentum positioning amplifies downside swings sharply during acute risk-off flushes."
+        case (.tsla, .reflation):
+            return isChinese ? "需求韧性与自动驾驶叙事提供阶段性弹性，但美债收益率上行直接压制高估值空间。" : "Growth narratives spark tactical rallies, though rising yields impose friction on long-dated multiples."
+
+        // TSM
+        case (.tsm, .expansion):
+            return isChinese ? "全球 AI 与消费电子晶圆产能利用率爬坡，配合弱美元外资回流展现强劲趋势。" : "Rising leading-edge fab utilization and softer-USD foreign inflows drive strong cyclical upside."
+        case (.tsm, .stagflation):
+            return isChinese ? "终端电子库存消化放缓压制传统制程，先进制程 AI 订单成为核心盈利护城河。" : "Softer consumer-electronics demand weighs on mature nodes while leading-edge AI orders cushion margins."
+        case (.tsm, .panicFlush):
+            return isChinese ? "受全球半导体高 Beta 去杠杆与离岸亚太风险偏好收缩双重影响，波动显著放大。" : "Global semiconductor deleveraging and offshore Asia risk aversion amplify drawdown volatility."
+        case (.tsm, .reflation):
+            return isChinese ? "全球制造业与算力硬件资本开支景气支撑代工定价权，相对纯软件成长更具韧性。" : "Firm global hardware capex and pricing power support earnings momentum relative to pure software."
+
+        // AMZN
+        case (.amzn, .expansion):
+            return isChinese ? "美国居民消费健康叠加 AWS 云支出加速，双重增长引擎驱动显著经营杠杆释放。" : "Healthy US consumption and accelerating AWS workloads unlock strong operating leverage."
+        case (.amzn, .stagflation):
+            return isChinese ? "物流与成本粘性考验零售利润率，高毛利云服务与广告业务提供关键盈利缓冲。" : "Cost inflation tests retail margins, while high-margin AWS and advertising cushion total profit."
+        case (.amzn, .panicFlush):
+            return isChinese ? "消费预期转弱与长久期估值收缩叠加，回撤深度往往介于防御巨头与高 Beta 芯片之间。" : "Softer consumption outlook and multiple compression weigh on shares during broad de-risking."
+        case (.amzn, .reflation):
+            return isChinese ? "强劲名义零售额与企业数字化投入支撑营收增长，对冲部分长端收益率上行压力。" : "Resilient nominal retail sales and enterprise cloud demand help offset higher discount rates."
         }
     }
 

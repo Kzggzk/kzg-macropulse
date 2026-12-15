@@ -25,9 +25,39 @@ public enum RadarMetricPeriod: String, CaseIterable, Identifiable, Hashable, Sen
     public var id: String { rawValue }
 }
 
+public enum ActiveV106Sheet: Identifiable, Hashable, Sendable {
+    case yieldCurve
+    case spreadRatio(MacroRatioID)
+    case search
+    case arcade
+    case ritual
+    case duel(assetA: MacroAssetID, assetB: MacroAssetID)
+    case customDeskComposer
+
+    public var id: String {
+        switch self {
+        case .yieldCurve:
+            return "yieldCurve"
+        case .spreadRatio(let ratioID):
+            return "spreadRatio_\(ratioID.rawValue)"
+        case .search:
+            return "search"
+        case .arcade:
+            return "arcade"
+        case .ritual:
+            return "ritual"
+        case .duel(let assetA, let assetB):
+            return "duel_\(assetA.rawValue)_\(assetB.rawValue)"
+        case .customDeskComposer:
+            return "customDeskComposer"
+        }
+    }
+}
+
 public enum BriefPosterPage: String, CaseIterable, Identifiable, Hashable, Sendable {
     case executivePulse
     case attributionScorecard
+    case yieldAndMovers
 
     public var id: String { rawValue }
 
@@ -38,6 +68,8 @@ public enum BriefPosterPage: String, CaseIterable, Identifiable, Hashable, Senda
             return l10n.briefPagePulseTitle
         case .attributionScorecard:
             return l10n.briefPageScorecardTitle
+        case .yieldAndMovers:
+            return l10n.briefPageYieldMoversTitle
         }
     }
 }
@@ -140,10 +172,38 @@ public final class MacroPulseViewModel: ObservableObject {
     @Published public var posterTheme: PosterTheme = .obsidianGold
     @Published public var briefPosterPage: BriefPosterPage = .executivePulse
 
+    // v1.06 Unified Sheet Router, Macro Arcade, Personal Desks, Notes & Preferences
+    @Published public var activeV106Sheet: ActiveV106Sheet? = nil
+    @Published public var arcadeState: MacroArcadeState = .empty
+    @Published public var customDesks: [CustomWatchlistDesk] = []
+    @Published public var activeCustomDeskID: String? = nil
+    @Published public var assetNotes: [String: String] = [:]
+    @Published public var hapticsEnabled: Bool {
+        didSet {
+            if HapticsManager.shared.isEnabled != hapticsEnabled {
+                HapticsManager.shared.isEnabled = hapticsEnabled
+            }
+            SnapshotStore.saveHapticsEnabled(hapticsEnabled)
+        }
+    }
+    @Published public var defaultLandingTab: AppTab {
+        didSet {
+            SnapshotStore.saveDefaultTabRaw(defaultLandingTab.rawValue)
+        }
+    }
+    @Published public var calendarTimezone: CalendarTimezone {
+        didSet {
+            SnapshotStore.saveCalendarTimezoneRaw(calendarTimezone.rawValue)
+        }
+    }
+    @Published public var isRollingCorrelationMode: Bool = false
+    @Published public var moverSortMode: MoverSortMode = .oneDay
+
     private let dataService: MacroDataService
     private let isUITestMode: Bool
     private var hasPerformedInitialLoad = false
     private var bannerDismissTask: Task<Void, Never>?
+    private var sheetTransitionTask: Task<Void, Never>?
 
     public init(
         dataService: MacroDataService = MacroDataService(),
@@ -151,7 +211,8 @@ public final class MacroPulseViewModel: ObservableObject {
     ) {
         self.dataService = dataService
         let args = ProcessInfo.processInfo.arguments
-        self.isUITestMode = args.contains("-UITestMode")
+        let uiTestMode = args.contains("-UITestMode")
+        self.isUITestMode = uiTestMode
 
         let storedRaw = SnapshotStore.loadLanguageRaw()
         self.language = Self.resolveInitialLanguage(arguments: args, storedRaw: storedRaw)
@@ -186,6 +247,22 @@ public final class MacroPulseViewModel: ObservableObject {
         let defaultPair = ScenarioComparisonEngine.defaultPairIDs()
         self.compareScenarioAID = defaultPair.0
         self.compareScenarioBID = defaultPair.1
+
+        self.arcadeState = MacroArcadeStore.load()
+        self.customDesks = PersonalDeskStore.loadDesks()
+        self.assetNotes = PersonalDeskStore.loadNotes()
+        self.hapticsEnabled = HapticsManager.shared.isEnabled
+
+        let storedDefaultTabRaw = SnapshotStore.loadDefaultTabRaw()
+        let resolvedDefaultTab = storedDefaultTabRaw.flatMap(AppTab.init(rawValue:)) ?? .radar
+        self.defaultLandingTab = resolvedDefaultTab
+
+        let storedTimezoneRaw = SnapshotStore.loadCalendarTimezoneRaw()
+        self.calendarTimezone = storedTimezoneRaw.flatMap(CalendarTimezone.init(rawValue:)) ?? .local
+
+        if !uiTestMode {
+            self.selectedTab = resolvedDefaultTab
+        }
 
         self.regimeLedger = RegimeHistoryStore.record(
             snapshot: startSnapshot,
@@ -274,10 +351,60 @@ public final class MacroPulseViewModel: ObservableObject {
         return pinnedAssets + unpinned
     }
 
+    public var activeCustomDesk: CustomWatchlistDesk? {
+        guard let id = activeCustomDeskID else { return nil }
+        return customDesks.first(where: { $0.id == id })
+    }
+
+    public var yieldCurve: YieldCurveSnapshot {
+        YieldCurveEngine.analyze(snapshot: snapshot)
+    }
+
+    public var marketSessions: [MarketSessionSnapshot] {
+        MarketSessionEngine.evaluateAll()
+    }
+
+    public var topMovers: TopMoversSummary {
+        TopMoversEngine.rank(snapshot: snapshot, mode: moverSortMode, limit: 5)
+    }
+
+    public var hasCheckedInToday: Bool {
+        MacroArcadeEngine.hasCheckedInToday(state: arcadeState)
+    }
+
+    public var arcadeRank: MasteryRank {
+        MacroArcadeEngine.rank(for: arcadeState.xp)
+    }
+
+    public var ritualDeck: [RitualSlide] {
+        let nextEvent = nextMajorEvent
+        let countdown = nextEvent.map {
+            MacroFormatting.countdownString(to: $0.date, isChinese: l10n.isChinese)
+        }
+        return MorningRitualEngine.buildDeck(
+            snapshot: snapshot,
+            assessment: assessment,
+            nextEventTitleEN: nextEvent?.titleEN,
+            nextEventTitleZH: nextEvent?.titleZH,
+            nextEventCountdown: countdown,
+            streak: arcadeState.currentStreak,
+            isChinese: l10n.isChinese
+        )
+    }
+
     public var filteredOrderedAssets: [MacroAssetID] {
-        let deskAssets: [MacroAssetID] = activeWatchlistDesk == .all24
-            ? orderedAssets
-            : activeWatchlistDesk.assets(pinned: pinnedAssets)
+        let deskAssets: [MacroAssetID]
+        if let custom = activeCustomDesk {
+            let pinnedSet = Set(pinnedAssets)
+            let customSet = Set(custom.assets)
+            let pinnedInCustom = pinnedAssets.filter { customSet.contains($0) }
+            let unpinnedInCustom = custom.assets.filter { !pinnedSet.contains($0) }
+            deskAssets = pinnedInCustom + unpinnedInCustom
+        } else {
+            deskAssets = activeWatchlistDesk == .all24
+                ? orderedAssets
+                : activeWatchlistDesk.assets(pinned: pinnedAssets)
+        }
         guard let filter = radarCategoryFilter else {
             return deskAssets
         }
@@ -423,6 +550,7 @@ public final class MacroPulseViewModel: ObservableObject {
         if !isUITestMode {
             await refreshLiveMarketData(userInitiated: false)
         }
+        gradePendingArcadeCallsIfNeeded(using: snapshot)
     }
 
     /// Automatically refreshes stale quotes (>3 min old) and warms CoreHaptics upon foreground return.
@@ -457,6 +585,7 @@ public final class MacroPulseViewModel: ObservableObject {
                 self.selectedTrajectoryIndex = nil
             }
         }
+        gradePendingArcadeCallsIfNeeded(using: updated)
 
         WidgetCenter.shared.reloadAllTimelines()
 
@@ -904,6 +1033,7 @@ public final class MacroPulseViewModel: ObservableObject {
     public func selectWatchlistDesk(_ desk: MacroWatchlistDesk) {
         HapticsManager.shared.playSelection()
         withAnimation(ObsidianMotion.horologySnap) {
+            activeCustomDeskID = nil
             activeWatchlistDesk = desk
             if desk != .all24 {
                 radarCategoryFilter = nil
@@ -938,6 +1068,15 @@ public final class MacroPulseViewModel: ObservableObject {
         educationalMix.persist()
     }
 
+    public func applyMixTemplate(_ template: EducationalMixTemplate) {
+        HapticsManager.shared.playPresetSnap()
+        let normalized = template.mix.normalized()
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+            educationalMix = normalized
+        }
+        normalized.persist()
+    }
+
     public func convertedValuation(for asset: MacroAssetID) -> CurrencyConversionResult? {
         guard CurrencyConversionEngine.supports(asset) else { return nil }
         let spot = quote(for: asset).price
@@ -949,12 +1088,356 @@ public final class MacroPulseViewModel: ObservableObject {
         )
     }
 
+    // MARK: - v1.06 Sheet Presentation & Safe Handoff
+
+    private func presentV106Sheet(_ sheet: ActiveV106Sheet) {
+        sheetTransitionTask?.cancel()
+        sheetTransitionTask = nil
+        if selectedAsset != nil {
+            selectedAsset = nil
+        }
+        activeV106Sheet = sheet
+    }
+
+    private func scheduleSheetTransition(
+        dismissV106Sheet: Bool = true,
+        dismissAssetDetail: Bool = false,
+        _ action: @escaping @MainActor () -> Void
+    ) {
+        sheetTransitionTask?.cancel()
+        if dismissV106Sheet && activeV106Sheet != nil {
+            activeV106Sheet = nil
+        }
+        if dismissAssetDetail && selectedAsset != nil {
+            selectedAsset = nil
+        }
+        sheetTransitionTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(340))
+            guard !Task.isCancelled, let self else { return }
+            self.sheetTransitionTask = nil
+            action()
+        }
+    }
+
+    private static func defaultDuelOpponent(for asset: MacroAssetID) -> MacroAssetID {
+        asset.correlatedPeers.first(where: { $0 != asset })
+            ?? (asset == .gold ? .btc : .gold)
+    }
+
+    public func openYieldCurve() {
+        HapticsManager.shared.playSelection()
+        if activeV106Sheet != .yieldCurve {
+            arcadeState.yieldCurveVisits += 1
+            MacroArcadeStore.save(arcadeState)
+        }
+        presentV106Sheet(.yieldCurve)
+    }
+
+    public func openSpreadRatio(_ ratioID: MacroRatioID) {
+        HapticsManager.shared.playSelection()
+        presentV106Sheet(.spreadRatio(ratioID))
+    }
+
+    public func openSpreadRatio(breadthID: String) {
+        openSpreadRatio(MacroRatioID.from(breadthID: breadthID))
+    }
+
+    public func openSearch() {
+        HapticsManager.shared.playSelection()
+        presentV106Sheet(.search)
+    }
+
+    public func openArcade() {
+        HapticsManager.shared.playSelection()
+        presentV106Sheet(.arcade)
+    }
+
+    public func openRitual() {
+        HapticsManager.shared.playSelection()
+        presentV106Sheet(.ritual)
+    }
+
+    public func openDuel(assetA: MacroAssetID, assetB: MacroAssetID) {
+        HapticsManager.shared.playSelection()
+        presentV106Sheet(.duel(assetA: assetA, assetB: assetB))
+    }
+
+    public func openCustomDeskComposer() {
+        HapticsManager.shared.playSelection()
+        presentV106Sheet(.customDeskComposer)
+    }
+
+    public func openAssetFromSheet(_ asset: MacroAssetID) {
+        scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
+            self?.selectAsset(asset)
+        }
+    }
+
+    public func openDuelFromAssetDetail(_ asset: MacroAssetID) {
+        HapticsManager.shared.playSelection()
+        let opponent = Self.defaultDuelOpponent(for: asset)
+        scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
+            self?.activeV106Sheet = .duel(assetA: asset, assetB: opponent)
+        }
+    }
+
+    public func replayCrisisFromSheet(_ question: MacroQuizQuestion) {
+        HapticsManager.shared.playPresetSnap()
+        let isChinese = l10n.isChinese
+        let options = question.options(isChinese: isChinese)
+        let crisisTitle: String
+        if question.correctIndex >= 0 && question.correctIndex < options.count {
+            crisisTitle = options[question.correctIndex]
+        } else {
+            crisisTitle = "\(question.year) · \(question.clueBadge)"
+        }
+        let crisisShocks = ShockParameters(
+            rateShockBps: question.rateBps,
+            oilShockPercent: question.oilPct,
+            vixShockPoints: question.vixPts,
+            dxyShockPercent: question.dxyPct
+        )
+        shocks = crisisShocks
+        activePresetID = nil
+        activeCustomScenarioID = nil
+        activeCatalystTitle = crisisTitle
+        activeCatalystRationale = question.explanation(isChinese: isChinese)
+        isCompareModeEnabled = false
+
+        scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
+            guard let self else { return }
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
+                self.selectedTab = .stress
+            }
+        }
+    }
+
+    public func handleSearchResult(_ result: MacroSearchResult) {
+        switch result.category {
+        case .asset:
+            if let asset = result.assetID {
+                openAssetFromSheet(asset)
+            } else {
+                activeV106Sheet = nil
+            }
+        case .ratio:
+            if let breadthID = result.ratioBreadthID {
+                scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
+                    self?.openSpreadRatio(breadthID: breadthID)
+                }
+            } else {
+                activeV106Sheet = nil
+            }
+        case .quadrant:
+            if let regime = result.regime {
+                scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
+                    guard let self else { return }
+                    self.selectedTab = .radar
+                    self.showAlertsSheet = false
+                    self.showRegimeLedgerSheet = false
+                    self.selectedEncyclopediaRegime = regime
+                }
+            } else {
+                activeV106Sheet = nil
+            }
+        case .tool:
+            if let path = result.deepLinkPath {
+                scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
+                    self?.handleDeepLinkPath(path)
+                }
+            } else {
+                activeV106Sheet = nil
+            }
+        }
+    }
+
+    // MARK: - v1.06 Macro Arcade & Morning Ritual
+
+    public func submitArcadeCall(
+        asset: MacroAssetID,
+        direction: CallDirection,
+        note: String
+    ) {
+        HapticsManager.shared.playSelection()
+        let spot = quote(for: asset).price
+        let updated = MacroArcadeEngine.submitCall(
+            asset: asset,
+            direction: direction,
+            entryPrice: spot,
+            note: note,
+            now: Date(),
+            state: arcadeState
+        )
+        guard updated != arcadeState else { return }
+        withAnimation(ObsidianMotion.horologySnap) {
+            arcadeState = updated
+        }
+        MacroArcadeStore.save(updated)
+    }
+
+    @discardableResult
+    public func answerArcadeQuiz(
+        questionID: String,
+        selectedIndex: Int
+    ) -> Bool {
+        let result = MacroArcadeEngine.recordQuizAnswer(
+            questionID: questionID,
+            selectedIndex: selectedIndex,
+            state: arcadeState
+        )
+        if result.updated != arcadeState {
+            withAnimation(ObsidianMotion.horologySnap) {
+                arcadeState = result.updated
+            }
+            MacroArcadeStore.save(result.updated)
+        }
+        return result.isCorrect
+    }
+
+    public func completeMorningRitualCheckIn() {
+        let updated = MacroArcadeEngine.recordRitualCheckIn(
+            now: Date(),
+            state: arcadeState
+        )
+        guard updated != arcadeState else { return }
+        withAnimation(ObsidianMotion.celebrationSpring) {
+            arcadeState = updated
+        }
+        MacroArcadeStore.save(updated)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    private func gradePendingArcadeCallsIfNeeded(using marketSnapshot: MarketSnapshot) {
+        guard !marketSnapshot.quotes.isEmpty else { return }
+        let graded = MacroArcadeEngine.gradePendingCalls(
+            snapshot: marketSnapshot,
+            now: Date(),
+            state: arcadeState
+        )
+        guard graded != arcadeState else { return }
+        arcadeState = graded
+        MacroArcadeStore.save(graded)
+    }
+
+    // MARK: - v1.06 Custom Watchlist Desks, Private Asset Notes & Reset
+
+    public func selectCustomDesk(_ deskID: String?) {
+        HapticsManager.shared.playSelection()
+        withAnimation(ObsidianMotion.horologySnap) {
+            if let deskID, customDesks.contains(where: { $0.id == deskID }) {
+                activeCustomDeskID = deskID
+                radarCategoryFilter = nil
+            } else {
+                activeCustomDeskID = nil
+            }
+        }
+    }
+
+    public func saveCustomDesk(_ desk: CustomWatchlistDesk) {
+        HapticsManager.shared.playPresetSnap()
+        withAnimation(ObsidianMotion.horologySnap) {
+            customDesks = PersonalDeskStore.upsertDesk(desk, existing: customDesks)
+        }
+    }
+
+    public func deleteCustomDesk(id: String) {
+        HapticsManager.shared.playSelection()
+        withAnimation(.easeInOut(duration: 0.20)) {
+            customDesks = PersonalDeskStore.deleteDesk(id: id, existing: customDesks)
+            if activeCustomDeskID == id {
+                activeCustomDeskID = nil
+            }
+        }
+    }
+
+    public func note(for asset: MacroAssetID) -> String {
+        assetNotes[asset.rawValue] ?? ""
+    }
+
+    public func hasNote(for asset: MacroAssetID) -> Bool {
+        guard let stored = assetNotes[asset.rawValue] else { return false }
+        return !stored.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    public func saveNote(_ text: String, for asset: MacroAssetID) {
+        let updated = PersonalDeskStore.saveNote(text, for: asset, existing: assetNotes)
+        guard updated != assetNotes else { return }
+        HapticsManager.shared.playSelection()
+        assetNotes = updated
+    }
+
+    public func resetAllLocalPreferences() {
+        sheetTransitionTask?.cancel()
+        sheetTransitionTask = nil
+        SnapshotStore.resetAllPreferences()
+        let args = ProcessInfo.processInfo.arguments
+        withAnimation(ObsidianMotion.horologySnap) {
+            arcadeState = .empty
+            customDesks = []
+            activeCustomDeskID = nil
+            assetNotes = [:]
+            hapticsEnabled = true
+            defaultLandingTab = .radar
+            calendarTimezone = .local
+            isRollingCorrelationMode = false
+            moverSortMode = .oneDay
+            alertRules = MacroAlertEngine.defaultRules
+            regimeLedger = []
+            pinnedAssets = []
+            activeWatchlistDesk = .all24
+            radarCategoryFilter = nil
+            preferredCurrency = .usd
+            maxDrawdownBudgetPercent = 8.0
+            educationalMix = .balancedDefault
+            kzgSignatureEnabled = true
+            themeMode = Self.resolveInitialThemeMode(arguments: args, storedRaw: nil)
+            language = Self.resolveInitialLanguage(arguments: args, storedRaw: nil)
+            shocks = .neutral
+            activePresetID = nil
+            activeCustomScenarioID = nil
+            activeCatalystTitle = nil
+            activeCatalystRationale = nil
+            isCompareModeEnabled = false
+            selectedTrajectoryIndex = nil
+            activeV106Sheet = nil
+        }
+        if !HapticsManager.shared.isEnabled {
+            HapticsManager.shared.isEnabled = true
+        }
+        // Clear any default values rewritten by property didSet observers so UserDefaults stays clean.
+        SnapshotStore.resetAllPreferences()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    // MARK: - Deep Linking
+
     public func handleDeepLink(_ url: URL) {
         guard url.scheme?.lowercased() == "macropulse" else { return }
         let host = url.host?.lowercased() ?? ""
         let pathSegments = url.pathComponents.filter { $0 != "/" && !$0.isEmpty }
-        let firstSegment = pathSegments.first?.lowercased() ?? ""
-        let pathComponent = firstSegment.uppercased()
+        routeDeepLink(host: host, pathSegments: pathSegments)
+    }
+
+    private func handleDeepLinkPath(_ rawPath: String) {
+        let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.lowercased().hasPrefix("macropulse://"), let url = URL(string: trimmed) {
+            handleDeepLink(url)
+            return
+        }
+        let stripped = trimmed.hasPrefix("/") ? String(trimmed.dropFirst()) : trimmed
+        let parts = stripped.split(separator: "/").map(String.init).filter { !$0.isEmpty }
+        guard let host = parts.first?.lowercased() else {
+            selectedTab = .radar
+            return
+        }
+        routeDeepLink(host: host, pathSegments: Array(parts.dropFirst()))
+    }
+
+    private func routeDeepLink(host: String, pathSegments: [String]) {
+        sheetTransitionTask?.cancel()
+        sheetTransitionTask = nil
+        let firstSegmentRaw = pathSegments.first ?? ""
+        let firstSegment = firstSegmentRaw.lowercased()
 
         switch host {
         case "radar":
@@ -965,6 +1448,32 @@ public final class MacroPulseViewModel: ObservableObject {
         case "ledger":
             selectedTab = .radar
             showRegimeLedgerSheet = true
+        case "search":
+            openSearch()
+        case "curve", "yield-curve", "yieldcurve":
+            openYieldCurve()
+        case "ratio":
+            if firstSegmentRaw.isEmpty {
+                openSpreadRatio(.curve10Y3M)
+            } else {
+                openSpreadRatio(Self.resolveRatioID(firstSegmentRaw))
+            }
+        case "arcade", "arena":
+            openArcade()
+        case "ritual":
+            openRitual()
+        case "duel":
+            if pathSegments.count >= 2,
+               let assetA = Self.resolveAssetID(pathSegments[0]),
+               let assetB = Self.resolveAssetID(pathSegments[1]) {
+                let resolvedB = assetB == assetA ? Self.defaultDuelOpponent(for: assetA) : assetB
+                openDuel(assetA: assetA, assetB: resolvedB)
+            } else if pathSegments.count == 1,
+                      let assetA = Self.resolveAssetID(pathSegments[0]) {
+                openDuel(assetA: assetA, assetB: Self.defaultDuelOpponent(for: assetA))
+            } else {
+                openDuel(assetA: .gold, assetB: .btc)
+            }
         case "stress":
             selectedTab = .stress
             if firstSegment == "compare" {
@@ -988,25 +1497,69 @@ public final class MacroPulseViewModel: ObservableObject {
                     briefPosterPage = .attributionScorecard
                 } else if firstSegment == "pulse" {
                     briefPosterPage = .executivePulse
+                } else if firstSegment == "yield"
+                    || firstSegment == "movers"
+                    || firstSegment == "yieldandmovers"
+                    || firstSegment == "yield-and-movers"
+                    || firstSegment == "yield-movers" {
+                    briefPosterPage = .yieldAndMovers
                 }
             }
         case "asset":
             selectedTab = .radar
-            let joinedComponent = pathSegments.joined().uppercased()
-            let normalizedQuery = Self.normalizeAssetDeepLinkToken(joinedComponent)
-            if let matched = MacroAssetID.allCases.first(where: { asset in
-                asset.shortTicker.uppercased() == pathComponent
-                    || asset.rawValue.uppercased() == pathComponent
-                    || Self.normalizeAssetDeepLinkToken(asset.shortTicker) == normalizedQuery
-                    || Self.normalizeAssetDeepLinkToken(asset.rawValue) == normalizedQuery
-                    || Self.normalizeAssetDeepLinkToken(String(describing: asset)) == normalizedQuery
-            }) {
+            let joinedComponent = pathSegments.joined()
+            if let matched = Self.resolveAssetID(firstSegmentRaw, joined: joinedComponent) {
+                activeV106Sheet = nil
                 assetNavigationStack.removeAll()
                 selectedAsset = matched
             }
         default:
-            selectedTab = .radar
+            if let matched = Self.resolveAssetID(host) {
+                selectedTab = .radar
+                activeV106Sheet = nil
+                assetNavigationStack.removeAll()
+                selectedAsset = matched
+            } else {
+                selectedTab = .radar
+            }
         }
+    }
+
+    private static func resolveAssetID(_ raw: String, joined: String? = nil) -> MacroAssetID? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let decoded = trimmed.removingPercentEncoding ?? trimmed
+        guard !decoded.isEmpty else { return nil }
+        let upper = decoded.uppercased()
+        let rawJoined = (joined ?? decoded).trimmingCharacters(in: .whitespacesAndNewlines)
+        let decodedJoined = rawJoined.removingPercentEncoding ?? rawJoined
+        let normalizedQuery = normalizeAssetDeepLinkToken(decodedJoined)
+        guard !normalizedQuery.isEmpty else { return nil }
+
+        return MacroAssetID.allCases.first(where: { asset in
+            asset.shortTicker.uppercased() == upper
+                || asset.rawValue.uppercased() == upper
+                || normalizeAssetDeepLinkToken(asset.shortTicker) == normalizedQuery
+                || normalizeAssetDeepLinkToken(asset.rawValue) == normalizedQuery
+                || normalizeAssetDeepLinkToken(String(describing: asset)) == normalizedQuery
+        })
+    }
+
+    private static func resolveRatioID(_ raw: String) -> MacroRatioID {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let decoded = trimmed.removingPercentEncoding ?? trimmed
+        let lower = decoded.lowercased()
+        let compact = lower
+            .replacingOccurrences(of: "_", with: "")
+            .replacingOccurrences(of: "-", with: "")
+            .replacingOccurrences(of: "/", with: "")
+        if let matched = MacroRatioID.allCases.first(where: {
+            $0.rawValue.lowercased() == lower
+                || $0.breadthMetricID.lowercased() == lower
+                || $0.rawValue.lowercased() == compact
+        }) {
+            return matched
+        }
+        return MacroRatioID.from(breadthID: decoded)
     }
 
     private static func normalizeAssetDeepLinkToken(_ raw: String) -> String {

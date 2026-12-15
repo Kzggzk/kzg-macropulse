@@ -132,7 +132,7 @@ public struct L10n: Hashable, Sendable {
     public var axisLiquidityTop: String { text("LIQUIDITY +", zh: "流动性宽松 +") }
     public var axisLiquidityBottom: String { text("TIGHTENING -", zh: "流动性收紧 -") }
     public var divergenceSectionTitle: String { text("CROSS-ASSET DIVERGENCE ALERTS", zh: "跨资产背离预警") }
-    public var livePulseGridTitle: String { text("24-BENCHMARK GLOBAL PULSE", zh: "全球 24 大核心资产脉搏") }
+    public var livePulseGridTitle: String { text("36-BENCHMARK GLOBAL PULSE", zh: "全球 36 大核心资产脉搏") }
     public var pullToRefreshHint: String { text("Pull to sync live quotes", zh: "下拉同步实时行情") }
     public var refreshAccessibility: String { text("Refresh live market data", zh: "刷新实时行情数据") }
     public var updatedPrefix: String { text("Synced", zh: "更新于") }
@@ -175,7 +175,7 @@ public struct L10n: Hashable, Sendable {
     public var regimeTransitionTitle: String { text("PROJECTED REGIME SHIFT", zh: "模拟宏观象限迁移") }
     public var currentLabel: String { text("CURRENT", zh: "当前状态") }
     public var simulatedLabel: String { text("SIMULATED", zh: "冲击后状态") }
-    public var impulseChartTitle: String { text("PROJECTED 24-ASSET IMPULSE (%)", zh: "24 大资产预期冲击幅度 (%)") }
+    public var impulseChartTitle: String { text("PROJECTED 36-ASSET IMPULSE (%)", zh: "36 大资产预期冲击幅度 (%)") }
     public var neutralImpulseHint: String { text("Move any fader or tap a scenario preset to simulate cross-asset beta transmission.", zh: "拖动上方推杆或点击情景预设，实时观测跨资产 Beta 传导冲击。") }
     public var correlationMatrixTitle: String { text("8×8 CROSS-ASSET CORRELATION MATRIX", zh: "8×8 跨资产相关性热力矩阵") }
     public var correlationTapHint: String { text("Tap cell to inspect", zh: "点击单元格查联动") }
@@ -228,15 +228,15 @@ public struct L10n: Hashable, Sendable {
     public var methodologyTitle: String { text("Quantitative Methodology", zh: "量化评估方法论") }
     public var methodologyBody: String {
         text(
-            "MacroPulse synthesizes 24 global benchmarks across 7 asset classes (Rates: US10Y, US3M, TLT, TIP; Credit: HYG, LQD; FX: DXY, USDJPY, EURUSD, USDCNY; Vol: VIX; Commodities: Gold, Silver, WTI, NatGas, Copper; Equities: SPX, NDX, SOX, RUT, HSTECH, NIKKEI; Crypto: BTC, ETH) into three orthogonal scores: Global Liquidity (0–100), Growth Momentum (-100 to +100), and Cross-Asset Stress (0–100), enriched with 8 institutional breadth gauges.",
-            zh: "宏观脉搏综合 7 大资产类别共 24 项全球基准资产（利率：US10Y/US3M/TLT/TIP；信用债：HYG/LQD；外汇：DXY/USDJPY/EURUSD/USDCNY；波动率：VIX；商品：黄金/白银/WTI/天然气/铜博士；权益：标普/纳指/费城半导体/罗素2000/恒生科技/日经225；加密：BTC/ETH），计算全球流动性（0-100）、增长动能（-100至+100）与跨资产压力（0-100），并融合 8 项机构级广度指标。"
+            "MacroPulse synthesizes 36 global benchmarks across 8 asset classes (Rates: US3M, US5Y, US10Y, US30Y, TLT, TIP; Credit: HYG, LQD; FX: DXY, USDJPY, EURUSD, USDCNY; Vol: VIX; Commodities: Gold, Silver, WTI, NatGas, Copper; Equities: SPX, NDX, SOX, RUT, HSTECH, NIKKEI, DAX, EEM, XLF; Crypto: BTC, ETH, SOL; Mega-Cap: NVDA, AAPL, MSFT, TSLA, TSM, AMZN) into three orthogonal scores: Global Liquidity (0–100), Growth Momentum (-100 to +100), and Cross-Asset Stress (0–100), enriched with 8 institutional breadth gauges.",
+            zh: "宏观脉搏综合 8 大资产类别共 36 项全球基准资产（利率：US3M/US5Y/US10Y/US30Y/TLT/TIP；信用债：HYG/LQD；外汇：DXY/USDJPY/EURUSD/USDCNY；波动率：VIX；商品：黄金/白银/WTI/天然气/铜博士；权益：标普/纳指/费城半导体/罗素2000/恒生科技/日经225/德国DAX/新兴市场/美股金融；加密：BTC/ETH/SOL；龙头风向：NVDA/AAPL/MSFT/TSLA/TSM/AMZN），计算全球流动性（0-100）、增长动能（-100至+100）与跨资产压力（0-100），并融合 8 项机构级广度指标。"
         )
     }
     public var dataSourcesTitle: String { text("Market Data Sources", zh: "公开数据源架构") }
     public var dataSourcesBody: String {
         text(
-            "Live quotes are retrieved directly from public Yahoo Finance v8 chart endpoints, with US-accessible Coinbase and Kraken spot fallbacks for BTC and ETH. Last-good snapshots persist locally for instant offline startup and all 6 Home & Lock Screen Widgets.",
-            zh: "实时行情直接从公开 Yahoo Finance v8 接口获取，比特币与以太坊均额外配置美区直连的 Coinbase 与 Kraken 现货备用源。最近有效快照自动本地持久化，保障离线零白屏启动及全 6 种桌面与锁屏小组件同步。"
+            "Live quotes are retrieved directly from public Yahoo Finance v8 chart endpoints, with US-accessible Coinbase and Kraken spot fallbacks for BTC, ETH, and SOL. Last-good snapshots persist locally for instant offline startup and all 6 Home & Lock Screen Widgets.",
+            zh: "实时行情直接从公开 Yahoo Finance v8 接口获取，比特币、以太坊与 SOL 均额外配置美区直连的 Coinbase 与 Kraken 现货备用源。最近有效快照自动本地持久化，保障离线零白屏启动及全 6 种桌面与锁屏小组件同步。"
         )
     }
     public var privacyTitle: String { text("Zero-Tracking Privacy", zh: "零追踪隐私承诺") }
@@ -376,7 +376,7 @@ public struct L10n: Hashable, Sendable {
     public var trajectoryScrubberHint: String { text("Tap any checkpoint to replay historical regime scores", zh: "轻点任意时间节点回溯历史宏观象限与三项评分") }
     public var trajectoryResetToday: String { text("Live Today", zh: "返回今日实时") }
     public var macroBreadthTitle: String { text("CROSS-MARKET BREADTH & CURVE DEPTH", zh: "跨市场广度与利率曲线深度") }
-    public var assetCategoryAll: String { text("All (24)", zh: "全部 24 项") }
+    public var assetCategoryAll: String { text("All (36)", zh: "全部 36 项") }
     public var volatilityBandLabel: String { text("±1σ Band", zh: "±1σ 通道") }
     public var regimePlaybookTitle: String { text("4-QUADRANT REGIME PLAYBOOK", zh: "四象限宏观情景表现手册") }
     public var stressTestAssetDriverButton: String { text("Stress-Test Primary Macro Driver", zh: "一键压力测试主导宏观驱动") }
@@ -402,6 +402,7 @@ public struct L10n: Hashable, Sendable {
 
     public var briefPagePulseTitle: String { text("Page 1 · Pulse", zh: "第1页 · 宏观总览") }
     public var briefPageScorecardTitle: String { text("Page 2 · Scorecard", zh: "第2页 · 归因与预警") }
+    public var briefPageYieldMoversTitle: String { text("Yield & Movers", zh: "曲线与异动") }
     public var briefScorecardHeader: String { text("REGIME ATTRIBUTION & RISK SCORECARD", zh: "象限归因与风控记分卡") }
     public var briefFlipTriggersHeader: String { text("CLOSEST REGIME-FLIP TRIGGERS", zh: "临界象限反转条件") }
     public var briefAlertsSummaryHeader: String { text("MACRO THRESHOLD WATCH", zh: "宏观阈值实时盯盘") }
@@ -415,7 +416,7 @@ public struct L10n: Hashable, Sendable {
     public var comparePinLiveToA: String { text("Use Live Faders as A", zh: "当前推杆设为 A") }
     public var comparePortfolioSpread: String { text("PORTFOLIO SPREAD (B − A)", zh: "组合差值 (B − A)") }
     public var compareAsymmetricHedge: String { text("ASYMMETRIC HEDGE", zh: "非对称对冲标的") }
-    public var compareDivergenceChartTitle: String { text("24-ASSET DUAL-SCENARIO DIVERGENCE", zh: "24 大资产双情景冲击分化") }
+    public var compareDivergenceChartTitle: String { text("36-ASSET DUAL-SCENARIO DIVERGENCE", zh: "36 大资产双情景冲击分化") }
     public var compareDivergenceSubtitle: String { text("Sorted by largest absolute spread |B − A|", zh: "按绝对差值 |B − A| 由大到小排序") }
 
     public var alertsTitle: String { text("Macro Watch Alerts", zh: "宏观阈值预警") }
@@ -484,8 +485,8 @@ public struct L10n: Hashable, Sendable {
     public var riskBudgetBreachedBadge: String { text("BUDGET BREACH", zh: "超出回撤预算") }
     public var riskBudgetAutoFitButton: String { text("Auto-Fit Mix to Budget", zh: "一键调仓至预算内") }
     public var riskBudgetLimitLabel: String { text("MAX TOLERATED DRAWDOWN", zh: "最大可承受回撤") }
-    public var briefExportPdfButton: String { text("Export 2-Page PDF", zh: "导出双页 PDF 研报") }
-    public var briefPdfSubject: String { text("MacroPulse Executive Monograph", zh: "宏观脉搏双页机构研报") }
+    public var briefExportPdfButton: String { text("Export 3-Page PDF", zh: "导出三页 PDF 研报") }
+    public var briefPdfSubject: String { text("MacroPulse Executive Monograph", zh: "宏观脉搏三页机构研报") }
     public var currencySettingTitle: String { text("Valuation Currency Overlay", zh: "商品与加密计价币种") }
     public var currencySettingSubtitle: String {
         text(

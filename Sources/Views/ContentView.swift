@@ -59,6 +59,14 @@ public struct ContentView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(ObsidianTheme.bgDeep)
         }
+        .sheet(item: $viewModel.activeV106Sheet) { sheet in
+            v106SheetContent(for: sheet)
+                .environment(\.locale, viewModel.locale)
+                .preferredColorScheme(viewModel.preferredColorScheme)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(ObsidianTheme.bgDeep)
+        }
         .task {
             await viewModel.onAppAppear()
         }
@@ -73,6 +81,83 @@ public struct ContentView: View {
         }
         .onOpenURL { url in
             viewModel.handleDeepLink(url)
+        }
+    }
+
+    @ViewBuilder
+    private func v106SheetContent(for sheet: ActiveV106Sheet) -> some View {
+        switch sheet {
+        case .yieldCurve:
+            YieldCurveSheet(
+                snapshot: viewModel.snapshot,
+                isChinese: l10n.isChinese,
+                onSelectAsset: { asset in
+                    viewModel.openAssetFromSheet(asset)
+                }
+            )
+        case .spreadRatio(let ratioID):
+            SpreadRatioSheet(
+                ratioID: ratioID,
+                snapshot: viewModel.snapshot,
+                isChinese: l10n.isChinese,
+                onSelectAsset: { asset in
+                    viewModel.openAssetFromSheet(asset)
+                }
+            )
+        case .search:
+            MarketSearchSheet(
+                snapshot: viewModel.snapshot,
+                isChinese: l10n.isChinese,
+                onSelectResult: { result in
+                    viewModel.handleSearchResult(result)
+                }
+            )
+        case .arcade:
+            MacroArcadeSheet(
+                snapshot: viewModel.snapshot,
+                arcadeState: viewModel.arcadeState,
+                isChinese: l10n.isChinese,
+                onSubmitCall: { asset, direction, note in
+                    viewModel.submitArcadeCall(asset: asset, direction: direction, note: note)
+                },
+                onAnswerQuiz: { questionID, selectedIndex in
+                    viewModel.answerArcadeQuiz(questionID: questionID, selectedIndex: selectedIndex)
+                },
+                onReplayCrisis: { question in
+                    viewModel.replayCrisisFromSheet(question)
+                }
+            )
+        case .ritual:
+            MorningRitualSheet(
+                slides: viewModel.ritualDeck,
+                alreadyCheckedInToday: viewModel.hasCheckedInToday,
+                streak: viewModel.arcadeState.currentStreak,
+                isChinese: l10n.isChinese,
+                onCompleteCheckIn: {
+                    viewModel.completeMorningRitualCheckIn()
+                }
+            )
+        case .duel(let assetA, let assetB):
+            AssetDuelSheet(
+                initialAssetA: assetA,
+                initialAssetB: assetB,
+                snapshot: viewModel.snapshot,
+                isChinese: l10n.isChinese,
+                onSelectAsset: { asset in
+                    viewModel.openAssetFromSheet(asset)
+                }
+            )
+        case .customDeskComposer:
+            CustomDeskComposerSheet(
+                existingDesks: viewModel.customDesks,
+                isChinese: l10n.isChinese,
+                onSaveDesk: { desk in
+                    viewModel.saveCustomDesk(desk)
+                },
+                onDeleteDesk: { id in
+                    viewModel.deleteCustomDesk(id: id)
+                }
+            )
         }
     }
 

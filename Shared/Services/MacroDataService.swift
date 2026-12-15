@@ -59,7 +59,7 @@ public struct YahooQuoteSeries: Decodable, Sendable {
     public let low: [Double?]?
 }
 
-// MARK: - Secondary US-Safe BTC Fallbacks (Coinbase & Kraken — NEVER binance.com)
+// MARK: - Secondary US-Safe Crypto Fallbacks (Coinbase & Kraken — US-safe only)
 
 public struct CoinbaseSpotResponse: Decodable, Sendable {
     public let data: CoinbaseSpotData
@@ -107,6 +107,7 @@ public actor MacroDataService {
     private var inFlightTimeframeTasks: [String: Task<TimeframeFetchResult, Never>] = [:]
 
     public static let primaryHost = "query1.finance.yahoo.com"
+    public static let maxConcurrentSnapshotFetches = 6
     private static let secondaryHost = "query2.finance.yahoo.com"
     private static let primaryUserAgent = "Mozilla/5.0"
     private static let safariUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
@@ -117,9 +118,9 @@ public actor MacroDataService {
         } else {
             let config = URLSessionConfiguration.ephemeral
             config.timeoutIntervalForRequest = 10
-            config.timeoutIntervalForResource = 18
+            config.timeoutIntervalForResource = 24
             config.waitsForConnectivity = false
-            config.httpMaximumConnectionsPerHost = 4
+            config.httpMaximumConnectionsPerHost = Self.maxConcurrentSnapshotFetches
             self.session = URLSession(configuration: config)
         }
     }
@@ -256,18 +257,31 @@ public actor MacroDataService {
         let fetchedQuotes: [MacroAssetID: AssetQuote] = await withTaskGroup(
             of: (MacroAssetID, AssetQuote?).self
         ) { group in
-            for asset in assets {
+            let maxConcurrency = min(Self.maxConcurrentSnapshotFetches, max(assets.count, 1))
+            var iterator = assets.makeIterator()
+            var launched = 0
+
+            while launched < maxConcurrency, let asset = iterator.next() {
                 let existingFallback = fallbackMap[asset] ?? SnapshotStore.baselineQuote(for: asset, now: now)
                 group.addTask {
                     let quote = await self.fetchAsset(asset, fallback: existingFallback, now: now)
                     return (asset, quote)
                 }
+                launched += 1
             }
 
             var results: [MacroAssetID: AssetQuote] = [:]
+            results.reserveCapacity(assets.count)
             for await (asset, quote) in group {
                 if let quote {
                     results[asset] = quote
+                }
+                if let nextAsset = iterator.next() {
+                    let existingFallback = fallbackMap[nextAsset] ?? SnapshotStore.baselineQuote(for: nextAsset, now: now)
+                    group.addTask {
+                        let quote = await self.fetchAsset(nextAsset, fallback: existingFallback, now: now)
+                        return (nextAsset, quote)
+                    }
                 }
             }
             return results
@@ -333,8 +347,8 @@ public actor MacroDataService {
             return yahooQuote
         }
 
-        // Secondary US-safe live fallbacks for BTC & ETH: Coinbase -> Kraken
-        if asset == .btc || asset == .eth {
+        // Secondary US-safe live fallbacks for BTC, ETH & SOL: Coinbase -> Kraken
+        if asset == .btc || asset == .eth || asset == .sol {
             if let coinbaseQuote = await fetchCoinbaseCrypto(asset: asset, fallback: fallback, now: now) {
                 return coinbaseQuote
             }
@@ -383,7 +397,7 @@ public actor MacroDataService {
         guard let url = Self.coinbaseSpotURL(for: asset) else { return nil }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("MacroPulse/1.04", forHTTPHeaderField: "User-Agent")
+        request.setValue("MacroPulse/1.06", forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await session.data(for: request)
@@ -398,7 +412,7 @@ public actor MacroDataService {
         guard let url = Self.krakenTickerURL(for: asset) else { return nil }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("MacroPulse/1.04", forHTTPHeaderField: "User-Agent")
+        request.setValue("MacroPulse/1.06", forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await session.data(for: request)
@@ -417,6 +431,8 @@ public actor MacroDataService {
             return URL(string: "https://api.coinbase.com/v2/prices/BTC-USD/spot")
         case .eth:
             return URL(string: "https://api.coinbase.com/v2/prices/ETH-USD/spot")
+        case .sol:
+            return URL(string: "https://api.coinbase.com/v2/prices/SOL-USD/spot")
         default:
             return nil
         }
@@ -428,6 +444,8 @@ public actor MacroDataService {
             return URL(string: "https://api.kraken.com/0/public/Ticker?pair=XBTUSD")
         case .eth:
             return URL(string: "https://api.kraken.com/0/public/Ticker?pair=XETHZUSD")
+        case .sol:
+            return URL(string: "https://api.kraken.com/0/public/Ticker?pair=SOLUSD")
         default:
             return nil
         }
@@ -538,6 +556,18 @@ public actor MacroDataService {
             case .natgas: return 3.58
             case .rut: return 6.10
             case .nikkei: return 6.72
+            case .us5y: return 0.58
+            case .us30y: return 0.22
+            case .dax: return 6.95
+            case .eem: return 6.26
+            case .xlf: return 5.94
+            case .sol: return 5.38
+            case .nvda: return 4.78
+            case .aapl: return 4.18
+            case .msft: return 4.34
+            case .tsla: return 4.96
+            case .tsm: return 4.62
+            case .amzn: return 4.46
             }
         }()
 
@@ -567,6 +597,18 @@ public actor MacroDataService {
             case .natgas: return 0.145
             case .rut: return 0.082
             case .nikkei: return 0.078
+            case .us5y: return 0.042
+            case .us30y: return 0.048
+            case .dax: return 0.068
+            case .eem: return 0.074
+            case .xlf: return 0.064
+            case .sol: return 0.25
+            case .nvda: return 0.145
+            case .aapl: return 0.072
+            case .msft: return 0.070
+            case .tsla: return 0.165
+            case .tsm: return 0.112
+            case .amzn: return 0.088
             }
         }()
 

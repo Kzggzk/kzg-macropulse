@@ -4,6 +4,7 @@ import SwiftUI
 public struct SettingsView: View {
     @ObservedObject var viewModel: MacroPulseViewModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var showResetConfirmation: Bool = false
 
     public init(viewModel: MacroPulseViewModel) {
         self.viewModel = viewModel
@@ -11,9 +12,13 @@ public struct SettingsView: View {
 
     private var l10n: L10n { viewModel.l10n }
 
+    private func t(_ en: String, _ zh: String) -> String {
+        l10n.isChinese ? zh : en
+    }
+
     private var appVersionDisplay: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? MacroPulseChangelog.currentVersion
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "25"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "28"
         return "v\(short) (\(build))"
     }
 
@@ -37,21 +42,45 @@ public struct SettingsView: View {
                     kzgSignatureCard
                         .frame(maxWidth: .infinity)
                 }
+                HStack(alignment: .top, spacing: 14) {
+                    hapticsFeedbackCard
+                        .frame(maxWidth: .infinity)
+                    defaultLandingTabCard
+                        .frame(maxWidth: .infinity)
+                }
             } else {
                 languageCard
                 appearanceThemeCard
                 currencyOverlayCard
                 kzgSignatureCard
+                hapticsFeedbackCard
+                defaultLandingTabCard
             }
 
             liveTelemetryCard
             institutionalReferenceLedger
             evolutionLogButton
+            resetLocalDataCard
         }
         .sheet(isPresented: $viewModel.showChangelogSheet) {
             MacroPulseChangelogSheet(viewModel: viewModel)
                 .environment(\.locale, viewModel.locale)
                 .presentationBackground(ObsidianTheme.bgDeep)
+        }
+        .alert(
+            t("Reset All Local Data", "重置全部本地数据"),
+            isPresented: $showResetConfirmation
+        ) {
+            Button(t("Cancel", "取消"), role: .cancel) {}
+            Button(t("Reset Data", "确认重置"), role: .destructive) {
+                viewModel.resetAllLocalPreferences()
+            }
+            .accessibilityIdentifier("settings_reset_all_confirm_button")
+        } message: {
+            Text(t(
+                "Reset all local preferences, custom desks, thesis notes, alerts, and Arena progress? Live market quotes remain cached.",
+                "确定重置所有本地偏好、自定义席位、复盘笔记、预警规则与宏观竞技场进度吗？实时行情缓存将会保留。"
+            ))
         }
     }
 
@@ -215,6 +244,145 @@ public struct SettingsView: View {
             accentBorder: viewModel.kzgSignatureEnabled ? ObsidianTheme.champagneHairline : nil,
             background: ObsidianTheme.milledGraphite
         )
+    }
+
+    private var hapticsFeedbackCard: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 7) {
+                    Image(systemName: "iphone.radiowaves.left.and.right")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(viewModel.hapticsEnabled ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
+                    Text(t("Haptic Feedback", "触觉反馈"))
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                }
+
+                Text(t(
+                    "Subtle tactile detents on faders, chart scrubbing, and mode switches",
+                    "在推杆调节、图表滑动与模式切换时提供细腻的触感反馈"
+                ))
+                .font(.system(size: 11.5))
+                .lineSpacing(2)
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 6)
+
+            Toggle("", isOn: $viewModel.hapticsEnabled)
+                .labelsHidden()
+                .tint(ObsidianTheme.champagne)
+                .accessibilityLabel(t("Haptic Feedback", "触觉反馈"))
+                .accessibilityIdentifier("settings_haptics_toggle")
+        }
+        .obsidianCard(
+            padding: 16,
+            cornerRadius: 20,
+            accentBorder: viewModel.hapticsEnabled ? ObsidianTheme.champagneHairline : nil,
+            background: ObsidianTheme.milledGraphite
+        )
+    }
+
+    private var defaultLandingTabCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "square.tophalf.filled")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(ObsidianTheme.champagne)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(t("Default Landing Tab", "默认启动标签页"))
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                    Text(t(
+                        "Choose which desk opens first when launching MacroPulse",
+                        "选择每次打开 MacroPulse 时默认进入的主界面"
+                    ))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Picker(t("Default Landing Tab", "默认启动标签页"), selection: $viewModel.defaultLandingTab) {
+                ForEach(AppTab.allCases) { tab in
+                    Text(tabLabel(for: tab))
+                        .tag(tab)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel(t("Default Landing Tab", "默认启动标签页"))
+            .accessibilityIdentifier("settings_default_tab_picker")
+            .onChange(of: viewModel.defaultLandingTab) { _, _ in
+                HapticsManager.shared.playSelection()
+            }
+        }
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    private func tabLabel(for tab: AppTab) -> String {
+        switch tab {
+        case .radar: return t("Radar", "雷达")
+        case .stress: return t("Stress", "压测")
+        case .calendar: return t("Calendar", "日历")
+        case .brief: return t("Brief", "简报")
+        }
+    }
+
+    private var resetLocalDataCard: some View {
+        Button(role: .destructive) {
+            HapticsManager.shared.playSelection()
+            showResetConfirmation = true
+        } label: {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3.5) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(ObsidianTheme.crimson)
+                        Text(t("Reset All Local Data", "重置全部本地数据"))
+                            .font(.system(size: 14.5, weight: .semibold))
+                            .foregroundStyle(ObsidianTheme.crimson)
+                            .lineLimit(1)
+                    }
+
+                    Text(t(
+                        "Clear preferences, custom desks, notes, alerts & Arena progress (keeps quote cache)",
+                        "清除本地偏好、自定义席位、笔记、预警与竞技场进度（保留行情缓存）"
+                    ))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 8)
+
+                Text(t("RESET", "重置"))
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .tracking(0.6)
+                    .foregroundStyle(ObsidianTheme.crimson)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4.5)
+                    .background(ObsidianTheme.crimson.opacity(0.11), in: Capsule(style: .continuous))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(ObsidianTheme.crimson.opacity(0.32), lineWidth: 0.5)
+                    )
+                    .fixedSize()
+            }
+            .contentShape(Rectangle())
+            .obsidianCard(
+                padding: 16,
+                cornerRadius: 20,
+                accentBorder: ObsidianTheme.crimson.opacity(0.30),
+                background: ObsidianTheme.milledGraphite
+            )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityIdentifier("settings_reset_all_button")
     }
 
     private var evolutionLogButton: some View {

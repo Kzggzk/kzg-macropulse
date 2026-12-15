@@ -33,6 +33,81 @@ public enum EventCategory: String, CaseIterable, Codable, Identifiable, Hashable
     }
 }
 
+public enum CalendarTimezone: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
+    case local
+    case beijing
+    case tokyo
+    case newYork
+    case gmt
+
+    public var id: String { rawValue }
+
+    public func shortTag(isChinese: Bool) -> String {
+        switch self {
+        case .local: return isChinese ? "本地" : "Local"
+        case .beijing: return isChinese ? "北京" : "CST"
+        case .tokyo: return isChinese ? "东京" : "JST"
+        case .newYork: return isChinese ? "纽约" : "ET"
+        case .gmt: return "GMT"
+        }
+    }
+
+    public var timeZone: TimeZone {
+        switch self {
+        case .local:
+            return .autoupdatingCurrent
+        case .beijing:
+            return TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 28_800) ?? .gmt
+        case .tokyo:
+            return TimeZone(identifier: "Asia/Tokyo") ?? TimeZone(secondsFromGMT: 32_400) ?? .gmt
+        case .newYork:
+            return TimeZone(identifier: "America/New_York") ?? TimeZone(secondsFromGMT: -18_000) ?? .gmt
+        case .gmt:
+            return TimeZone(identifier: "GMT") ?? TimeZone(secondsFromGMT: 0) ?? .gmt
+        }
+    }
+}
+
+/// Lock-protected `en_US_POSIX` 24-hour formatter cache so `MacroEvent.formattedDateTime(in:isChinese:)`
+/// stays thread-safe and immune to device 12-hour clock overrides.
+private final class CalendarDateFormatterCache: @unchecked Sendable {
+    static let shared = CalendarDateFormatterCache()
+
+    private let lock = NSLock()
+    private var formatters: [String: DateFormatter] = [:]
+
+    private init() {}
+
+    func format(_ date: Date, in tz: CalendarTimezone, isChinese: Bool) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+
+        let key = "\(tz.rawValue)_\(isChinese ? "zh" : "en")"
+        let resolvedTZ = tz.timeZone
+        let formatter: DateFormatter
+        if let cached = formatters[key] {
+            formatter = cached
+        } else {
+            var gregorian = Calendar(identifier: .gregorian)
+            gregorian.timeZone = resolvedTZ
+            let created = DateFormatter()
+            created.calendar = gregorian
+            created.locale = Locale(identifier: "en_US_POSIX")
+            created.timeZone = resolvedTZ
+            created.dateFormat = isChinese ? "M月d日 · HH:mm" : "MMM d · HH:mm"
+            formatters[key] = created
+            formatter = created
+        }
+        if tz == .local {
+            var gregorian = Calendar(identifier: .gregorian)
+            gregorian.timeZone = resolvedTZ
+            formatter.calendar = gregorian
+            formatter.timeZone = resolvedTZ
+        }
+        return "\(formatter.string(from: date)) \(tz.shortTag(isChinese: isChinese))"
+    }
+}
+
 public struct EventVolatilityBar: Codable, Identifiable, Hashable, Sendable {
     public let id: String
     public let asset: MacroAssetID
@@ -100,6 +175,11 @@ public struct MacroEvent: Identifiable, Codable, Hashable, Sendable {
     public func title(isChinese: Bool) -> String { isChinese ? titleZH : titleEN }
     public func watchNote(isChinese: Bool) -> String { isChinese ? watchNoteZH : watchNoteEN }
     public func prepBullets(isChinese: Bool) -> [String] { isChinese ? prepBulletsZH : prepBulletsEN }
+
+    /// Formats the event release timestamp in strict 24-hour `HH:mm` within `tz` alongside its short timezone tag.
+    public func formattedDateTime(in tz: CalendarTimezone, isChinese: Bool) -> String {
+        CalendarDateFormatterCache.shared.format(date, in: tz, isChinese: isChinese)
+    }
 
     /// Deduplicated region + code tag (e.g., `US CPI` rather than `US US CPI`, `US FOMC`, `JP BOJ`).
     public var eyebrowTag: String {

@@ -7,6 +7,7 @@ AppIcon PNG format, ASO metadata limits, CI workflow, live Yahoo v8 schema, and 
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import os
@@ -17,10 +18,11 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
-ROOT = Path("/home/antigravity/ios-apps/MacroPulse")
+ROOT = Path(__file__).resolve().parent.parent
 
 
 class VerificationReport:
@@ -230,6 +232,28 @@ def check_force_unwraps_and_banned_apis(code: str, raw: str, rel_path: str, repo
             report.fail(f"{rel_path}: {label} detected!")
 
 
+def extract_marketing_version(proj_src: str) -> Optional[str]:
+    m = re.search(r'^\s*MARKETING_VERSION:\s*["\']?([0-9]+(?:\.[0-9]+)*)["\']?\s*(?:#.*)?$', proj_src, flags=re.MULTILINE)
+    return m.group(1) if m else None
+
+
+def extract_build_number(proj_src: str) -> int:
+    m = re.search(r'^\s*CURRENT_PROJECT_VERSION:\s*["\']?(\d+)["\']?\s*(?:#.*)?$', proj_src, flags=re.MULTILINE)
+    return int(m.group(1)) if m else 0
+
+
+def marketing_version_at_least(proj_src: str, minimum: str) -> bool:
+    cur = extract_marketing_version(proj_src)
+    if not cur:
+        return False
+    cur_t = tuple(int(x) for x in cur.split("."))
+    min_t = tuple(int(x) for x in minimum.split("."))
+    max_len = max(len(cur_t), len(min_t))
+    cur_t += (0,) * (max_len - len(cur_t))
+    min_t += (0,) * (max_len - len(min_t))
+    return cur_t >= min_t
+
+
 def verify_project_yml(report: VerificationReport) -> None:
     proj_path = ROOT / "project.yml"
     if not proj_path.exists():
@@ -252,6 +276,13 @@ def verify_project_yml(report: VerificationReport) -> None:
         if snippet not in text:
             report.fail(f"project.yml missing required setting: {snippet}")
 
+    mv = extract_marketing_version(text)
+    bn = extract_build_number(text)
+    if mv != "1.06":
+        report.fail(f'project.yml MARKETING_VERSION must be "1.06", got {mv!r}')
+    if bn < 28:
+        report.fail(f"project.yml CURRENT_PROJECT_VERSION must be >= 28 (allows Checkpoint #2 bump to 29), got {bn}")
+
     # Verify every path referenced in project.yml exists
     paths = re.findall(r"^\s*-?\s*path:\s*([^\s#]+)", text, flags=re.MULTILINE)
     for p in paths:
@@ -264,7 +295,7 @@ def verify_project_yml(report: VerificationReport) -> None:
     if "PrivacyInfo.xcprivacy" not in widget_block.split("excludes:")[1].split("- path:")[0]:
         report.fail("project.yml MacroPulseWidget should exclude PrivacyInfo.xcprivacy from Widget folder glob")
     else:
-        report.ok("project.yml: all paths valid, signing & concurrency settings exact, zero duplicate resources")
+        report.ok(f"project.yml: MARKETING_VERSION={mv} (Build {bn} >= 28), all paths valid, signing & concurrency settings exact, zero duplicate resources")
 
 
 def collect_swift_files() -> Dict[str, List[Path]]:
@@ -351,11 +382,19 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         for k, v in src_map.items():
             all_app_members.setdefault(k, set()).update(v)
 
-    # 1. Verify Shared/ and Widget/ targets NEVER reference Sources-only types!
+    # 1. Verify Shared/ import isolation (Foundation-only, keeping CoreGraphics carve-out in RegimeEngine.swift)
+    #    and verify Shared/ and Widget/ targets NEVER reference Sources-only types!
+    forbidden_shared_imports = {"SwiftUI", "UIKit", "Charts", "CoreHaptics", "WidgetKit"}
     sources_only_for_shared = sources_types - shared_types
     for sf in groups["Shared"]:
+        rel_sf = str(sf.relative_to(ROOT))
         raw = sf.read_text(encoding="utf-8")
         code, _ = strip_swift_comments_and_strings(raw)
+        imports = re.findall(r"^\s*import\s+([A-Za-z_][A-Za-z0-9_]*)", code, flags=re.MULTILINE)
+        allowed_imports = {"Foundation", "CoreGraphics"} if rel_sf == "Shared/Engine/RegimeEngine.swift" else {"Foundation"}
+        for imp in imports:
+            if imp in forbidden_shared_imports or imp not in allowed_imports:
+                report.fail(f"Shared/ import isolation violation: {rel_sf} imports '{imp}' (allowed: {sorted(allowed_imports)})")
         for forbidden_type in sorted(sources_only_for_shared):
             if re.search(rf"\b{re.escape(forbidden_type)}\b", code):
                 report.fail(
@@ -414,6 +453,28 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "MacroWatchlistDesk",
         "MacroBriefPDF",
         "RiskBudgetEvaluation",
+        "YieldCurveShape",
+        "YieldCurveEngine",
+        "MacroRatioID",
+        "SpreadRatioEngine",
+        "MarketVenue",
+        "MarketSessionStatus",
+        "MarketSessionEngine",
+        "MoverSortMode",
+        "TopMoversEngine",
+        "MacroSearchCategory",
+        "MacroSearchEngine",
+        "CallDirection",
+        "CallGrade",
+        "MacroArcadeState",
+        "MacroArcadeEngine",
+        "MacroArcadeStore",
+        "MorningRitualEngine",
+        "DuelChartMode",
+        "AssetDuelEngine",
+        "PersonalDeskStore",
+        "CalendarTimezone",
+        "ActiveV106Sheet",
     ]
     swift_builtins = {"self", "Self", "Type", "allCases", "init"}
     unresolved_count = 0
@@ -509,6 +570,30 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "widget_preview_",
         "compare_a_",
         "compare_b_",
+        "alert_rule_row_",
+        "radar_movers_mode_",
+        "radar_mover_",
+        "radar_breadth_",
+        "radar_custom_desk_",
+        "yield_curve_tenor_",
+        "spread_ratio_pill_",
+        "spread_ratio_leg_",
+        "market_search_chip_",
+        "market_search_row_",
+        "arcade_call_",
+        "arcade_quiz_opt_",
+        "arcade_medal_",
+        "duel_pair_",
+        "custom_desk_delete_",
+        "custom_desk_row_",
+        "custom_desk_icon_",
+        "custom_desk_asset_",
+        "stress_mix_tpl_",
+        "stress_impulse_cat_",
+        "calendar_tz_",
+        "brief_page_",
+        "default_tab_",
+        "settings_default_tab_",
     )
     # Tab labels are localized visible strings, not accessibilityIdentifiers
     tab_labels = {"Brief", "Stress Lab", "Calendar", "Radar"}
@@ -539,6 +624,14 @@ def verify_concurrency_and_localization(groups: Dict[str, List[Path]], report: V
         ROOT / "Shared/Engine/RegimeEngine.swift",
         ROOT / "Shared/Engine/MacroAlertEngine.swift",
         ROOT / "Shared/Engine/TechnicalIndicators.swift",
+        ROOT / "Shared/Engine/YieldCurveEngine.swift",
+        ROOT / "Shared/Engine/SpreadRatioEngine.swift",
+        ROOT / "Shared/Engine/MarketSessionEngine.swift",
+        ROOT / "Shared/Engine/TopMoversEngine.swift",
+        ROOT / "Shared/Engine/MacroArcadeEngine.swift",
+        ROOT / "Shared/Engine/MorningRitualEngine.swift",
+        ROOT / "Shared/Engine/AssetDuelEngine.swift",
+        ROOT / "Shared/Persistence/PersonalDeskStore.swift",
         ROOT / "Shared/Persistence/RegimeHistoryLedger.swift",
         ROOT / "Shared/Persistence/SnapshotStore.swift",
         ROOT / "Shared/Utilities/MacroFormatting.swift",
@@ -560,7 +653,14 @@ def verify_concurrency_and_localization(groups: Dict[str, List[Path]], report: V
         "Sources/Views/ContentView.swift",
         "Sources/Views/RadarView.swift",
         "Sources/Views/AssetDetailSheet.swift",
+        "Sources/Views/AssetDuelSheet.swift",
+        "Sources/Views/CustomDeskComposerSheet.swift",
         "Sources/Views/MacroAlertsSheet.swift",
+        "Sources/Views/MacroArcadeSheet.swift",
+        "Sources/Views/MarketSearchSheet.swift",
+        "Sources/Views/MorningRitualSheet.swift",
+        "Sources/Views/SpreadRatioSheet.swift",
+        "Sources/Views/YieldCurveSheet.swift",
         "Sources/Views/StressLabView.swift",
         "Sources/Views/MacroCalendarView.swift",
         "Sources/Views/BriefPosterView.swift",
@@ -678,6 +778,20 @@ def verify_plists_assets_and_metadata(report: VerificationReport) -> None:
                 report.fail(f"Empty metadata file: metadata/{locale}/{fname}")
             elif len(val) > max_len:
                 report.fail(f"metadata/{locale}/{fname} exceeds limit ({len(val)} > {max_len} chars)")
+            if fname in ("description.txt", "release_notes.txt"):
+                byte_len = len(val.encode("utf-8"))
+                if byte_len > max_len:
+                    report.fail(f"metadata/{locale}/{fname} exceeds UTF-8 byte limit ({byte_len} > {max_len} bytes)")
+            if fname in ("subtitle.txt", "description.txt", "release_notes.txt"):
+                if "binance" in val.lower():
+                    report.fail(f"metadata/{locale}/{fname} contains forbidden Binance reference")
+                for bpat, blabel in (
+                    (r"\b(?:bets?|betting|wagers?|wagering|gambl(?:e|es|ing)|casino|payouts?|jackpot)\b", "gambling/wagering term"),
+                    (r"(?:下注|赌|博彩|赔率|押注|竞猜)", "ZH gambling/wagering term"),
+                    (r"\b(?:buy now|guaranteed returns?)\b", "investment-advice claim"),
+                ):
+                    if re.search(bpat, val, flags=re.IGNORECASE):
+                        report.fail(f"metadata/{locale}/{fname} contains forbidden {blabel}")
 
     for extra in ("metadata/privacy_policy.md", "metadata/review_notes.txt"):
         fp = ROOT / extra
@@ -771,7 +885,7 @@ def verify_plists_assets_and_metadata(report: VerificationReport) -> None:
 
 
 def verify_quantitative_engines(report: VerificationReport) -> None:
-    """Independently verifies RegimeEngine & StressEngine mathematical properties across all 24 benchmarks."""
+    """Independently verifies RegimeEngine & StressEngine mathematical properties across all 36 benchmarks."""
     # 1. Verify StressEngine 8x8 correlation matrix extracted directly from Swift source
     stress_src = (ROOT / "Sources/Engine/StressEngine.swift").read_text(encoding="utf-8")
     matrix_match = re.search(
@@ -836,17 +950,20 @@ def verify_quantitative_engines(report: VerificationReport) -> None:
     else:
         report.ok(f"Quantitative 8x8 correlation matrix verified symmetric & positive semi-definite (min λ = {min_eig:.4f})")
 
-    # 2. Verify Dec-2026 baseline snapshot for all 24 MacroAsset benchmarks
+    # 2. Verify Dec-2026 baseline snapshot for all 36 MacroAsset benchmarks
     asset_src = (ROOT / "Shared/Models/MacroAsset.swift").read_text(encoding="utf-8")
     fallback_prices = dict(re.findall(r"case \.(\w+): return ([0-9.]+)", asset_src.split("fallbackPreviousClose")[0]))
     expected_cases = {
         "us10y", "dxy", "vix", "gold", "wti", "ndx", "sox", "btc", "spx", "hstech",
         "us3m", "hyg", "copper", "usdjpy", "eth", "tlt",
         "tip", "lqd", "eurusd", "usdcny", "silver", "natgas", "rut", "nikkei",
+        "us5y", "us30y", "dax", "eem", "xlf", "sol",
+        "nvda", "aapl", "msft", "tsla", "tsm", "amzn",
     }
     missing_prices = sorted(expected_cases - set(fallback_prices.keys()))
-    if len(fallback_prices) < 24 or missing_prices:
-        report.fail(f"Expected all 24 fallback prices in MacroAsset.swift, found {len(fallback_prices)} (missing: {missing_prices})")
+    extra_prices = sorted(set(fallback_prices.keys()) - expected_cases)
+    if len(fallback_prices) != 36 or missing_prices or extra_prices:
+        report.fail(f"Expected exact 36 fallback prices in MacroAsset.swift, found {len(fallback_prices)} (missing: {missing_prices}, extra: {extra_prices})")
     else:
         closes_section = asset_src.split("fallback30DCloses")[1].split("driverSummaryEN")[0]
         checked_cases: Set[str] = set()
@@ -860,62 +977,92 @@ def verify_quantitative_engines(report: VerificationReport) -> None:
         if missing_closes:
             report.fail(f"Missing fallback30DCloses series for MacroAsset cases: {missing_closes}")
         else:
-            report.ok("All 24 MacroAsset fallback30DCloses series align cleanly with fallbackPrice")
+            report.ok("All 36 MacroAsset fallback30DCloses series align cleanly with fallbackPrice")
 
 
 def verify_live_yahoo_schema(report: VerificationReport) -> None:
-    """Verifies all 24 Yahoo Finance v8 benchmarks plus US-safe Coinbase & Kraken BTC + ETH fallbacks."""
+    """Verifies all 36 Yahoo Finance v8 benchmarks plus 6 US-safe Coinbase & Kraken BTC/ETH/SOL fallbacks."""
     import urllib.parse
 
     tickers = [
         "^TNX", "DX-Y.NYB", "^VIX", "GC=F", "CL=F", "^NDX", "^SOX", "BTC-USD", "^GSPC", "3033.HK",
         "^IRX", "HYG", "HG=F", "JPY=X", "ETH-USD", "TLT",
         "TIP", "LQD", "EURUSD=X", "CNY=X", "SI=F", "NG=F", "^RUT", "^N225",
+        "^FVX", "^TYX", "^GDAXI", "EEM", "XLF", "SOL-USD",
+        "NVDA", "AAPL", "MSFT", "TSLA", "TSM", "AMZN",
     ]
-    live_ok = 0
-    for sym in tickers:
-        enc = urllib.parse.quote(sym, safe="")
-        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{enc}?range=1mo&interval=1d"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=7) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-            result = payload["chart"]["result"][0]
-            meta = result["meta"]
-            quote = result["indicators"]["quote"][0]
-            rmp = meta.get("regularMarketPrice")
-            valid_closes = [c for c in (quote.get("close") or []) if isinstance(c, (int, float)) and c > 0]
-            if isinstance(rmp, (int, float)) and rmp > 0 and len(valid_closes) >= 2:
-                live_ok += 1
-        except Exception:
-            continue
-
-    crypto_fallbacks_ok = 0
     crypto_fallback_urls = (
         "https://api.coinbase.com/v2/prices/BTC-USD/spot",
         "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
         "https://api.coinbase.com/v2/prices/ETH-USD/spot",
         "https://api.kraken.com/0/public/Ticker?pair=XETHZUSD",
+        "https://api.coinbase.com/v2/prices/SOL-USD/spot",
+        "https://api.kraken.com/0/public/Ticker?pair=SOLUSD",
     )
-    for url in crypto_fallback_urls:
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "MacroPulse/1.04", "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=7) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-            if "data" in payload or ("result" in payload and not payload.get("error")):
+
+    def probe_yahoo(sym: str) -> Tuple[str, bool]:
+        enc = urllib.parse.quote(sym, safe="")
+        for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+            url = f"https://{host}/v8/finance/chart/{enc}?range=1mo&interval=1d"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=7) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+                result = payload["chart"]["result"][0]
+                meta = result["meta"]
+                quote = result["indicators"]["quote"][0]
+                rmp = meta.get("regularMarketPrice")
+                valid_closes = [c for c in (quote.get("close") or []) if isinstance(c, (int, float)) and c > 0]
+                if isinstance(rmp, (int, float)) and rmp > 0 and len(valid_closes) >= 2:
+                    return sym, True
+            except Exception:
+                continue
+        return sym, False
+
+    def probe_crypto(url: str) -> Tuple[str, bool]:
+        for _ in range(2):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "MacroPulse/1.06", "Accept": "application/json"})
+                with urllib.request.urlopen(req, timeout=7) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+                if "data" in payload or ("result" in payload and not payload.get("error")):
+                    return url, True
+            except Exception:
+                continue
+        return url, False
+
+    live_ok = 0
+    failed_tickers: List[str] = []
+    crypto_fallbacks_ok = 0
+    failed_crypto: List[str] = []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        y_futs = [pool.submit(probe_yahoo, sym) for sym in tickers]
+        c_futs = [pool.submit(probe_crypto, url) for url in crypto_fallback_urls]
+        for fut in as_completed(y_futs):
+            sym, ok = fut.result()
+            if ok:
+                live_ok += 1
+            else:
+                failed_tickers.append(sym)
+        for fut in as_completed(c_futs):
+            url, ok = fut.result()
+            if ok:
                 crypto_fallbacks_ok += 1
-        except Exception:
-            continue
+            else:
+                failed_crypto.append(url)
 
     if live_ok == len(tickers) and crypto_fallbacks_ok == len(crypto_fallback_urls):
         report.ok(
             f"Live market feeds verified: {live_ok}/{len(tickers)} Yahoo v8 benchmarks + "
-            f"{crypto_fallbacks_ok}/{len(crypto_fallback_urls)} US-safe BTC & ETH fallbacks (Coinbase & Kraken)"
+            f"{crypto_fallbacks_ok}/{len(crypto_fallback_urls)} US-safe BTC/ETH/SOL fallbacks (Coinbase & Kraken)"
         )
-    elif live_ok > 0:
+    elif live_ok > 0 or crypto_fallbacks_ok > 0:
+        detail = f" failed={sorted(failed_tickers)}" if failed_tickers else ""
+        if failed_crypto:
+            detail += f" failed_crypto={len(failed_crypto)}"
         report.warn(
             f"Partial live feeds reachable in sandbox ({live_ok}/{len(tickers)} Yahoo, "
-            f"{crypto_fallbacks_ok}/{len(crypto_fallback_urls)} BTC/ETH fallbacks)"
+            f"{crypto_fallbacks_ok}/{len(crypto_fallback_urls)} BTC/ETH/SOL fallbacks{detail})"
         )
     else:
         report.warn("Live network feeds unavailable in sandbox environment; offline baseline fallback verified")
@@ -1138,11 +1285,7 @@ def verify_v101_rpi_invariants(groups: Dict[str, List[Path]], report: Verificati
     evolution_path = ROOT / "EVOLUTION_LOG.md"
 
     checks = [
-        ('MARKETING_VERSION: "1.01"' in proj_src
-         or 'MARKETING_VERSION: "1.02"' in proj_src
-         or 'MARKETING_VERSION: "1.03"' in proj_src
-         or 'MARKETING_VERSION: "1.04"' in proj_src
-         or 'MARKETING_VERSION: "1.05"' in proj_src,
+        (marketing_version_at_least(proj_src, "1.01"),
          'v1.01 RPI: project.yml must set MARKETING_VERSION >= "1.01"'),
         (attr_path.exists() and "RegimeAttributionEngine" in attr_path.read_text(encoding="utf-8") and "Sendable" in attr_path.read_text(encoding="utf-8"),
          "v1.01 RPI: Shared/Engine/RegimeAttributionEngine.swift missing or lacks Sendable RegimeAttributionEngine"),
@@ -1229,10 +1372,7 @@ def verify_v102_9round_rpi_invariants(groups: Dict[str, List[Path]], report: Ver
     build_num = int(build_match.group(1)) if build_match else 0
 
     checks = [
-        (('MARKETING_VERSION: "1.02"' in proj_src
-          or 'MARKETING_VERSION: "1.03"' in proj_src
-          or 'MARKETING_VERSION: "1.04"' in proj_src
-          or 'MARKETING_VERSION: "1.05"' in proj_src)
+        (marketing_version_at_least(proj_src, "1.02")
          and build_num >= 18
          and 'id: "release_1_02"' in changelog_src,
          'v1.02 RPI: project.yml must set MARKETING_VERSION >= "1.02", CURRENT_PROJECT_VERSION >= 18, and preserve release_1_02 in MacroPulseChangelog'),
@@ -1358,9 +1498,7 @@ def verify_v103_institutional_invariants(groups: Dict[str, List[Path]], report: 
     build_num = int(build_match.group(1)) if build_match else 0
 
     checks = [
-        (('MARKETING_VERSION: "1.03"' in proj_src
-          or 'MARKETING_VERSION: "1.04"' in proj_src
-          or 'MARKETING_VERSION: "1.05"' in proj_src)
+        (marketing_version_at_least(proj_src, "1.03")
          and build_num >= 19
          and 'id: "release_1_03"' in changelog_src,
          'v1.03: project.yml must set MARKETING_VERSION >= "1.03", CURRENT_PROJECT_VERSION >= 19, and preserve release_1_03 in MacroPulseChangelog'),
@@ -1477,8 +1615,7 @@ def verify_v104_megawave_invariants(groups: Dict[str, List[Path]], report: Verif
     )
 
     checks = [
-        (('MARKETING_VERSION: "1.04"' in proj_src
-          or 'MARKETING_VERSION: "1.05"' in proj_src)
+        (marketing_version_at_least(proj_src, "1.04")
          and build_num >= 23
          and 'id: "release_1_04"' in changelog_src,
          'v1.04: project.yml must set MARKETING_VERSION >= "1.04", CURRENT_PROJECT_VERSION >= 23, and preserve release_1_04 in MacroPulseChangelog'),
@@ -1657,12 +1794,11 @@ def verify_v105_desk_currency_pdf_invariants(groups: Dict[str, List[Path]], repo
     )
 
     checks = [
-        ('MARKETING_VERSION: "1.05"' in proj_src
+        (marketing_version_at_least(proj_src, "1.05")
          and build_num >= 25
-         and 'currentVersion: String = "1.05"' in changelog_src
          and 'id: "release_1_05"' in changelog_src
          and 'releaseDate: "2026-12-15"' in changelog_src,
-         'v1.05: project.yml must set MARKETING_VERSION: "1.05", CURRENT_PROJECT_VERSION >= 25, and MacroPulseChangelog must expose currentVersion "1.05" + release_1_05 (2026-12-15)'),
+         'v1.05: project.yml must set MARKETING_VERSION >= "1.05", CURRENT_PROJECT_VERSION >= 25, and preserve release_1_05 (2026-12-15) in MacroPulseChangelog'),
         (currency_imports == ["Foundation"]
          and all(tok in currency_src for tok in (
              "enum DisplayCurrency",
@@ -1786,14 +1922,231 @@ def verify_v105_desk_currency_pdf_invariants(groups: Dict[str, List[Path]], repo
 
     if not failed_any:
         report.ok(
-            f"v1.05 Desk/Currency/Ledger/RiskBudget/PDF invariants verified: MARKETING_VERSION 1.05 (Build {build_num}), "
+            f"v1.05 Desk/Currency/Ledger/RiskBudget/PDF invariants preserved: Build {build_num} (>=25), "
             f"Foundation-only CurrencyConversionEngine (CNY ¥/g) + WatchlistDesk (6) + RegimeHistoryLedger (90d UTC), "
             f"RiskBudgetEvaluation Auto-Fit, MacroBriefPDF 2-page export, RSI_LEDGER redaction guard, "
             f"UITests 23-25, and {len(test_methods)} deterministic unit tests"
         )
 
 
+def verify_v106_mega_universe_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
+    """Verifies MacroPulse v1.06 (Build >=28) invariants: 36 assets / 8 classes, 39 alerts, 8 desks, 20 multi-currency, 6 crypto fallbacks, Shared/ isolation, Wave A engines & sheets, Wave B wiring, >=300 unit tests, v1.06 UITests, docs & redaction."""
+    proj_src = (ROOT / "project.yml").read_text(encoding="utf-8")
+    asset_src = (ROOT / "Shared/Models/MacroAsset.swift").read_text(encoding="utf-8")
+    desk_src = (ROOT / "Shared/Models/WatchlistDesk.swift").read_text(encoding="utf-8")
+    alert_src = (ROOT / "Shared/Engine/MacroAlertEngine.swift").read_text(encoding="utf-8")
+    currency_src = (ROOT / "Shared/Engine/CurrencyConversionEngine.swift").read_text(encoding="utf-8")
+    data_src = (ROOT / "Shared/Services/MacroDataService.swift").read_text(encoding="utf-8")
+    changelog_src = (ROOT / "Shared/Models/MacroPulseChangelog.swift").read_text(encoding="utf-8")
+    tech_src = (ROOT / "Shared/Engine/TechnicalIndicators.swift").read_text(encoding="utf-8")
+    snapshot_store_src = (ROOT / "Shared/Persistence/SnapshotStore.swift").read_text(encoding="utf-8")
+    stress_engine_src = (ROOT / "Sources/Engine/StressEngine.swift").read_text(encoding="utf-8")
+    event_src = (ROOT / "Sources/Models/MacroEvent.swift").read_text(encoding="utf-8")
+    theme_src = (ROOT / "Sources/DesignSystem/ObsidianTheme.swift").read_text(encoding="utf-8")
+    haptics_src = (ROOT / "Sources/Services/HapticsManager.swift").read_text(encoding="utf-8")
+    vm_src = (ROOT / "Sources/ViewModels/MacroPulseViewModel.swift").read_text(encoding="utf-8")
+    content_src = (ROOT / "Sources/Views/ContentView.swift").read_text(encoding="utf-8")
+    radar_src = (ROOT / "Sources/Views/RadarView.swift").read_text(encoding="utf-8")
+    detail_src = (ROOT / "Sources/Views/AssetDetailSheet.swift").read_text(encoding="utf-8")
+    stress_view_src = (ROOT / "Sources/Views/StressLabView.swift").read_text(encoding="utf-8")
+    cal_view_src = (ROOT / "Sources/Views/MacroCalendarView.swift").read_text(encoding="utf-8")
+    brief_view_src = (ROOT / "Sources/Views/BriefPosterView.swift").read_text(encoding="utf-8")
+    settings_view_src = (ROOT / "Sources/Views/SettingsView.swift").read_text(encoding="utf-8")
+    widget_src = (ROOT / "Widget/MacroPulseWidget.swift").read_text(encoding="utf-8")
+    tests_src = "\n".join(f.read_text(encoding="utf-8") for f in sorted((ROOT / "Tests/MacroPulseTests").rglob("*.swift")))
+    uitests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["UITests"])
+    roadmap_src = (ROOT / "ROADMAP.md").read_text(encoding="utf-8") if (ROOT / "ROADMAP.md").exists() else ""
+    evolution_src = (ROOT / "EVOLUTION_LOG.md").read_text(encoding="utf-8") if (ROOT / "EVOLUTION_LOG.md").exists() else ""
+
+    required_new_files = [
+        "Shared/Engine/YieldCurveEngine.swift",
+        "Shared/Engine/SpreadRatioEngine.swift",
+        "Shared/Engine/MarketSessionEngine.swift",
+        "Shared/Engine/TopMoversEngine.swift",
+        "Shared/Engine/MacroArcadeEngine.swift",
+        "Shared/Engine/MorningRitualEngine.swift",
+        "Shared/Engine/AssetDuelEngine.swift",
+        "Shared/Persistence/PersonalDeskStore.swift",
+        "Sources/Views/YieldCurveSheet.swift",
+        "Sources/Views/SpreadRatioSheet.swift",
+        "Sources/Views/MarketSearchSheet.swift",
+        "Sources/Views/MacroArcadeSheet.swift",
+        "Sources/Views/MorningRitualSheet.swift",
+        "Sources/Views/AssetDuelSheet.swift",
+        "Sources/Views/CustomDeskComposerSheet.swift",
+    ]
+    failed_any = False
+    missing_files = [rel for rel in required_new_files if not (ROOT / rel).exists()]
+    if missing_files:
+        report.fail(f"v1.06: missing required new files: {missing_files}")
+        return
+
+    yield_src = (ROOT / "Shared/Engine/YieldCurveEngine.swift").read_text(encoding="utf-8")
+    spread_src = (ROOT / "Shared/Engine/SpreadRatioEngine.swift").read_text(encoding="utf-8")
+    session_src = (ROOT / "Shared/Engine/MarketSessionEngine.swift").read_text(encoding="utf-8")
+    movers_src = (ROOT / "Shared/Engine/TopMoversEngine.swift").read_text(encoding="utf-8")
+    arcade_src = (ROOT / "Shared/Engine/MacroArcadeEngine.swift").read_text(encoding="utf-8")
+    ritual_src = (ROOT / "Shared/Engine/MorningRitualEngine.swift").read_text(encoding="utf-8")
+    duel_src = (ROOT / "Shared/Engine/AssetDuelEngine.swift").read_text(encoding="utf-8")
+    personal_src = (ROOT / "Shared/Persistence/PersonalDeskStore.swift").read_text(encoding="utf-8")
+
+    # Exact v1.06 domain counts
+    asset_block = asset_src.split("enum MacroAssetID")[1].split("public var id:")[0]
+    asset_cases = re.findall(r'case\s+(\w+)\s*=\s*"([^"]+)"', asset_block)
+    cat_block = asset_src.split("enum AssetCategory")[1].split("public var id:")[0]
+    cat_cases = re.findall(r"case\s+(\w+)", cat_block)
+    alert_block = alert_src.split("enum MacroAlertMetric")[1].split("public var id:")[0]
+    alert_cases = re.findall(r"case\s+(\w+)", alert_block)
+    desk_block = desk_src.split("enum MacroWatchlistDesk")[1].split("public var id")[0]
+    desk_cases = re.findall(r"case\s+(\w+)", desk_block)
+    supp_match = re.search(r"supportedAssets:\s*Set<MacroAssetID>\s*=\s*\[([^\]]+)\]", currency_src, flags=re.DOTALL)
+    supp_assets = re.findall(r"\.(\w+)", supp_match.group(1)) if supp_match else []
+    expected_crypto_urls = (
+        "https://api.coinbase.com/v2/prices/BTC-USD/spot",
+        "https://api.coinbase.com/v2/prices/ETH-USD/spot",
+        "https://api.coinbase.com/v2/prices/SOL-USD/spot",
+        "https://api.kraken.com/0/public/Ticker?pair=XBTUSD",
+        "https://api.kraken.com/0/public/Ticker?pair=XETHZUSD",
+        "https://api.kraken.com/0/public/Ticker?pair=SOLUSD",
+    )
+    present_crypto_urls = [u for u in expected_crypto_urls if u in data_src]
+    quiz_count = len(re.findall(r"\bMacroQuizQuestion\s*\(", arcade_src))
+
+    mv = extract_marketing_version(proj_src)
+    bn = extract_build_number(proj_src)
+
+    # Repo-wide secret & legacy-ID redaction guard across all docs & metadata
+    forbidden_cert_id = "TT937" + "MLZG2"
+    forbidden_key_id = "C5RX2" + "86ZMN"
+    doc_paths = [
+        ROOT / "RSI_LEDGER.md",
+        ROOT / "ROADMAP.md",
+        ROOT / "EVOLUTION_LOG.md",
+        ROOT / "DESIGN.md",
+        ROOT / "metadata/privacy_policy.md",
+        ROOT / "metadata/review_notes.txt",
+    ]
+    for loc in ("en-US", "zh-Hans"):
+        doc_paths.extend(sorted((ROOT / "metadata" / loc).glob("*.txt")))
+    doc_leaks: List[str] = []
+    for dp in doc_paths:
+        if not dp.exists():
+            continue
+        rel_dp = str(dp.relative_to(ROOT))
+        dtxt = dp.read_text(encoding="utf-8")
+        if forbidden_cert_id in dtxt or forbidden_key_id in dtxt:
+            doc_leaks.append(f"{rel_dp}: raw Apple cert/key ID")
+        if re.search(r"BEGIN PRIVATE KEY|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}", dtxt):
+            doc_leaks.append(f"{rel_dp}: secret/token pattern")
+        if re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", dtxt):
+            doc_leaks.append(f"{rel_dp}: IPv4 address")
+        if rel_dp != "metadata/privacy_policy.md" and re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", dtxt):
+            doc_leaks.append(f"{rel_dp}: email address")
+        if "binance.com" in dtxt.lower():
+            doc_leaks.append(f"{rel_dp}: binance.com")
+
+    checks = [
+        (mv == "1.06" and bn >= 28
+         and 'currentVersion: String = "1.06"' in changelog_src
+         and 'id: "release_1_06"' in changelog_src
+         and 'releaseDate: "2026-12-15"' in changelog_src
+         and len(re.findall(r'id:\s*"v106_\w+"', changelog_src)) >= 6,
+         f'v1.06: expected MARKETING_VERSION=="1.06" (got {mv}), CURRENT_PROJECT_VERSION>=28 (got {bn}), and MacroPulseChangelog currentVersion=="1.06" + release_1_06 with 6 v106_* highlights'),
+        (len(asset_cases) == 36,
+         f"v1.06: expected exactly 36 MacroAssetID cases, found {len(asset_cases)}"),
+        (len(cat_cases) == 8 and "megaCap" in cat_cases,
+         f"v1.06: expected exactly 8 AssetCategory cases including megaCap, found {len(cat_cases)} ({cat_cases})"),
+        (len(alert_cases) == 39,
+         f"v1.06: expected exactly 39 MacroAlertMetric cases, found {len(alert_cases)}"),
+        (len(desk_cases) == 8 and {"all24", "aiMegaCap", "europeGlobal"}.issubset(set(desk_cases)),
+         f"v1.06: expected exactly 8 MacroWatchlistDesk cases (incl. all24, aiMegaCap, europeGlobal), found {len(desk_cases)} ({desk_cases})"),
+        (len(supp_assets) == 20 and len(set(supp_assets)) == 20,
+         f"v1.06: expected exactly 20 unique CurrencyConversionEngine.supportedAssets, found {len(supp_assets)}"),
+        (len(present_crypto_urls) == 6,
+         f"v1.06: expected 6 US-safe crypto fallback URLs (BTC/ETH/SOL x Coinbase/Kraken) in MacroDataService.swift, found {len(present_crypto_urls)}/6"),
+        (all(tok in yield_src for tok in ("enum YieldCurveShape", "struct YieldCurveTenorPoint", "struct YieldCurveSnapshot", "enum YieldCurveEngine", "func analyze(")),
+         "v1.06: YieldCurveEngine.swift missing required API"),
+        (all(tok in spread_src for tok in ("enum MacroRatioID", "struct RatioDataPoint", "struct SpreadRatioAnalysis", "enum SpreadRatioEngine", "func from(breadthID:")),
+         "v1.06: SpreadRatioEngine.swift missing required API"),
+        (all(tok in session_src for tok in ("enum MarketVenue", "enum MarketSessionStatus", "struct MarketSessionSnapshot", "enum MarketSessionEngine", "func evaluateAll(")),
+         "v1.06: MarketSessionEngine.swift missing required API"),
+        (all(tok in movers_src for tok in ("enum MoverSortMode", "struct RankedMover", "struct TopMoversSummary", "enum TopMoversEngine", "enum MacroSearchEngine", "func search(")),
+         "v1.06: TopMoversEngine.swift missing required API"),
+        (quiz_count == 12 and all(tok in arcade_src for tok in ("struct MacroArcadeState", "enum MacroArcadeEngine", "enum MacroArcadeStore", "dailyFeaturedAssets", "gradePendingCalls", "recordRitualCheckIn")),
+         f"v1.06: MacroArcadeEngine.swift missing required API or expected 12 quiz questions (found {quiz_count})"),
+        (all(tok in ritual_src for tok in ("struct RitualSlide", "enum MorningRitualEngine", "func buildDeck(")),
+         "v1.06: MorningRitualEngine.swift missing required API"),
+        (all(tok in duel_src for tok in ("enum DuelChartMode", "struct AssetDuelPoint", "struct AssetDuelResult", "enum AssetDuelEngine", "featuredPairs")),
+         "v1.06: AssetDuelEngine.swift missing required API"),
+        (all(tok in personal_src for tok in ("struct CustomWatchlistDesk", "enum PersonalDeskStore", "availableIcons", "upsertDesk", "saveNote")),
+         "v1.06: PersonalDeskStore.swift missing required API"),
+        ("func testCaptureV106MegaUniverse" in uitests_src
+         and all(f"{n}_v106_" in uitests_src for n in range(26, 33)),
+         "v1.06: MacroPulseUITests.swift missing testCaptureV106MegaUniverse or captures 26_v106_..32_v106_"),
+        ("v1.06" in roadmap_src and "R1–R30" in roadmap_src and "R52–R59" in roadmap_src
+         and "## `v1.06` (Build `#28`" in evolution_src and "R1–R59" in evolution_src,
+         "v1.06: ROADMAP.md or EVOLUTION_LOG.md missing v1.06 R1–R59 chronicle"),
+        (not doc_leaks,
+         f"v1.06 SECURITY/HYGIENE: sensitive pattern(s) detected in docs/metadata: {doc_leaks}"),
+    ]
+
+    token_groups = [
+        ("TechnicalIndicators.swift", tech_src, ("struct SupportResistanceLevels", "supportResistance", "maxDrawdownPercent", "simpleMovingAverage", "pearsonCorrelation")),
+        ("StressEngine.swift", stress_engine_src, ("rollingCorrelation30D", "rollingCorrelationInsight", "EducationalMixTemplate", "mixTemplates", "diversificationScore")),
+        ("MacroEvent.swift", event_src, ("enum CalendarTimezone", "func shortTag(isChinese:", "func formattedDateTime(in")),
+        ("SnapshotStore.swift", snapshot_store_src, ("saveHapticsEnabled", "saveDefaultTabRaw", "saveCalendarTimezoneRaw", "saveArcadeData", "saveCustomDesksData", "saveAssetNotesData", "resetAllPreferences")),
+        ("ObsidianTheme.swift", theme_src, ("case .megaCap", "EDITION 1.06", "celebrationSpring")),
+        ("HapticsManager.swift", haptics_src, ("isEnabled", "playCelebrationChime")),
+        ("MacroPulseViewModel.swift", vm_src, (
+            "enum ActiveV106Sheet", "case yieldAndMovers", "activeV106Sheet",
+            "arcadeState", "customDesks", "hapticsEnabled", "defaultLandingTab",
+            "calendarTimezone", "isRollingCorrelationMode", "moverSortMode",
+            "openYieldCurve", "openSpreadRatio", "openSearch", "openArcade",
+            "openRitual", "openDuel", "openCustomDeskComposer", "resetAllLocalPreferences",
+        )),
+        ("ContentView.swift", content_src, ("activeV106Sheet",)),
+        ("RadarView.swift", radar_src, (
+            "radar_search_button", "radar_ritual_button", "radar_arcade_button",
+            "radar_yield_curve_button", "radar_sessions_strip", "radar_movers_ribbon",
+            "radar_new_desk_button",
+        )),
+        ("AssetDetailSheet.swift", detail_src, ("detail_sr_toggle", "detail_return_mode_toggle", "detail_duel_button", "detail_note_editor")),
+        ("StressLabView.swift", stress_view_src, ("stress_corr_structural", "stress_corr_rolling", "stress_diversification_badge")),
+        ("MacroCalendarView.swift", cal_view_src, ("calendar_tz_", "formattedDateTime(in:")),
+        ("BriefPosterView.swift", brief_view_src, ("yieldAndMovers", "UIGraphicsPDFRenderer")),
+        ("SettingsView.swift", settings_view_src, ("settings_haptics_toggle", "settings_default_tab_picker", "settings_reset_all_button")),
+        ("Widget/MacroPulseWidget.swift", widget_src, ("YieldCurveEngine", "TopMoversEngine", "MacroArcadeStore", "macropulse://")),
+    ]
+    for label, blob, req_tokens in token_groups:
+        missing = [tok for tok in req_tokens if tok not in blob]
+        if missing:
+            checks.append((False, f"v1.06: {label} missing required token(s): {missing}"))
+
+    for ok_flag, err_msg in checks:
+        if not ok_flag:
+            report.fail(err_msg)
+            failed_any = True
+
+    test_methods = re.findall(r"\bfunc\s+test[A-Za-z0-9_]*\s*\(", tests_src)
+    if len(test_methods) < 300:
+        report.fail(f"Expected >=300 deterministic unit tests in Tests/MacroPulseTests/ for v1.06, found {len(test_methods)}")
+        failed_any = True
+
+    if not failed_any:
+        report.ok(
+            f"v1.06 Mega-Universe invariants verified: MARKETING_VERSION 1.06 (Build {bn} >= 28), "
+            f"36 assets / 8 classes / 39 alerts / 8 desks / 20 multi-currency / 6 crypto fallbacks, "
+            f"Shared/ import isolation, 15 new Wave-A files (12 quiz questions), Wave-B wiring, "
+            f"UITests 26-32, docs R1-R59 redaction clean, and {len(test_methods)} unit tests (>=300)"
+        )
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description="MacroPulse static, compliance, quantitative & live-feed verifier.")
+    parser.add_argument("--skip-network", action="store_true", help="Skip live Yahoo Finance & crypto fallback network probes.")
+    parser.add_argument("--live", action="store_true", help="Explicitly run live Yahoo Finance & crypto fallback probes (enabled by default unless --skip-network is set).")
+    args = parser.parse_args()
+
     report = VerificationReport()
     verify_project_yml(report)
 
@@ -1823,7 +2176,11 @@ def main() -> int:
     verify_v103_institutional_invariants(groups, report)
     verify_v104_megawave_invariants(groups, report)
     verify_v105_desk_currency_pdf_invariants(groups, report)
-    verify_live_yahoo_schema(report)
+    verify_v106_mega_universe_invariants(groups, report)
+    if args.skip_network and not args.live:
+        report.ok("Live market feeds probe skipped (--skip-network)")
+    else:
+        verify_live_yahoo_schema(report)
 
     print("=" * 72)
     print(f"MACROPULSE VERIFIER SUMMARY — {len(all_swift)} Swift files audited")

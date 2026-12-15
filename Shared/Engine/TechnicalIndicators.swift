@@ -1,5 +1,17 @@
 import Foundation
 
+public struct SupportResistanceLevels: Hashable, Sendable {
+    public let high: Double
+    public let low: Double
+    public let fib50: Double
+
+    public init(high: Double, low: Double, fib50: Double) {
+        self.high = high
+        self.low = low
+        self.fib50 = fib50
+    }
+}
+
 public enum TechnicalIndicators: Sendable {
     /// Computes an exponential moving average (default 20-period) over a sorted price series.
     /// Uses warm-start exponential smoothing (`alpha = 2 / (period + 1)`) so shorter 1M windows
@@ -153,5 +165,111 @@ public enum TechnicalIndicators: Sendable {
         let volPercent = sqrt(max(sampleVariance, 0.0)) * sqrt(252.0) * 100.0
         guard volPercent.isFinite else { return 0.0 }
         return max(volPercent, 0.0)
+    }
+
+    /// Computes period high (resistance), low (support), and 50% Fibonacci midpoint
+    /// across all finite closes. Returns `nil` when no finite points exist.
+    public static func supportResistance(points: [PricePoint]) -> SupportResistanceLevels? {
+        let closes = points.map(\.close).filter { $0.isFinite }
+        guard let low = closes.min(), let high = closes.max() else { return nil }
+        let fib50 = low + (high - low) * 0.5
+        guard fib50.isFinite else { return nil }
+        return SupportResistanceLevels(high: high, low: low, fib50: fib50)
+    }
+
+    /// Computes maximum peak-to-trough percentage drawdown across finite positive closes.
+    /// Always finite and non-positive (`<= 0.0`, e.g. `-14.2` for a 14.2% peak-to-trough drop).
+    public static func maxDrawdownPercent(points: [PricePoint]) -> Double {
+        let closes = points.map(\.close).filter { $0.isFinite && $0 > 0.0 }
+        guard let first = closes.first, closes.count >= 2 else { return 0.0 }
+
+        var peak = first
+        var worstDrawdown = 0.0
+        for close in closes.dropFirst() {
+            if close > peak {
+                peak = close
+            } else {
+                let drawdown = ((close - peak) / peak) * 100.0
+                if drawdown.isFinite && drawdown < worstDrawdown {
+                    worstDrawdown = drawdown
+                }
+            }
+        }
+        return min(worstDrawdown, 0.0)
+    }
+
+    /// Computes a simple moving average over finite price points.
+    /// Uses an expanding warm-start window for the first `period - 1` points (matching
+    /// `exponentialMovingAverage`) so shorter 1M windows render continuously without blank
+    /// leading gaps, while every index `>= period - 1` equals the exact trailing `period`-session mean.
+    /// Returns `[]` when `period < 1` or fewer than 2 finite points exist.
+    public static func simpleMovingAverage(
+        points: [PricePoint],
+        period: Int
+    ) -> [PricePoint] {
+        guard period >= 1 else { return [] }
+        let valid = points.filter { $0.close.isFinite }
+        guard valid.count >= 2 else { return [] }
+
+        var result: [PricePoint] = []
+        result.reserveCapacity(valid.count)
+
+        for index in 0..<valid.count {
+            let start = max(0, index - period + 1)
+            let count = Double(index - start + 1)
+            var sum = 0.0
+            for cursor in start...index {
+                sum += valid[cursor].close
+            }
+            let mean = sum / count
+            if mean.isFinite {
+                result.append(PricePoint(timestamp: valid[index].timestamp, close: mean))
+            }
+        }
+        return result
+    }
+
+    /// Computes Pearson correlation coefficient between two series (tail-aligned when lengths differ),
+    /// clamped to `-1.0...1.0`. Returns `0.0` if fewer than 3 finite paired values exist or either
+    /// series has variance below `1e-12`.
+    public static func pearsonCorrelation(seriesA: [Double], seriesB: [Double]) -> Double {
+        let pairedCount = min(seriesA.count, seriesB.count)
+        guard pairedCount >= 3 else { return 0.0 }
+
+        var xs: [Double] = []
+        var ys: [Double] = []
+        xs.reserveCapacity(pairedCount)
+        ys.reserveCapacity(pairedCount)
+        for (a, b) in zip(seriesA.suffix(pairedCount), seriesB.suffix(pairedCount)) where a.isFinite && b.isFinite {
+            xs.append(a)
+            ys.append(b)
+        }
+        guard xs.count >= 3 else { return 0.0 }
+
+        let count = Double(xs.count)
+        let meanX = xs.reduce(0.0, +) / count
+        let meanY = ys.reduce(0.0, +) / count
+
+        var cov = 0.0
+        var sumSqX = 0.0
+        var sumSqY = 0.0
+        for index in 0..<xs.count {
+            let dx = xs[index] - meanX
+            let dy = ys[index] - meanY
+            cov += dx * dy
+            sumSqX += dx * dx
+            sumSqY += dy * dy
+        }
+
+        let varX = sumSqX / count
+        let varY = sumSqY / count
+        guard varX >= 1e-12, varY >= 1e-12 else { return 0.0 }
+
+        let denom = sqrt(sumSqX * sumSqY)
+        guard denom > 0.0, denom.isFinite else { return 0.0 }
+
+        let r = cov / denom
+        guard r.isFinite else { return 0.0 }
+        return min(max(r, -1.0), 1.0)
     }
 }

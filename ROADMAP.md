@@ -50,22 +50,52 @@
 
 ---
 
-## Active RRI Mega-Wave — `v1.05` (Build `#25` · Multi-Currency, Watchlist Desks, Regime Ledger, Risk Budget Solver & 2-Page PDF)
+## Staged Internally (Superseded by `v1.06`) — `v1.05` (Builds `#25–#27` · 2026-12-15)
 
-1. **Multi-Currency Valuation Overlay (`CurrencyConversionEngine` + `AssetDetailSheet` + `SettingsView`)**: Live USD / CNY (including real-time **RMB/gram `¥/克`** for Gold & Silver!) / JPY / EUR conversion across 11 global commodities, crypto, and bond benchmarks powered by live `USDCNY`, `USDJPY`, and `EURUSD` quotes.
-2. **6 Curated Institutional Watchlist Desks (`WatchlistDesk` + `RadarView`)**: Instant switching across *All 24*, *Pinned*, *Asia & China Macro*, *US Tech & AI Liquidity*, *Inflation & Real Assets*, and *Credit & Cycle*.
+> Verified and staged internally through Build `#27` (commit `6741c5e`, eliminating currency-bar slide-ghosting and Stress Lab trailing-label clipping). Not published publicly on the App Store; all five pillars roll directly into `v1.06` for users upgrading from `v1.04`.
+
+1. **Multi-Currency Valuation Overlay (`CurrencyConversionEngine` + `AssetDetailSheet` + `SettingsView`)**: Live USD / CNY (including real-time **RMB/gram `¥/克`** for Gold & Silver) / JPY / EUR conversion powered by live `USDCNY`, `USDJPY`, and `EURUSD` quotes (expanded from 11 to 20 assets in `v1.06`).
+2. **Curated Institutional Watchlist Desks (`WatchlistDesk` + `RadarView`)**: Instant switching across *All*, *Pinned*, *Asia & China Macro*, *US Tech & AI Liquidity*, *Inflation & Real Assets*, and *Credit & Cycle* (expanded from 6 to 8 curated desks plus unlimited custom desks in `v1.06`).
 3. **Realized Regime History Ledger (`RegimeHistoryLedger` + `RadarView`)**: Persistent 90-day on-device daily regime/score snapshot ledger with session-over-session `ΔL / ΔG / ΔS` deltas and a dedicated swipeable Tape sheet (`macropulse://ledger`).
 4. **Drawdown Risk Budget & 1-Tap Auto-Fit Solver (`StressEngine` + `StressLabView`)**: Configure max tolerated drawdown (`-5% / -8% / -12% / -15%`), inspect live utilization meter (`WITHIN BUDGET` / `BUDGET BREACH`), and 1-tap auto-trim educational asset weights back inside budget.
-5. **2-Page Executive PDF Monograph Export (`BriefPosterView`)**: `UIGraphicsPDFRenderer` combining Page 1 (Executive Pulse) + Page 2 (Attribution & Risk Scorecard) into a single crisp 2-page shareable PDF across all 3 museum editions.
+5. **Executive PDF Monograph Export (`BriefPosterView`)**: `UIGraphicsPDFRenderer` combining Page 1 (Executive Pulse) + Page 2 (Attribution & Risk Scorecard) across all 3 museum editions (expanded to 3 pages in `v1.06`).
+
+---
+
+## Active 59-Round RRI Mega-Evolution — `v1.06` (Build `#28+` · 2026-12-15)
+
+### Theme: **36-Asset Macro & Yield Desk — 4-Tenor Curve, 8-Ratio Explorer, Trading Floor Clock, Morning Ritual & Macro Arena, Asset Duel (PK), Rolling 30D Correlation, Calendar Timezones & 3-Page PDF**
+
+#### Wave A (`R1–R30`) — Universe, Quantitative Engines & Standalone Sheets (`Completed · Static Audited Clean`)
+- **`R1–R3` (36-Asset 8-Class Universe)**: Added 12 benchmarks (`^FVX` US5Y, `^TYX` US30Y, `^GDAXI` DAX 40, `EEM`, `XLF`, `SOL-USD`, plus 8th class `.megaCap`: `NVDA`, `AAPL`, `MSFT`, `TSLA`, `TSM`, `AMZN`), 6 US-safe crypto fallbacks (BTC/ETH/SOL × Coinbase/Kraken), 20 multi-currency assets, 8 curated `MacroWatchlistDesk`s (retaining `.all24` case for compatibility, labeled All 36; adding `.aiMegaCap`, `.europeGlobal`), 39 `MacroAlertMetric`s, and `MacroPulseChangelog` `1.06`.
+- **`R4–R6` (4-Tenor U.S. Yield Curve)**: `YieldCurveEngine` + `YieldCurveSheet` (`3M/5Y/10Y/30Y` today vs 30D ago, `10Y–3M`, `30Y–5Y`, `10Y–5Y`, butterfly convexity, 5 `YieldCurveShape` regimes).
+- **`R7–R9` (Global Trading Floor Clock & Search UI)**: `MarketSessionEngine` (`TYO`, `HKG`, `LDN`, `NYC`, `24/7` Digital with DST-aware IANA calendars) and `MarketSearchSheet`.
+- **`R10–R12` (8 Breadth & Ratio Spreads)**: `SpreadRatioEngine` + `SpreadRatioSheet` (8 ratios mapping 1:1 to `breadthMetrics`, 30D series, 20D EMA, `±1σ` bands, Z-score, percentile).
+- **`R13–R14` (Top Movers & Universal Search Engine)**: `TopMoversEngine` (`1D`, `30D`, `Z-Score`) and `MacroSearchEngine` (assets, ratios, quadrants, quick tools).
+- **`R15–R21` (Morning Ritual & Macro Arena — Educational)**: `MacroArcadeEngine` + `MacroArcadeStore` (educational daily directional journal with next-day `±0.35%` auto-grading, 12-question blind historical crisis quiz `1998–2025`, 8 mastery ranks, 8 Swiss-engraved medals), `MorningRitualEngine` (5-card deck with UTC streak tracking), `MacroArcadeSheet`, and `MorningRitualSheet`.
+- **`R22–R24` (Asset Duel 1v1 PK)**: `AssetDuelEngine` (Base-100 & A/B ratio chart, log-return Pearson `r`, 6 featured pairs) + `AssetDuelSheet`.
+- **`R25–R27` (Custom Watchlist Desks & Private Thesis Notes)**: `PersonalDeskStore` (unlimited local desks, 10 icons, 280-char per-asset notes) + `CustomDeskComposerSheet` + 39-metric `MacroAlertsSheet`.
+- **`R28–R30` (Quant, Theme, Haptics, Calendar & Store Foundations)**: `TechnicalIndicators` (`supportResistance`, `maxDrawdownPercent`, `simpleMovingAverage`, `pearsonCorrelation`), `StressEngine` (36-asset betas, live 30D rolling correlation, 4 `EducationalMixTemplate`s, HHI `diversificationScore`), `ScenarioComparisonEngine` (36-asset, yield exclusion), `ObsidianTheme` (`.megaCap`, `EDITION 1.06`, `celebrationSpring`), `HapticsManager` (`isEnabled`, `playCelebrationChime`), `MacroEvent` (`CalendarTimezone` 5-zone formatter), and `SnapshotStore` v1.06 helpers + `resetAllPreferences`.
+
+#### Wave B (`R31–R51`) — Terminal Integration, Visual Fixes, Tests, Metadata & Verifier (`In Progress · Wave B Audit`)
+- **`R31–R36` (ViewModel, L10n & Single-Sheet Shell)**: `ActiveV106Sheet` single-sheet handoff with cancellable transition delay, 3rd `BriefPosterPage.yieldAndMovers`, extended `macropulse://` deep links, refresh auto-grading, `L10n` 36-asset/8-class copy, and `ContentView` sheet routing.
+- **`R37–R39` (Radar & iPad Pro Control Room)**: Compact quick-action strip (Search, 60s Ritual, Macro Arena, Yield Curve), Live Trading Floor Clock strip, Top Movers ribbon, tappable 8 breadth gauges, custom desks + `+ New` pill, tile note indicators, and iPad Pro 13-inch inline mini yield curve & quick actions.
+- **`R40–R42` (Asset Detail & Chart Craft)**: Explicit interior-date 1M X-axis fix eliminating right-edge `De...` clipping, S/R + Fib 50% overlay, Price ⇄ Return % toggle, Max Drawdown %, 1-tap Duel PK CTA, and private 280-char thesis note editor.
+- **`R43–R45` (Stress Lab & Calendar Timezones)**: Structural 8×8 ⇄ Live 30D Rolling correlation toggle, 4 mix template chips, Diversification Score badge, 8-category 36-asset filter, and 1-tap 5-timezone calendar switcher across 29 verified 2026–2027 catalysts.
+- **`R46–R48` (3-Page PDF Studio & Settings)**: `BriefPosterView` Page 3 (`Yield & Movers`, pure SwiftUI `Path`/`Canvas` for deterministic `ImageRenderer`), 3-page `UIGraphicsPDFRenderer` monograph, and `SettingsView` haptics toggle, default landing tab picker, and local data reset confirmation.
+- **`R49–R51` (Widgets, Tests, Metadata & Verifier)**: `MacroPulseWidget` 10Y–3M/mover/streak pills & `systemLarge` deep-link footer (strict `Shared/` isolation), `MacroPulseTests` (`>= 300` deterministic unit tests), `MacroPulseUITests` (`testCaptureV106MegaUniverse`, 7 captures `26–32`), `project.yml` (`1.06` / Build `28`), bilingual App Store metadata, `ROADMAP.md`, `EVOLUTION_LOG.md`, and `scripts/verify_project.py`.
+
+#### Wave C (`R52–R59`) — Dual-Pass Xcode 26.3 CI, Pixel Audit & TestFlight Release (`Pending Wave C CI`)
+- **`R52–R53`**: Checkpoint #1 `macos-15` Xcode 26.3 CI (iPhone + iPad Pro 13-inch unit & UI suites, Build `#28`) — *Pending Wave C CI*.
+- **`R54–R55`**: Real simulator screenshot pixel audit (`23_v105_currency_gold_cny` X-axis fix + `26–32` `v1.06` captures + iPad dual-pane) — *Pending Wave C CI*.
+- **`R56–R57`**: Root-cause defect healing & Checkpoint #2 bump (`CURRENT_PROJECT_VERSION: "29"`) — *Pending Wave C CI*.
+- **`R58–R59`**: Final green dual-pass CI, signed TestFlight archive upload & validation, and 72h-gated App Store staging — *Pending Wave C CI*.
 
 ---
 
 ## Queued Evolution Waves (Next 72-Hour Cycles)
 
-### `v1.06` (T+72h after v1.05)
+### `v1.07` (T+72h after `v1.06`)
 - **Opt-In Background Threshold Breach Notifications**: Quiet `BGAppRefreshTask` evaluating Macro Threshold Watch rules on-device and delivering local notifications strictly when user-armed thresholds breach.
-- **Interactive Spread & Ratio Explorer Sheet**: Deep-dive charting for derived macro ratios (`10Y–3M`, `Gold/Silver`, `Copper/Gold`, `RUT/SPX`, `HYG/LQD`, `TIP/TLT`) with 30D Z-score percentiles and 1-tap Stress Lab projection.
-- **Custom User-Named Watchlist Desks**: Create and persist unlimited personal benchmark collections beyond the 6 institutional desks.
-
-
-
+- **Ledger & Journal Data Export**: On-device CSV/JSON export for the 90-day Regime History Ledger and Macro Arena directional journal.
+- **Custom Desk Reordering & Optional Private iCloud Sync**: Drag-to-reorder personal Watchlist Desks and zero-tracking opt-in CloudKit sync for desks and thesis notes across iPhone and iPad.

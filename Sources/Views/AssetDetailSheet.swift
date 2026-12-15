@@ -15,8 +15,14 @@ public struct AssetDetailSheet: View {
     @State private var isLoadingSeries: Bool = false
     @State private var showEMA: Bool = true
     @State private var showVolatilityBand: Bool = true
+    @State private var showSupportResistance: Bool = false
+    @State private var isReturnMode: Bool = false
     @State private var selectedDate: Date? = nil
     @State private var lastSnappedTimestamp: TimeInterval? = nil
+    @State private var draftNote: String = ""
+    @State private var showNoteSavedToast: Bool = false
+    @State private var noteSavedNonce: Int = 0
+    @FocusState private var isNoteFocused: Bool
 
     private struct VolatilityBandPoint: Identifiable {
         let timestamp: TimeInterval
@@ -36,6 +42,10 @@ public struct AssetDetailSheet: View {
     private var l10n: L10n { viewModel.l10n }
     private var quote: AssetQuote { viewModel.quote(for: asset) }
     private var isPinned: Bool { viewModel.isPinned(asset) }
+
+    private func t(_ en: String, _ zh: String) -> String {
+        l10n.isChinese ? zh : en
+    }
 
     private var activeHistory: [PricePoint] {
         if loadedHistory.count >= 2 {
@@ -201,14 +211,144 @@ public struct AssetDetailSheet: View {
         ObsidianTheme.deltaColor(activeReturnPercent)
     }
 
-    private var yDomain: ClosedRange<Double> {
-        var baseValues = activeHistory.map(\.close) + emaSeries.map(\.close) + [quote.price]
-        if showVolatilityBand {
-            baseValues.append(contentsOf: volatilityBandSeries.flatMap { [$0.lower, $0.upper] })
+    private var isCurrencyConvertedChart: Bool {
+        !isReturnMode && CurrencyConversionEngine.supports(asset) && viewModel.preferredCurrency != .usd
+    }
+
+    private var chartCurrencyRate: Double {
+        guard isCurrencyConvertedChart else { return 1.0 }
+        let rate = CurrencyConversionEngine.ratePerUSD(for: viewModel.preferredCurrency, snapshot: viewModel.snapshot)
+        return (rate.isFinite && rate > 0.0) ? rate : 1.0
+    }
+
+    private var baselineClose: Double? {
+        activeHistory.first(where: { $0.close.isFinite })?.close
+    }
+
+    private var supportResistanceLevels: SupportResistanceLevels? {
+        guard showSupportResistance else { return nil }
+        return TechnicalIndicators.supportResistance(points: activeHistory)
+    }
+
+    private func chartValue(for rawClose: Double) -> Double {
+        guard rawClose.isFinite else { return 0.0 }
+        if isReturnMode {
+            guard let base = baselineClose else { return 0.0 }
+            if asset.unit == .percent {
+                let bps = (rawClose - base) * 100.0
+                return bps.isFinite ? bps : 0.0
+            }
+            guard abs(base) > 1e-9 else { return 0.0 }
+            let pct = ((rawClose - base) / abs(base)) * 100.0
+            return pct.isFinite ? pct : 0.0
         }
-        let minV = baseValues.min() ?? quote.price
-        let maxV = baseValues.max() ?? quote.price
-        let span = max(maxV - minV, max(abs(quote.price) * 0.01, 0.01))
+        let scaled = rawClose * chartCurrencyRate
+        return scaled.isFinite ? scaled : rawClose
+    }
+
+    private func formattedChartReadout(rawClose: Double) -> String {
+        guard rawClose.isFinite else { return "--" }
+        if isReturnMode {
+            let val = chartValue(for: rawClose)
+            if asset.unit == .percent {
+                return MacroFormatting.signedBps(val, decimals: 1)
+            }
+            return MacroFormatting.signedPercent(val, decimals: 1)
+        }
+        if isCurrencyConvertedChart {
+            let converted = rawClose * chartCurrencyRate
+            let symbol = viewModel.preferredCurrency.symbol
+            if abs(converted) >= 1_000_000.0 {
+                return "\(symbol)\(String(format: "%.2fM", converted / 1_000_000.0))"
+            }
+            if abs(converted) >= 1_000.0 {
+                return "\(symbol)\(MacroFormatting.grouped(converted, decimals: 0))"
+            }
+            if abs(converted) >= 100.0 {
+                return "\(symbol)\(MacroFormatting.grouped(converted, decimals: 1))"
+            }
+            return "\(symbol)\(MacroFormatting.grouped(converted, decimals: 2))"
+        }
+        return MacroFormatting.price(rawClose, asset: asset, compact: true)
+    }
+
+    private func formattedReturnAxisLabel(_ value: Double) -> String {
+        guard value.isFinite else { return "" }
+        let rounded = abs(value) < 0.05 ? 0.0 : value
+        if asset.unit == .percent {
+            if rounded == 0.0 { return "0bp" }
+            if abs(rounded) < 1.0 {
+                return String(format: "%+.1fbp", rounded)
+            }
+            return String(format: "%+.0fbp", rounded)
+        }
+        if rounded == 0.0 { return "0%" }
+        if abs(rounded) >= 100.0 {
+            return String(format: "%+.0f%%", rounded)
+        }
+        return String(format: "%+.1f%%", rounded)
+    }
+
+    private func formattedConvertedAxisLabel(_ value: Double) -> String {
+        guard value.isFinite else { return "" }
+        if abs(value) >= 1_000_000.0 {
+            return String(format: "%.1fM", value / 1_000_000.0)
+        }
+        if abs(value) >= 100.0 {
+            return MacroFormatting.grouped(value, decimals: 0)
+        }
+        if abs(value) >= 10.0 {
+            return MacroFormatting.grouped(value, decimals: 1)
+        }
+        return MacroFormatting.grouped(value, decimals: 2)
+    }
+
+    private func formattedScrubDelta(for rawClose: Double, fallbackPercent: Double) -> String {
+        if isReturnMode && asset.unit == .percent {
+            return MacroFormatting.signedBps(chartValue(for: rawClose), decimals: 1)
+        }
+        if isReturnMode {
+            return MacroFormatting.signedPercent(chartValue(for: rawClose), decimals: 1)
+        }
+        return MacroFormatting.signedPercent(fallbackPercent)
+    }
+
+    private var activeReturnReadout: String {
+        if isReturnMode && asset.unit == .percent,
+           let base = baselineClose,
+           let last = activeHistory.last(where: { $0.close.isFinite })?.close {
+            return MacroFormatting.signedBps((last - base) * 100.0, decimals: 1)
+        }
+        return MacroFormatting.signedPercent(activeReturnPercent, decimals: isReturnMode ? 1 : 2)
+    }
+
+    private var yDomain: ClosedRange<Double> {
+        var baseValues = activeHistory.map { chartValue(for: $0.close) }
+            + emaSeries.map { chartValue(for: $0.close) }
+        if isReturnMode {
+            baseValues.append(0.0)
+        } else {
+            baseValues.append(chartValue(for: quote.price))
+        }
+        if showVolatilityBand {
+            baseValues.append(
+                contentsOf: volatilityBandSeries.flatMap { [chartValue(for: $0.lower), chartValue(for: $0.upper)] }
+            )
+        }
+        if let sr = supportResistanceLevels {
+            baseValues.append(contentsOf: [chartValue(for: sr.low), chartValue(for: sr.high)])
+        }
+        let finiteValues = baseValues.filter(\.isFinite)
+        let fallback = isReturnMode ? 0.0 : chartValue(for: quote.price)
+        let minV = finiteValues.min() ?? fallback
+        let maxV = finiteValues.max() ?? fallback
+        let minSpan: Double
+        if isReturnMode {
+            minSpan = asset.unit == .percent ? 5.0 : 0.5
+        } else {
+            minSpan = max(abs(fallback) * 0.01, 0.01)
+        }
+        let span = max(maxV - minV, minSpan)
         return (minV - span * 0.18)...(maxV + span * 0.18)
     }
 
@@ -217,9 +357,42 @@ public struct AssetDetailSheet: View {
     }
 
     private var xAxisFormat: Date.FormatStyle {
-        selectedTimeframe == .oneWeek
-            ? .dateTime.weekday(.abbreviated).hour()
-            : .dateTime.month(.abbreviated).day()
+        let locale = Locale(identifier: l10n.isChinese ? "zh_Hans" : "en_US")
+        if selectedTimeframe == .oneWeek {
+            return Date.FormatStyle(locale: locale).weekday(.abbreviated).hour()
+        }
+        return Date.FormatStyle(locale: locale).month(.abbreviated).day()
+    }
+
+    /// Returns 3 well-spaced strictly interior tick dates (or 2 for tiny series) so centered
+    /// X-axis labels never collide with the trailing Y-axis or truncate to `"De..."`.
+    private var xAxisDates: [Date] {
+        let pts = activeHistory.sorted { $0.timestamp < $1.timestamp }
+        guard let first = pts.first else { return [] }
+        guard let last = pts.last, pts.count >= 2 else { return [first.date] }
+        let span = last.timestamp - first.timestamp
+        guard span > 0 else { return [first.date] }
+
+        let fractions: [Double] = pts.count >= 6 ? [0.14, 0.48, 0.82] : [0.16, 0.82]
+        var seen = Set<TimeInterval>()
+        var result: [Date] = []
+        result.reserveCapacity(fractions.count)
+        for frac in fractions {
+            let target = first.timestamp + span * frac
+            let chosen: TimeInterval
+            if let nearest = pts.min(by: { abs($0.timestamp - target) < abs($1.timestamp - target) }) {
+                let norm = (nearest.timestamp - first.timestamp) / span
+                chosen = (norm >= 0.08 && norm <= 0.86 && abs(norm - frac) <= 0.08)
+                    ? nearest.timestamp
+                    : target
+            } else {
+                chosen = target
+            }
+            if seen.insert(chosen).inserted {
+                result.append(Date(timeIntervalSince1970: chosen))
+            }
+        }
+        return result.sorted()
     }
 
     public var body: some View {
@@ -237,8 +410,10 @@ public struct AssetDetailSheet: View {
                         heroPriceHeader
                         interactiveChartCard
                         statisticalExtremesRibbon
+                        duelAssetCTAButton
                         macroSensitivityCard
                         peerCorrelationWebSection
+                        privateThesisNoteCard
                         regimePlaybookCard
                         macroDriverCard
                         thirtyDayRangeCard
@@ -252,10 +427,14 @@ public struct AssetDetailSheet: View {
                     .frame(maxWidth: .infinity)
                 }
                 .background(ObsidianTheme.bgDeep.ignoresSafeArea())
-                .onChange(of: asset) { _, _ in
+                .onChange(of: asset) { _, newAsset in
                     selectedDate = nil
                     lastSnappedTimestamp = nil
                     loadedHistory = []
+                    draftNote = viewModel.note(for: newAsset)
+                    showNoteSavedToast = false
+                    noteSavedNonce = 0
+                    isNoteFocused = false
                     withAnimation(.easeOut(duration: 0.25)) {
                         scrollProxy.scrollTo("asset_detail_top", anchor: .top)
                     }
@@ -277,8 +456,26 @@ public struct AssetDetailSheet: View {
         }
         .preferredColorScheme(viewModel.preferredColorScheme)
         .presentationBackground(ObsidianTheme.bgDeep)
+        .onAppear {
+            draftNote = viewModel.note(for: asset)
+        }
         .task(id: loadTaskID) {
             await fetchSelectedTimeframe()
+        }
+        .task(id: noteSavedNonce) {
+            guard noteSavedNonce > 0 else { return }
+            try? await Task.sleep(for: .seconds(1.8))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.25)) {
+                showNoteSavedToast = false
+            }
+        }
+        .onChange(of: draftNote) { _, newValue in
+            if showNoteSavedToast && newValue != viewModel.note(for: asset) {
+                withAnimation(.easeOut(duration: 0.16)) {
+                    showNoteSavedToast = false
+                }
+            }
         }
         .onChange(of: selectedDate) { _, newDate in
             guard let newDate else {
@@ -452,13 +649,14 @@ public struct AssetDetailSheet: View {
                         points: activeHistory,
                         targetClose: inspected.close
                     )
-                    let scrubColor = ObsidianTheme.deltaColor(scrubDeltaPct)
+                    let scrubSignal = isReturnMode ? chartValue(for: inspected.close) : scrubDeltaPct
+                    let scrubColor = ObsidianTheme.deltaColor(scrubSignal)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(l10n.inspectingDateLabel) · \(formattedShortDate(inspected.date))")
                             .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                             .foregroundStyle(ObsidianTheme.champagne)
                         HStack(spacing: 4) {
-                            Text(MacroFormatting.signedPercent(scrubDeltaPct))
+                            Text(formattedScrubDelta(for: inspected.close, fallbackPercent: scrubDeltaPct))
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                 .monospacedDigit()
                                 .foregroundStyle(scrubColor)
@@ -735,6 +933,161 @@ public struct AssetDetailSheet: View {
         .accessibilityIdentifier("asset_chart_band_toggle")
     }
 
+    private var supportResistanceTogglePill: some View {
+        Button {
+            HapticsManager.shared.playSelection()
+            withAnimation(ObsidianTheme.horologySpring) {
+                showSupportResistance.toggle()
+            }
+        } label: {
+            HStack(spacing: 4) {
+                VStack(spacing: 1.5) {
+                    Capsule()
+                        .fill(showSupportResistance ? ObsidianTheme.crimson : ObsidianTheme.textMuted)
+                        .frame(width: 9, height: 1.25)
+                    Capsule()
+                        .fill(showSupportResistance ? ObsidianTheme.champagne : ObsidianTheme.textMuted.opacity(0.75))
+                        .frame(width: 9, height: 1.25)
+                    Capsule()
+                        .fill(showSupportResistance ? ObsidianTheme.emerald : ObsidianTheme.textMuted)
+                        .frame(width: 9, height: 1.25)
+                }
+                Text(t("S/R", "支撑阻力"))
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(showSupportResistance ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
+                    .lineLimit(1)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 8.5)
+            .padding(.vertical, 5.5)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(showSupportResistance ? ObsidianTheme.champagne.opacity(0.10) : ObsidianTheme.anodizedSlate)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(showSupportResistance ? ObsidianTheme.champagneHairline : ObsidianTheme.hairline, lineWidth: 0.5)
+            )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityLabel(t("Support and resistance levels", "支撑与阻力位"))
+        .accessibilityAddTraits(showSupportResistance ? .isSelected : [])
+        .accessibilityIdentifier("detail_sr_toggle")
+    }
+
+    private var returnModeTogglePill: some View {
+        let priceLabel: String = {
+            if asset.unit == .percent {
+                return t("Yield", "利率")
+            }
+            if CurrencyConversionEngine.supports(asset) && viewModel.preferredCurrency != .usd {
+                return viewModel.preferredCurrency.code
+            }
+            return t("Price", "价位")
+        }()
+        let returnLabel = asset.unit == .percent ? "bp" : "%"
+
+        return Button {
+            HapticsManager.shared.playSelection()
+            withAnimation(ObsidianTheme.horologySpring) {
+                isReturnMode.toggle()
+            }
+        } label: {
+            HStack(spacing: 2) {
+                Text(priceLabel)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(!isReturnMode ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 7.5)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(!isReturnMode ? ObsidianTheme.champagne : Color.clear)
+                    )
+                Text(returnLabel)
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(isReturnMode ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 7.5)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(isReturnMode ? ObsidianTheme.champagne : Color.clear)
+                    )
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(2.5)
+            .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(isReturnMode ? ObsidianTheme.champagneHairline : ObsidianTheme.hairline, lineWidth: 0.5)
+            )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityLabel(t("Toggle price and cumulative return mode", "切换价格与累计涨跌幅模式"))
+        .accessibilityValue(
+            isReturnMode
+                ? (asset.unit == .percent ? t("Basis points change", "基点变动") : t("Return percent", "累计收益率"))
+                : priceLabel
+        )
+        .accessibilityAddTraits(isReturnMode ? .isSelected : [])
+        .accessibilityIdentifier("detail_return_mode_toggle")
+    }
+
+    private func srAnnotationBadge(tag: String, value: String, color: Color) -> some View {
+        Text("\(tag) \(value)")
+            .font(.system(size: 8, weight: .semibold, design: .monospaced))
+            .monospacedDigit()
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 4.5)
+            .padding(.vertical, 1)
+            .background(ObsidianTheme.milledGraphite.opacity(0.90), in: Capsule(style: .continuous))
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(color.opacity(0.32), lineWidth: 0.5)
+            )
+    }
+
+    @ChartContentBuilder
+    private func supportResistanceMarks(levels: SupportResistanceLevels) -> some ChartContent {
+        RuleMark(y: .value("Resistance", chartValue(for: levels.high)))
+            .lineStyle(StrokeStyle(lineWidth: 0.9, dash: [4, 3]))
+            .foregroundStyle(ObsidianTheme.crimson.opacity(0.65))
+            .annotation(position: .top, alignment: .leading, spacing: 2) {
+                srAnnotationBadge(
+                    tag: t("RES", "阻力"),
+                    value: formattedChartReadout(rawClose: levels.high),
+                    color: ObsidianTheme.crimson
+                )
+            }
+
+        if levels.high - levels.low > 1e-9 {
+            RuleMark(y: .value("Fib50", chartValue(for: levels.fib50)))
+                .lineStyle(StrokeStyle(lineWidth: 0.85, dash: [2, 3]))
+                .foregroundStyle(ObsidianTheme.champagne.opacity(0.55))
+                .annotation(position: .top, alignment: .leading, spacing: 2) {
+                    srAnnotationBadge(
+                        tag: "FIB 50%",
+                        value: formattedChartReadout(rawClose: levels.fib50),
+                        color: ObsidianTheme.champagne
+                    )
+                }
+
+            RuleMark(y: .value("Support", chartValue(for: levels.low)))
+                .lineStyle(StrokeStyle(lineWidth: 0.9, dash: [4, 3]))
+                .foregroundStyle(ObsidianTheme.emerald.opacity(0.65))
+                .annotation(position: .top, alignment: .leading, spacing: 2) {
+                    srAnnotationBadge(
+                        tag: t("SUP", "支撑"),
+                        value: formattedChartReadout(rawClose: levels.low),
+                        color: ObsidianTheme.emerald
+                    )
+                }
+        }
+    }
+
     private func annotationAlignment(for index: Int, total: Int) -> Alignment {
         let frac = Double(index) / Double(max(total - 1, 1))
         if frac < 0.26 {
@@ -749,8 +1102,11 @@ public struct AssetDetailSheet: View {
     private var interactiveChartCard: some View {
         let isLight = colorScheme == .light
         let gridLineColor = ObsidianTheme.textPrimary.opacity(isLight ? 0.09 : 0.07)
+        let domain = yDomain
+        let tickDates = xAxisDates
+        let srLevels = supportResistanceLevels
 
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 11) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
                     timeframeControlPill
@@ -758,13 +1114,32 @@ public struct AssetDetailSheet: View {
                     HStack(spacing: 5) {
                         emaTogglePill
                         volatilityBandTogglePill
+                        supportResistanceTogglePill
+                        returnModeTogglePill
+                    }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        timeframeControlPill
+                        Spacer(minLength: 4)
+                        returnModeTogglePill
+                    }
+                    HStack(spacing: 6) {
+                        emaTogglePill
+                        volatilityBandTogglePill
+                        supportResistanceTogglePill
+                        Spacer(minLength: 0)
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     timeframeControlPill
-                    HStack(spacing: 6) {
-                        emaTogglePill
-                        volatilityBandTogglePill
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            emaTogglePill
+                            volatilityBandTogglePill
+                            supportResistanceTogglePill
+                            returnModeTogglePill
+                        }
                     }
                 }
             }
@@ -784,34 +1159,54 @@ public struct AssetDetailSheet: View {
                         .font(.system(size: 9.5, weight: .regular, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.textMuted)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.78)
                 }
 
                 Spacer(minLength: 4)
 
                 if let emaVal = inspectedEMAClose {
-                    Text("EMA \(MacroFormatting.price(emaVal, asset: asset, compact: true))")
+                    Text("EMA \(formattedChartReadout(rawClose: emaVal))")
                         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.champagne)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.84)
                 }
 
-                Text("\(selectedTimeframe.label(isChinese: l10n.isChinese)) \(MacroFormatting.signedPercent(activeReturnPercent))")
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(chartAccent)
-                    .lineLimit(1)
+                if let inspected = inspectedPoint, isReturnMode {
+                    let inspectedVal = chartValue(for: inspected.close)
+                    Text(formattedChartReadout(rawClose: inspected.close))
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.deltaColor(inspectedVal))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
+                } else {
+                    Text("\(selectedTimeframe.label(isChinese: l10n.isChinese)) \(activeReturnReadout)")
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(chartAccent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
+                }
             }
 
             if activeHistory.count >= 2 {
                 Chart {
+                    if isReturnMode {
+                        RuleMark(y: .value("Baseline", 0.0))
+                            .lineStyle(StrokeStyle(lineWidth: 0.9, dash: [3, 3]))
+                            .foregroundStyle(ObsidianTheme.hairlineStrong)
+                    }
+
                     if showVolatilityBand && volatilityBandSeries.count >= 2 {
                         ForEach(volatilityBandSeries) { band in
+                            let lowerY = chartValue(for: band.lower)
+                            let upperY = chartValue(for: band.upper)
                             AreaMark(
                                 x: .value("Date", band.date),
-                                yStart: .value("SigmaLow", band.lower),
-                                yEnd: .value("SigmaHigh", band.upper),
+                                yStart: .value("SigmaLow", lowerY),
+                                yEnd: .value("SigmaHigh", upperY),
                                 series: .value("AreaSeries", "VolatilityBand")
                             )
                             .interpolationMethod(.catmullRom)
@@ -819,7 +1214,7 @@ public struct AssetDetailSheet: View {
 
                             LineMark(
                                 x: .value("Date", band.date),
-                                y: .value("SigmaUpper", band.upper),
+                                y: .value("SigmaUpper", upperY),
                                 series: .value("Series", "SigmaUpper")
                             )
                             .interpolationMethod(.catmullRom)
@@ -828,7 +1223,7 @@ public struct AssetDetailSheet: View {
 
                             LineMark(
                                 x: .value("Date", band.date),
-                                y: .value("SigmaLower", band.lower),
+                                y: .value("SigmaLower", lowerY),
                                 series: .value("Series", "SigmaLower")
                             )
                             .interpolationMethod(.catmullRom)
@@ -838,10 +1233,11 @@ public struct AssetDetailSheet: View {
                     }
 
                     ForEach(activeHistory) { point in
+                        let plotY = chartValue(for: point.close)
                         AreaMark(
                             x: .value("Date", point.date),
-                            yStart: .value("Floor", yDomain.lowerBound),
-                            yEnd: .value("Close", point.close),
+                            yStart: .value("Floor", domain.lowerBound),
+                            yEnd: .value("Close", plotY),
                             series: .value("AreaSeries", "PriceFill")
                         )
                         .interpolationMethod(.catmullRom)
@@ -855,7 +1251,7 @@ public struct AssetDetailSheet: View {
 
                         LineMark(
                             x: .value("Date", point.date),
-                            y: .value("Close", point.close),
+                            y: .value("Close", plotY),
                             series: .value("Series", "Price")
                         )
                         .interpolationMethod(.catmullRom)
@@ -867,7 +1263,7 @@ public struct AssetDetailSheet: View {
                         ForEach(emaSeries) { emaPoint in
                             LineMark(
                                 x: .value("Date", emaPoint.date),
-                                y: .value("EMA", emaPoint.close),
+                                y: .value("EMA", chartValue(for: emaPoint.close)),
                                 series: .value("Series", "20D EMA")
                             )
                             .interpolationMethod(.catmullRom)
@@ -876,13 +1272,17 @@ public struct AssetDetailSheet: View {
                         }
                     }
 
-                    if inspectedPoint == nil,
+                    if let srLevels {
+                        supportResistanceMarks(levels: srLevels)
+                    }
+
+                    if inspectedPoint == nil && !showSupportResistance,
                        let high = periodHighPoint,
                        let low = periodLowPoint,
                        high.point.timestamp != low.point.timestamp {
                         PointMark(
                             x: .value("HighDate", high.point.date),
-                            y: .value("HighClose", high.point.close)
+                            y: .value("HighClose", chartValue(for: high.point.close))
                         )
                         .symbolSize(24)
                         .foregroundStyle(ObsidianTheme.emerald)
@@ -891,7 +1291,7 @@ public struct AssetDetailSheet: View {
                             alignment: annotationAlignment(for: high.index, total: activeHistory.count),
                             spacing: 4
                         ) {
-                            Text("H \(MacroFormatting.price(high.point.close, asset: asset, compact: true))")
+                            Text("H \(formattedChartReadout(rawClose: high.point.close))")
                                 .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                                 .monospacedDigit()
                                 .foregroundStyle(ObsidianTheme.emerald)
@@ -906,7 +1306,7 @@ public struct AssetDetailSheet: View {
 
                         PointMark(
                             x: .value("LowDate", low.point.date),
-                            y: .value("LowClose", low.point.close)
+                            y: .value("LowClose", chartValue(for: low.point.close))
                         )
                         .symbolSize(24)
                         .foregroundStyle(ObsidianTheme.crimson)
@@ -915,7 +1315,7 @@ public struct AssetDetailSheet: View {
                             alignment: annotationAlignment(for: low.index, total: activeHistory.count),
                             spacing: 4
                         ) {
-                            Text("L \(MacroFormatting.price(low.point.close, asset: asset, compact: true))")
+                            Text("L \(formattedChartReadout(rawClose: low.point.close))")
                                 .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                                 .monospacedDigit()
                                 .foregroundStyle(ObsidianTheme.crimson)
@@ -936,33 +1336,61 @@ public struct AssetDetailSheet: View {
 
                         PointMark(
                             x: .value("Selected", inspected.date),
-                            y: .value("SelectedClose", inspected.close)
+                            y: .value("SelectedClose", chartValue(for: inspected.close))
                         )
                         .symbolSize(72)
                         .foregroundStyle(ObsidianTheme.champagne)
                     }
                 }
-                .chartYScale(domain: yDomain)
+                .chartYScale(domain: domain)
                 .chartXSelection(value: $selectedDate)
                 .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+                    AxisMarks(position: .bottom, values: tickDates) { value in
                         AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                             .foregroundStyle(gridLineColor)
-                        AxisValueLabel(format: xAxisFormat)
-                            .font(ObsidianTypography.chartAxis)
-                            .foregroundStyle(ObsidianTheme.textMuted)
+                        if let date = value.as(Date.self) {
+                            AxisValueLabel(centered: false, anchor: .top, collisionResolution: .greedy) {
+                                Text(date, format: xAxisFormat)
+                                    .font(ObsidianTypography.chartAxis)
+                                    .foregroundStyle(ObsidianTheme.textMuted)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                        }
                     }
                 }
                 .chartYAxis {
-                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { _ in
-                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                            .foregroundStyle(gridLineColor)
-                        AxisValueLabel()
-                            .font(ObsidianTypography.chartAxis)
-                            .foregroundStyle(ObsidianTheme.textMuted)
+                    if isReturnMode || isCurrencyConvertedChart {
+                        AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
+                            AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                                .foregroundStyle(gridLineColor)
+                            if let numeric = value.as(Double.self) {
+                                AxisValueLabel {
+                                    Text(
+                                        isReturnMode
+                                            ? formattedReturnAxisLabel(numeric)
+                                            : formattedConvertedAxisLabel(numeric)
+                                    )
+                                    .font(ObsidianTypography.chartAxis)
+                                    .monospacedDigit()
+                                    .foregroundStyle(ObsidianTheme.textMuted)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                                }
+                            }
+                        }
+                    } else {
+                        AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { _ in
+                            AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                                .foregroundStyle(gridLineColor)
+                            AxisValueLabel()
+                                .font(ObsidianTypography.chartAxis)
+                                .foregroundStyle(ObsidianTheme.textMuted)
+                        }
                     }
                 }
-                .frame(height: 234)
+                .padding(.trailing, 4)
+                .frame(height: 224)
                 .accessibilityIdentifier("asset_detail_chart")
             } else {
                 Text(l10n.insufficientHistoryText)
@@ -1006,7 +1434,10 @@ public struct AssetDetailSheet: View {
                     .tracking(0.6)
                     .foregroundStyle(isSeriesLive ? ObsidianTheme.emerald : ObsidianTheme.textMuted)
                 Spacer()
-                Text("\(activeHistory.count) pts · \(selectedTimeframe.yahooRange)/\(selectedTimeframe.yahooInterval)")
+                Text(
+                    "\(activeHistory.count) pts · \(selectedTimeframe.yahooRange)/\(selectedTimeframe.yahooInterval)"
+                        + (isCurrencyConvertedChart ? " · \(viewModel.preferredCurrency.code)" : "")
+                )
                     .font(.system(size: 8.5, weight: .regular, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textMuted)
             }
@@ -1304,6 +1735,264 @@ public struct AssetDetailSheet: View {
         )
     }
 
+    // MARK: - v1.06 1-Tap Duel vs Any Asset (PK) CTA
+
+    private var duelAssetCTAButton: some View {
+        Button {
+            viewModel.openDuelFromAssetDetail(asset)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.left.arrow.right.circle")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(t("Duel \(asset.shortTicker) vs Any Asset", "\(asset.shortTicker) 跨资产 1v1 对比"))
+                        .font(.system(size: 13.5, weight: .semibold, design: .default))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.84)
+                    Text(t("Base-100 · A/B Ratio · Pearson r", "基期 100 · 比值曲线 · 相关性"))
+                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Text("PK")
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .tracking(0.6)
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(ObsidianTheme.champagne.opacity(0.12), in: Capsule(style: .continuous))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.6)
+                    )
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+            }
+            .padding(.horizontal, 15)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(ObsidianTheme.champagne.opacity(0.06))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(ObsidianTheme.champagne.opacity(0.55), lineWidth: 1.0)
+            )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityLabel(t("Duel \(l10n.assetName(asset)) against another asset", "将 \(l10n.assetName(asset)) 与其他资产进行 1v1 对比"))
+        .accessibilityIdentifier("detail_duel_button")
+    }
+
+    // MARK: - v1.06 Private Thesis Note Inline Editor (On-Device, IME-Safe)
+
+    private var privateThesisNoteCard: some View {
+        let maxLen = PersonalDeskStore.maxNoteLength
+        let savedNote = viewModel.note(for: asset)
+        let normalizedDraft = String(
+            draftNote
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .prefix(maxLen)
+        )
+        let hasChanges = normalizedDraft != savedNote || draftNote.count > maxLen
+        let canClear = !draftNote.isEmpty || viewModel.hasNote(for: asset)
+        let isOverLimit = draftNote.count > maxLen
+        let counterColor: Color = {
+            if isOverLimit { return ObsidianTheme.crimson }
+            if draftNote.count >= maxLen - 40 { return ObsidianTheme.champagne }
+            return ObsidianTheme.textMuted
+        }()
+        let placeholderText = t(
+            "Log your macro thesis, key catalysts, or observation levels for \(asset.shortTicker)...",
+            "记录 \(asset.shortTicker) 的宏观逻辑、关键催化或观察点位..."
+        )
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(t("PRIVATE THESIS NOTE", "私人投研笔记"))
+                    .font(ObsidianTypography.monographEyebrow)
+                    .tracking(1.0)
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.84)
+
+                Spacer(minLength: 4)
+
+                if showNoteSavedToast {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(t("Saved", "已保存"))
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(ObsidianTheme.emerald)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(ObsidianTheme.emerald.opacity(0.12), in: Capsule(style: .continuous))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(ObsidianTheme.emerald.opacity(0.32), lineWidth: 0.5)
+                    )
+                    .transition(.opacity)
+                } else {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 8.5, weight: .semibold))
+                        Text(t("On-Device", "仅存本地"))
+                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .transition(.opacity)
+                }
+            }
+
+            // Direct binding avoids truncating active Chinese IME marked text; clamping occurs on save.
+            TextField(
+                placeholderText,
+                text: $draftNote,
+                prompt: Text(placeholderText).foregroundStyle(ObsidianTheme.textMuted),
+                axis: .vertical
+            )
+            .focused($isNoteFocused)
+            .lineLimit(2...4)
+            .font(.system(size: 13, weight: .regular, design: .default))
+            .lineSpacing(2.5)
+            .foregroundStyle(ObsidianTheme.textPrimary)
+            .tint(ObsidianTheme.champagne)
+            .submitLabel(.done)
+            .onSubmit {
+                savePrivateNote()
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(ObsidianTheme.anodizedSlate)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(
+                        isOverLimit
+                            ? ObsidianTheme.crimson.opacity(0.65)
+                            : (isNoteFocused ? ObsidianTheme.champagneHairline : ObsidianTheme.hairline),
+                        lineWidth: isNoteFocused || isOverLimit ? 0.9 : 0.6
+                    )
+            )
+            .accessibilityLabel(t("Private thesis note for \(l10n.assetName(asset))", "\(l10n.assetName(asset)) 的私人投研笔记"))
+            .accessibilityIdentifier("detail_note_editor")
+
+            HStack(alignment: .center, spacing: 8) {
+                Text("\(draftNote.count) / \(maxLen)")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(counterColor)
+                    .lineLimit(1)
+
+                if isOverLimit {
+                    Text(t("Trimmed on save", "保存时截断"))
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.crimson)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    clearPrivateNote()
+                } label: {
+                    Text(t("Clear", "清空"))
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                        .lineLimit(1)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5.5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(ObsidianTheme.anodizedSlate)
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+                        )
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .disabled(!canClear)
+                .opacity(canClear ? 1.0 : 0.45)
+                .accessibilityIdentifier("detail_note_clear_button")
+
+                Button {
+                    savePrivateNote()
+                } label: {
+                    Text(t("Save", "保存"))
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(hasChanges ? ObsidianTheme.champagneInk : ObsidianTheme.champagne)
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5.5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(hasChanges ? ObsidianTheme.champagne : ObsidianTheme.champagne.opacity(0.14))
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
+                        )
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .disabled(!hasChanges)
+                .opacity(hasChanges ? 1.0 : 0.60)
+                .accessibilityIdentifier("detail_note_save_button")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("detail_note_card")
+    }
+
+    private func savePrivateNote() {
+        let trimmed = String(
+            draftNote
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .prefix(PersonalDeskStore.maxNoteLength)
+        )
+        draftNote = trimmed
+        viewModel.saveNote(trimmed, for: asset)
+        isNoteFocused = false
+        if !trimmed.isEmpty {
+            withAnimation(.easeOut(duration: 0.18)) {
+                showNoteSavedToast = true
+            }
+            noteSavedNonce += 1
+        } else {
+            withAnimation(.easeOut(duration: 0.16)) {
+                showNoteSavedToast = false
+            }
+            noteSavedNonce = 0
+        }
+    }
+
+    private func clearPrivateNote() {
+        let hadUnsavedOnly = !draftNote.isEmpty && !viewModel.hasNote(for: asset)
+        draftNote = ""
+        viewModel.saveNote("", for: asset)
+        if hadUnsavedOnly {
+            HapticsManager.shared.playSelection()
+        }
+        isNoteFocused = false
+        withAnimation(.easeOut(duration: 0.16)) {
+            showNoteSavedToast = false
+        }
+        noteSavedNonce = 0
+    }
+
     // MARK: - 1-Tap Stress-Test Asset Driver CTA
 
     private var stressDriverCTAButton: some View {
@@ -1338,12 +2027,14 @@ public struct AssetDetailSheet: View {
         .accessibilityIdentifier("asset_stress_driver_button")
     }
 
-    // MARK: - v1.04 Statistical Extremes Ribbon (RSI-14, 30D Z-Score, Annualized Vol)
+    // MARK: - v1.04/v1.06 Statistical Extremes Grid (RSI-14, 30D Z-Score, Annualized Vol, Max DD)
 
     private var statisticalExtremesRibbon: some View {
         let rsi = TechnicalIndicators.relativeStrengthIndex(points: activeHistory, period: 14)
         let zScore = TechnicalIndicators.zScore30D(points: quote.history, spotPrice: quote.price)
         let annVol = TechnicalIndicators.annualizedVolatilityPercent(points: activeHistory)
+        let maxDD = TechnicalIndicators.maxDrawdownPercent(points: activeHistory)
+        let clampedDD = maxDD.isFinite ? min(maxDD, 0.0) : 0.0
 
         let rsiColor: Color = {
             if rsi >= 70.0 { return ObsidianTheme.crimson }
@@ -1375,6 +2066,14 @@ public struct AssetDetailSheet: View {
         }()
         let volTag: String = l10n.isChinese ? "252日年化" : "252D Ann."
 
+        let maxDDColor: Color = {
+            if abs(clampedDD) < 0.05 { return ObsidianTheme.textMuted }
+            if clampedDD <= -3.0 { return ObsidianTheme.crimson }
+            return ObsidianTheme.textSecondary
+        }()
+        let maxDDText = abs(clampedDD) < 0.05 ? "0.0%" : String(format: "%.1f%%", clampedDD)
+        let maxDDTag = t("\(selectedTimeframe.labelEN) Peak-Trough", "\(selectedTimeframe.labelZH) 峰谷回撤")
+
         return VStack(alignment: .leading, spacing: 10) {
             Text(l10n.detailStatExtremesTitle)
                 .font(ObsidianTypography.monographEyebrow)
@@ -1383,31 +2082,48 @@ public struct AssetDetailSheet: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.84)
 
-            HStack(spacing: 0) {
-                statExtremeCell(
-                    label: l10n.detailRsiLabel,
-                    value: String(format: "%.1f", rsi),
-                    subtitle: rsiTag,
-                    color: rsiColor
-                )
-                HairlineDivider(axis: .vertical)
-                    .padding(.vertical, 4)
-                statExtremeCell(
-                    label: l10n.detailZScoreLabel,
-                    value: String(format: "%+.2fσ", zScore),
-                    subtitle: zTag,
-                    color: zColor
-                )
-                HairlineDivider(axis: .vertical)
-                    .padding(.vertical, 4)
-                statExtremeCell(
-                    label: l10n.detailAnnVolLabel,
-                    value: String(format: "%.1f%%", annVol),
-                    subtitle: volTag,
-                    color: volColor
-                )
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    statExtremeCell(
+                        label: l10n.detailRsiLabel,
+                        value: String(format: "%.1f", rsi),
+                        subtitle: rsiTag,
+                        color: rsiColor
+                    )
+                    HairlineDivider(axis: .vertical)
+                        .padding(.vertical, 4)
+                    statExtremeCell(
+                        label: l10n.detailZScoreLabel,
+                        value: String(format: "%+.2fσ", zScore),
+                        subtitle: zTag,
+                        color: zColor
+                    )
+                }
+                .fixedSize(horizontal: false, vertical: true)
+
+                HairlineDivider()
+                    .padding(.vertical, 8)
+
+                HStack(spacing: 0) {
+                    statExtremeCell(
+                        label: l10n.detailAnnVolLabel,
+                        value: String(format: "%.1f%%", annVol),
+                        subtitle: volTag,
+                        color: volColor
+                    )
+                    HairlineDivider(axis: .vertical)
+                        .padding(.vertical, 4)
+                    statExtremeCell(
+                        label: t("MAX DD", "最大回撤"),
+                        value: maxDDText,
+                        subtitle: maxDDTag,
+                        color: maxDDColor
+                    )
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("detail_max_drawdown")
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
         .obsidianCard(padding: 15, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
         .accessibilityElement(children: .contain)

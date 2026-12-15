@@ -22,6 +22,10 @@ public struct StressLabView: View {
     private var sim: StressSimulationResult { viewModel.simulation }
     private var mixResult: EducationalMixSensitivityResult { viewModel.educationalMixResult }
 
+    private func t(_ en: String, _ zh: String) -> String {
+        l10n.isChinese ? zh : en
+    }
+
     public var body: some View {
         NavigationStack {
             ScrollViewReader { scrollProxy in
@@ -659,7 +663,7 @@ public struct StressLabView: View {
             stressCategoryFilterBar(
                 selected: $compareCategoryFilter,
                 totalCount: allDeltas.count,
-                idPrefix: "compare_cat"
+                idPrefix: "compare_cat_"
             )
 
             // Compact Color Legend + Column Headers
@@ -2010,7 +2014,7 @@ public struct StressLabView: View {
         )
     }
 
-    // MARK: - Compact 7-Category Filter Bar (All / Rates / Credit / FX / Vol / Cmdty / Equities / Crypto)
+    // MARK: - Compact 8-Category Filter Bar (All / Rates / Credit / FX / Vol / Cmdty / Equities / Crypto / Mega-Cap)
 
     private func stressCategoryFilterBar(
         selected: Binding<AssetCategory?>,
@@ -2022,7 +2026,7 @@ public struct StressLabView: View {
                 stressCategoryChip(
                     title: "\(l10n.filterAll) (\(totalCount))",
                     isSelected: selected.wrappedValue == nil,
-                    identifier: "\(idPrefix)_all"
+                    identifier: "\(idPrefix)all"
                 ) {
                     HapticsManager.shared.playSelection()
                     withAnimation(ObsidianTheme.horologySpring) {
@@ -2034,7 +2038,7 @@ public struct StressLabView: View {
                     stressCategoryChip(
                         title: l10n.categoryTitle(category),
                         isSelected: selected.wrappedValue == category,
-                        identifier: "\(idPrefix)_\(category.rawValue)"
+                        identifier: "\(idPrefix)\(category.rawValue)"
                     ) {
                         HapticsManager.shared.playSelection()
                         withAnimation(ObsidianTheme.horologySpring) {
@@ -2076,7 +2080,7 @@ public struct StressLabView: View {
         .accessibilityIdentifier(identifier)
     }
 
-    // MARK: - Diverging Horizontal BarMark Impulse Chart (24 Benchmarks, Category Filtered, Zero Overlap)
+    // MARK: - Diverging Horizontal BarMark Impulse Chart (36 Benchmarks, 8-Category Filtered, Zero Overlap)
 
     private var impulseBarChartCard: some View {
         let allSorted = sim.impulsesSortedByReturn
@@ -2086,7 +2090,8 @@ public struct StressLabView: View {
         }()
         let maxAbs = sorted.map { abs($0.projectedReturnPercent) }.max() ?? 0.0
         let axisBound = max(8.0, ceil(maxAbs * 1.52))
-        let chartHeight = CGFloat(max(sorted.count, 4) * 28 + 22)
+        let rowHeight = sorted.count > 24 ? 26 : 28
+        let chartHeight = CGFloat(max(sorted.count, 4) * rowHeight + 22)
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -2107,7 +2112,7 @@ public struct StressLabView: View {
             stressCategoryFilterBar(
                 selected: $impulseCategoryFilter,
                 totalCount: allSorted.count,
-                idPrefix: "impulse_cat"
+                idPrefix: "stress_impulse_cat_"
             )
 
             if let headline = sim.impactHeadline(isChinese: l10n.isChinese) {
@@ -2284,6 +2289,8 @@ public struct StressLabView: View {
             }
             .frame(height: 3.5)
 
+            mixTemplatesAndDiversificationSection
+
             if let riskSummary = mixResult.riskSummaryLine(isChinese: l10n.isChinese) {
                 let severityTint = drawdownSeverityColor(mixResult.drawdownSeverity)
 
@@ -2382,6 +2389,89 @@ public struct StressLabView: View {
             }
         }
         .obsidianCard(padding: 18, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    private var mixTemplatesAndDiversificationSection: some View {
+        let score = StressEngine.diversificationScore(mix: viewModel.educationalMix)
+        let scoreTint: Color = score >= 75
+            ? ObsidianTheme.emerald
+            : (score >= 45 ? ObsidianTheme.champagne : ObsidianTheme.crimson)
+
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .center, spacing: 6) {
+                Text(t("MIX TEMPLATES", "配比模板"))
+                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.65)
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(scoreTint)
+                        .frame(width: 4.5, height: 4.5)
+                    Text("\(t("DIV", "分散度")) \(score)/100")
+                        .font(.system(size: 8.8, weight: .bold, design: .monospaced))
+                        .tracking(0.35)
+                        .monospacedDigit()
+                        .foregroundStyle(scoreTint)
+                        .contentTransition(.numericText())
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 7.5)
+                .padding(.vertical, 2.5)
+                .background(scoreTint.opacity(0.12), in: Capsule(style: .continuous))
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(scoreTint.opacity(0.30), lineWidth: 0.5)
+                )
+                .fixedSize()
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(t("Diversification score \(score) of 100", "分散度评分 \(score) / 100"))
+                .accessibilityIdentifier("stress_diversification_badge")
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6.5) {
+                    ForEach(StressEngine.mixTemplates) { template in
+                        let isSelected = isMixMatching(viewModel.educationalMix, template.mix)
+                        let norm = template.mix.normalized()
+                        let splitTag = "\(Int(norm.equitiesTech.rounded()))/\(Int(norm.goldCommodities.rounded()))/\(Int(norm.treasuriesCash.rounded()))/\(Int(norm.digitalAssets.rounded()))"
+                        Button {
+                            viewModel.applyMixTemplate(template)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 1.5) {
+                                Text(template.title(isChinese: l10n.isChinese))
+                                    .font(.system(size: 10, weight: isSelected ? .bold : .semibold, design: .default))
+                                    .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textPrimary)
+                                    .lineLimit(1)
+                                Text(splitTag)
+                                    .font(.system(size: 8.2, weight: .medium, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(isSelected ? ObsidianTheme.champagneInk.opacity(0.80) : ObsidianTheme.textMuted)
+                                    .lineLimit(1)
+                            }
+                            .fixedSize()
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5.5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(isSelected ? ObsidianTheme.champagne : ObsidianTheme.anodizedSlate)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(isSelected ? ObsidianTheme.champagne : ObsidianTheme.hairline, lineWidth: 0.55)
+                            )
+                        }
+                        .buttonStyle(NoDimPillButtonStyle())
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityIdentifier("stress_mix_tpl_\(template.id)")
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+        }
     }
 
     private static let riskBudgetThresholds: [Double] = [5.0, 8.0, 12.0, 15.0]
@@ -2643,9 +2733,79 @@ public struct StressLabView: View {
 
     // MARK: - Interactive 8x8 Correlation Matrix with Row/Column Crosshair Illumination
 
+    private var correlationModeToggleBar: some View {
+        let isRolling = viewModel.isRollingCorrelationMode
+        return HStack(spacing: 3) {
+            correlationModeSegment(
+                title: t("Structural (8×8)", "结构基准 (8×8)"),
+                isSelected: !isRolling,
+                identifier: "stress_corr_structural"
+            ) {
+                guard viewModel.isRollingCorrelationMode else { return }
+                HapticsManager.shared.playSelection()
+                withAnimation(ObsidianTheme.horologySpring) {
+                    viewModel.isRollingCorrelationMode = false
+                }
+            }
+
+            correlationModeSegment(
+                title: t("Live 30D Rolling", "实时 30D 滚动"),
+                isSelected: isRolling,
+                identifier: "stress_corr_rolling"
+            ) {
+                guard !viewModel.isRollingCorrelationMode else { return }
+                HapticsManager.shared.playSelection()
+                withAnimation(ObsidianTheme.horologySpring) {
+                    viewModel.isRollingCorrelationMode = true
+                }
+            }
+        }
+        .padding(3)
+        .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.55)
+        )
+    }
+
+    private func correlationModeSegment(
+        title: String,
+        isSelected: Bool,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10, weight: isSelected ? .bold : .semibold, design: .monospaced))
+                .tracking(0.25)
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+                .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .padding(.horizontal, 8)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(isSelected ? ObsidianTheme.champagne : Color.clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+
     private var correlationMatrixCard: some View {
+        let isRolling = viewModel.isRollingCorrelationMode
         let assets = MacroAssetID.coreEight
-        let insight = viewModel.selectedCorrelationInsight
+        let insight: CorrelationInsight = isRolling
+            ? StressEngine.rollingCorrelationInsight(
+                row: viewModel.selectedCorrRow,
+                col: viewModel.selectedCorrCol,
+                snapshot: viewModel.snapshot
+            )
+            : viewModel.selectedCorrelationInsight
+        let insightCoefficient = abs(insight.coefficient) < 0.005 ? 0.0 : insight.coefficient
         let cellHeight: CGFloat = horizontalSizeClass == .regular ? 36 : 28
 
         return VStack(alignment: .leading, spacing: 12) {
@@ -2661,6 +2821,8 @@ public struct StressLabView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
+
+            correlationModeToggleBar
 
             VStack(spacing: 3) {
                 HStack(spacing: 3) {
@@ -2698,7 +2860,10 @@ public struct StressLabView: View {
                             .minimumScaleFactor(0.75)
 
                         ForEach(assets) { col in
-                            let r = StressEngine.correlation(between: row, and: col)
+                            let rawR = isRolling
+                                ? StressEngine.rollingCorrelation30D(between: row, and: col, snapshot: viewModel.snapshot)
+                                : StressEngine.correlation(between: row, and: col)
+                            let r = abs(rawR) < 0.005 ? 0.0 : rawR
                             let isSelected = (viewModel.selectedCorrRow == row && viewModel.selectedCorrCol == col)
                             let isOnCrosshair = !isSelected && (viewModel.selectedCorrRow == row || viewModel.selectedCorrCol == col)
                             Button {
@@ -2745,15 +2910,30 @@ public struct StressLabView: View {
 
             // Borderless Selected Pair Commentary
             VStack(alignment: .leading, spacing: 5) {
-                HStack {
+                HStack(spacing: 6) {
                     Text("\(insight.row.shortTicker) × \(insight.col.shortTicker)")
                         .font(.system(size: 13.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.champagne)
+                    if isRolling {
+                        Text(t("30D LIVE", "30日实时"))
+                            .font(.system(size: 8.2, weight: .bold, design: .monospaced))
+                            .tracking(0.45)
+                            .foregroundStyle(ObsidianTheme.cyan)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(ObsidianTheme.cyan.opacity(0.12), in: Capsule(style: .continuous))
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(ObsidianTheme.cyan.opacity(0.28), lineWidth: 0.5)
+                            )
+                            .fixedSize()
+                    }
                     Spacer()
-                    Text(String(format: "r = %+.2f", insight.coefficient))
+                    Text(String(format: "r = %+.2f", insightCoefficient))
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
-                        .foregroundStyle(ObsidianTheme.deltaColor(insight.coefficient))
+                        .foregroundStyle(ObsidianTheme.deltaColor(insightCoefficient))
+                        .contentTransition(.numericText())
                 }
 
                 Text(insight.explanation(isChinese: l10n.isChinese))
@@ -2769,7 +2949,13 @@ public struct StressLabView: View {
     }
 
     private func shortMatrixHeader(_ asset: MacroAssetID) -> String {
-        asset == .us10y ? "10Y" : asset.shortTicker
+        switch asset {
+        case .us3m: return "3M"
+        case .us5y: return "5Y"
+        case .us10y: return "10Y"
+        case .us30y: return "30Y"
+        default: return asset.shortTicker
+        }
     }
 
     // MARK: - Educational Simulation Disclaimer
