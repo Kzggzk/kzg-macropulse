@@ -576,7 +576,7 @@ public struct AssetDetailSheet: View {
                         .accessibilityIdentifier("detail_currency_gram_badge")
                     }
                 }
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(.opacity)
             }
         }
         .padding(.horizontal, 12)
@@ -586,6 +586,7 @@ public struct AssetDetailSheet: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(ObsidianTheme.milledGraphite)
         )
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(
@@ -944,7 +945,7 @@ public struct AssetDetailSheet: View {
                 .chartYScale(domain: yDomain)
                 .chartXSelection(value: $selectedDate)
                 .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                    AxisMarks(values: .automatic(desiredCount: 3)) { _ in
                         AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                             .foregroundStyle(gridLineColor)
                         AxisValueLabel(format: xAxisFormat)

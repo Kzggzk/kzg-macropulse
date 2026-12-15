@@ -309,7 +309,7 @@ final class MacroPulseUITests: XCTestCase {
         scrollUntilVisible(element: cnyButton, in: app, maxSwipes: 4)
         XCTAssertTrue(cnyButton.waitForExistence(timeout: 5.0), "CNY valuation currency pill should appear on GOLD detail sheet.")
         cnyButton.tap()
-        Thread.sleep(forTimeInterval: 0.35)
+        Thread.sleep(forTimeInterval: 0.80)
         attachScreenshot(app: app, named: "23_v105_currency_gold_cny")
 
         let usdButton = app.buttons["detail_currency_usd"]

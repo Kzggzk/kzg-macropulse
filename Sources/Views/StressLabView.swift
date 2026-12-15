@@ -2165,8 +2165,9 @@ public struct StressLabView: View {
                     AxisValueLabel {
                         if let v = value.as(Double.self) {
                             Text(String(format: "%+.0f%%", v))
-                                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                                 .monospacedDigit()
+                                .fixedSize()
                                 .foregroundStyle(ObsidianTheme.textMuted)
                         }
                     }
@@ -2180,6 +2181,7 @@ public struct StressLabView: View {
                 }
             }
             .frame(height: chartHeight)
+            .padding(.trailing, 12)
             .accessibilityIdentifier("stress_impulse_chart")
         }
         .obsidianCard(padding: 18, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
