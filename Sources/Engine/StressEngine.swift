@@ -667,6 +667,44 @@ public struct PortfolioTiltSolution: Identifiable, Hashable, Sendable {
     }
 }
 
+public struct RiskBudgetEvaluation: Hashable, Sendable {
+    public let maxDrawdownPercent: Double
+    public let currentImpactPercent: Double
+    public let isBreached: Bool
+    public let excessLossPercent: Double
+    public let utilizationRatio: Double
+    public let autoFitMix: EducationalAssetMix
+    public let autoFitImpactPercent: Double
+    public let guidanceEN: String
+    public let guidanceZH: String
+
+    public init(
+        maxDrawdownPercent: Double,
+        currentImpactPercent: Double,
+        isBreached: Bool,
+        excessLossPercent: Double,
+        utilizationRatio: Double,
+        autoFitMix: EducationalAssetMix,
+        autoFitImpactPercent: Double,
+        guidanceEN: String,
+        guidanceZH: String
+    ) {
+        self.maxDrawdownPercent = maxDrawdownPercent
+        self.currentImpactPercent = currentImpactPercent
+        self.isBreached = isBreached
+        self.excessLossPercent = excessLossPercent
+        self.utilizationRatio = utilizationRatio
+        self.autoFitMix = autoFitMix
+        self.autoFitImpactPercent = autoFitImpactPercent
+        self.guidanceEN = guidanceEN
+        self.guidanceZH = guidanceZH
+    }
+
+    public func guidance(isChinese: Bool) -> String {
+        isChinese ? guidanceZH : guidanceEN
+    }
+}
+
 public enum StressEngine: Sendable {
     /// Five empirically crafted institutional macro stress scenarios (4-factor calibrated).
     public static let presets: [StressScenarioPreset] = [
@@ -1923,6 +1961,181 @@ public enum StressEngine: Sendable {
                 improvementVsCurrentPercent: projected - currentImpact
             )
         }
+    }
+
+    /// Evaluates a portfolio mix against a caller-specified maximum drawdown risk budget and
+    /// computes a normalized educational Auto-Fit allocation by iteratively rotating weight
+    /// from risk buckets (`digitalAssets`, `equitiesTech`) into the strongest defensive hedges
+    /// (`goldCommodities`, `treasuriesCash`) under `simulation` (strictly educational).
+    public static func evaluateRiskBudget(
+        maxDrawdownPercent: Double,
+        mix: EducationalAssetMix,
+        simulation: StressSimulationResult
+    ) -> RiskBudgetEvaluation {
+        let budget = max(maxDrawdownPercent.isFinite ? abs(maxDrawdownPercent) : 8.0, 0.0)
+        let normalizedCurrent = mix.normalized()
+        let currentImpact = simulateEducationalMix(mix: normalizedCurrent, simulation: simulation).totalImpactPercent
+        let isBreached = currentImpact < -budget - 1e-6
+        let excessLoss = max(0.0, (-currentImpact) - budget)
+        let rawUtilization = max(0.0, -currentImpact) / max(budget, 0.5)
+        let utilizationRatio = min(max(rawUtilization, 0.0), 1.5)
+
+        var bestMix = normalizedCurrent
+        var bestImpact = currentImpact
+
+        if isBreached {
+            let eqRet = simulateEducationalMix(
+                mix: EducationalAssetMix(equitiesTech: 100.0, goldCommodities: 0.0, treasuriesCash: 0.0, digitalAssets: 0.0),
+                simulation: simulation
+            ).totalImpactPercent
+            let cmdRet = simulateEducationalMix(
+                mix: EducationalAssetMix(equitiesTech: 0.0, goldCommodities: 100.0, treasuriesCash: 0.0, digitalAssets: 0.0),
+                simulation: simulation
+            ).totalImpactPercent
+            let trsRet = simulateEducationalMix(
+                mix: EducationalAssetMix(equitiesTech: 0.0, goldCommodities: 0.0, treasuriesCash: 100.0, digitalAssets: 0.0),
+                simulation: simulation
+            ).totalImpactPercent
+            let digRet = simulateEducationalMix(
+                mix: EducationalAssetMix(equitiesTech: 0.0, goldCommodities: 0.0, treasuriesCash: 0.0, digitalAssets: 100.0),
+                simulation: simulation
+            ).totalImpactPercent
+
+            let bestHedgeIsGold = cmdRet >= trsRet
+            let bestHedgeRet = bestHedgeIsGold ? cmdRet : trsRet
+            let secondHedgeRet = bestHedgeIsGold ? trsRet : cmdRet
+
+            var eq = normalizedCurrent.equitiesTech
+            var cmd = normalizedCurrent.goldCommodities
+            var trs = normalizedCurrent.treasuriesCash
+            var dig = normalizedCurrent.digitalAssets
+
+            func currentCandidateImpact() -> Double {
+                let candidate = EducationalAssetMix(
+                    equitiesTech: eq,
+                    goldCommodities: cmd,
+                    treasuriesCash: trs,
+                    digitalAssets: dig
+                ).normalized()
+                return simulateEducationalMix(mix: candidate, simulation: simulation).totalImpactPercent
+            }
+
+            // Phase A: iteratively step down higher-drag risk buckets into defensive hedges.
+            let riskStep = 2.5
+            for _ in 0..<80 {
+                let impact = currentCandidateImpact()
+                if impact >= -budget - 1e-6 {
+                    break
+                }
+
+                let canTrimDig = dig > 0.01 && bestHedgeRet > digRet + 1e-6
+                let canTrimEq = eq > 0.01 && bestHedgeRet > eqRet + 1e-6
+                guard canTrimDig || canTrimEq else { break }
+
+                let trimDigitalFirst: Bool
+                let sourceRet: Double
+                if canTrimDig && canTrimEq {
+                    trimDigitalFirst = digRet <= eqRet
+                    sourceRet = trimDigitalFirst ? digRet : eqRet
+                } else if canTrimDig {
+                    trimDigitalFirst = true
+                    sourceRet = digRet
+                } else {
+                    trimDigitalFirst = false
+                    sourceRet = eqRet
+                }
+
+                let transfer: Double
+                if trimDigitalFirst {
+                    transfer = min(riskStep, dig)
+                    dig = max(0.0, dig - transfer)
+                } else {
+                    transfer = min(riskStep, eq)
+                    eq = max(0.0, eq - transfer)
+                }
+
+                let blendSecondHedge = secondHedgeRet >= -budget * 0.5 && secondHedgeRet > sourceRet + 1e-6
+                let primaryShare = blendSecondHedge ? transfer * 0.75 : transfer
+                let secondaryShare = transfer - primaryShare
+
+                if bestHedgeIsGold {
+                    cmd += primaryShare
+                    trs += secondaryShare
+                } else {
+                    trs += primaryShare
+                    cmd += secondaryShare
+                }
+            }
+
+            // Phase B: if still breached, consolidate from weaker defensive bucket into strongest hedge.
+            let hedgeStep = 5.0
+            for _ in 0..<25 {
+                let impact = currentCandidateImpact()
+                if impact >= -budget - 1e-6 || bestHedgeRet <= secondHedgeRet + 1e-6 {
+                    break
+                }
+                if bestHedgeIsGold {
+                    guard trs > 0.01 else { break }
+                    let transfer = min(hedgeStep, trs)
+                    trs = max(0.0, trs - transfer)
+                    cmd += transfer
+                } else {
+                    guard cmd > 0.01 else { break }
+                    let transfer = min(hedgeStep, cmd)
+                    cmd = max(0.0, cmd - transfer)
+                    trs += transfer
+                }
+            }
+
+            let solvedMix = EducationalAssetMix(
+                equitiesTech: eq,
+                goldCommodities: cmd,
+                treasuriesCash: trs,
+                digitalAssets: dig
+            ).normalized()
+            let solvedImpact = simulateEducationalMix(mix: solvedMix, simulation: simulation).totalImpactPercent
+
+            if solvedImpact >= currentImpact - 1e-9 {
+                bestMix = solvedMix
+                bestImpact = solvedImpact
+            }
+        }
+
+        let budgetText = String(format: "%.1f%%", budget)
+        let impactText = MacroFormatting.signedPercent(currentImpact, decimals: 1)
+        let excessText = String(format: "%.1f%%", excessLoss)
+        let autoImpactText = MacroFormatting.signedPercent(bestImpact, decimals: 1)
+        let utilPercentText = String(format: "%.0f%%", min(max(rawUtilization * 100.0, 0.0), 150.0))
+
+        let guidanceEN: String
+        let guidanceZH: String
+        if !isBreached {
+            if simulation.shocks.isNeutral {
+                guidanceEN = "Neutral baseline: 0.0% modeled drawdown against your -\(budgetText) risk budget. Adjust shock faders to stress-test."
+                guidanceZH = "中性基准：当前模型回撤 0.0%，处于 -\(budgetText) 风险预算内。拖动冲击推子即可启动压力测试。"
+            } else {
+                guidanceEN = "Within budget: simulated \(impactText) stays inside your -\(budgetText) max drawdown cap (\(utilPercentText) utilized). Educational model only."
+                guidanceZH = "预算可控：当前模拟冲击 \(impactText) 位于 -\(budgetText) 最大回撤上限内（预算使用率 \(utilPercentText)）。仅供教学参考。"
+            }
+        } else if bestImpact >= -budget - 1e-4 {
+            guidanceEN = "Breached by \(excessText): \(impactText) exceeds -\(budgetText) cap. Auto-Fit rotates risk beta into defensive hedges to reach \(autoImpactText)."
+            guidanceZH = "超出风险预算 \(excessText)：当前冲击 \(impactText) 突破 -\(budgetText) 上限。一键适配可将高 Beta 权重转入防御对冲并收敛至 \(autoImpactText)。"
+        } else {
+            guidanceEN = "Extreme stress exceeds -\(budgetText) cap by \(excessText). Maximum defensive Auto-Fit cushions modeled impact from \(impactText) to \(autoImpactText)."
+            guidanceZH = "极端冲击突破 -\(budgetText) 上限 \(excessText)。最大防御一键适配可将模型冲击从 \(impactText) 缓释至 \(autoImpactText)。"
+        }
+
+        return RiskBudgetEvaluation(
+            maxDrawdownPercent: budget,
+            currentImpactPercent: currentImpact,
+            isBreached: isBreached,
+            excessLossPercent: excessLoss,
+            utilizationRatio: utilizationRatio,
+            autoFitMix: bestMix,
+            autoFitImpactPercent: bestImpact,
+            guidanceEN: guidanceEN,
+            guidanceZH: guidanceZH
+        )
     }
 
     /// Computes educational directional portfolio sensitivity across 4 macro asset buckets

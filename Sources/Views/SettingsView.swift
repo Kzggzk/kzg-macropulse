@@ -13,7 +13,7 @@ public struct SettingsView: View {
 
     private var appVersionDisplay: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? MacroPulseChangelog.currentVersion
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "23"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "25"
         return "v\(short) (\(build))"
     }
 
@@ -31,12 +31,19 @@ public struct SettingsView: View {
                     appearanceThemeCard
                         .frame(maxWidth: .infinity)
                 }
+                HStack(alignment: .top, spacing: 14) {
+                    currencyOverlayCard
+                        .frame(maxWidth: .infinity)
+                    kzgSignatureCard
+                        .frame(maxWidth: .infinity)
+                }
             } else {
                 languageCard
                 appearanceThemeCard
+                currencyOverlayCard
+                kzgSignatureCard
             }
 
-            kzgSignatureCard
             liveTelemetryCard
             institutionalReferenceLedger
             evolutionLogButton
@@ -112,6 +119,64 @@ public struct SettingsView: View {
         case .dark: return "moon.stars.fill"
         case .light: return "sun.max.fill"
         }
+    }
+
+    private var currencyOverlayCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "banknote")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(ObsidianTheme.champagne)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l10n.currencySettingTitle)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                    Text(l10n.currencySettingSubtitle)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            HStack(spacing: 7) {
+                ForEach(DisplayCurrency.allCases) { curr in
+                    let isSelected = viewModel.preferredCurrency == curr
+                    Button {
+                        viewModel.selectPreferredCurrency(curr)
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text(curr.code)
+                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.78)
+                            Text(l10n.isChinese ? curr.label(isChinese: true) : curr.symbol)
+                                .font(.system(size: 9.2, weight: .medium, design: .monospaced))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.74)
+                                .opacity(isSelected ? 0.88 : 0.78)
+                        }
+                        .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(isSelected ? ObsidianTheme.champagne : ObsidianTheme.anodizedSlate)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(isSelected ? ObsidianTheme.champagne : ObsidianTheme.hairline, lineWidth: 0.5)
+                        )
+                    }
+                    .buttonStyle(NoDimPillButtonStyle())
+                    .accessibilityLabel("\(curr.code) \(curr.label(isChinese: l10n.isChinese))")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityIdentifier("settings_currency_\(curr.rawValue)")
+                }
+            }
+        }
+        .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
     }
 
     private var kzgSignatureCard: some View {

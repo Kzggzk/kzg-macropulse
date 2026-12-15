@@ -89,6 +89,31 @@ public final class MacroPulseViewModel: ObservableObject {
     @Published public var alertRules: [MacroAlertRule] = []
     @Published public var showAlertsSheet: Bool = false
 
+    // v1.05 Watchlist Desks, Multi-Currency Overlay, Risk Budget & Regime History Tape
+    @Published public var activeWatchlistDesk: MacroWatchlistDesk {
+        didSet {
+            SnapshotStore.saveActiveDeskRaw(activeWatchlistDesk.rawValue)
+        }
+    }
+    @Published public var preferredCurrency: DisplayCurrency {
+        didSet {
+            SnapshotStore.savePreferredCurrencyRaw(preferredCurrency.rawValue)
+        }
+    }
+    @Published public var maxDrawdownBudgetPercent: Double {
+        didSet {
+            let clamped = maxDrawdownBudgetPercent.isFinite
+                ? min(max(maxDrawdownBudgetPercent, 2.0), 25.0)
+                : 8.0
+            if clamped != maxDrawdownBudgetPercent {
+                maxDrawdownBudgetPercent = clamped
+            }
+            SnapshotStore.saveRiskBudgetPercent(clamped)
+        }
+    }
+    @Published public var regimeLedger: [RegimeLedgerEntry] = []
+    @Published public var showRegimeLedgerSheet: Bool = false
+
     // Stress Lab v2 state (4-factor + Custom Scenarios + Educational Mix + Catalyst Simulation + v1.03 Compare A vs B)
     @Published public var shocks: ShockParameters = .neutral
     @Published public var activePresetID: String? = nil
@@ -136,15 +161,37 @@ public final class MacroPulseViewModel: ObservableObject {
         self.kzgSignatureEnabled = SnapshotStore.loadKzgSignatureEnabled()
 
         let startSnapshot = initialSnapshot ?? SnapshotStore.loadInitialSnapshot()
+        let evaluated = RegimeEngine.evaluate(snapshot: startSnapshot)
         self.snapshot = startSnapshot
-        self.assessment = RegimeEngine.evaluate(snapshot: startSnapshot)
+        self.assessment = evaluated
         self.pinnedAssets = SnapshotStore.loadPinnedAssets()
         self.savedScenarios = CustomScenarioStore.load()
         self.educationalMix = EducationalAssetMix.loadPersisted()
         self.alertRules = MacroAlertStore.load()
+
+        let storedDeskRaw = SnapshotStore.loadActiveDeskRaw()
+        self.activeWatchlistDesk = storedDeskRaw.flatMap(MacroWatchlistDesk.init(rawValue:)) ?? .all24
+
+        let storedCurrencyRaw = SnapshotStore.loadPreferredCurrencyRaw()
+        self.preferredCurrency = storedCurrencyRaw.flatMap(DisplayCurrency.init(rawValue:)) ?? .usd
+
+        let initialBudget: Double
+        if let storedBudget = SnapshotStore.loadRiskBudgetPercent(), storedBudget.isFinite {
+            initialBudget = min(max(storedBudget, 2.0), 25.0)
+        } else {
+            initialBudget = 8.0
+        }
+        self.maxDrawdownBudgetPercent = initialBudget
+
         let defaultPair = ScenarioComparisonEngine.defaultPairIDs()
         self.compareScenarioAID = defaultPair.0
         self.compareScenarioBID = defaultPair.1
+
+        self.regimeLedger = RegimeHistoryStore.record(
+            snapshot: startSnapshot,
+            assessment: evaluated,
+            now: startSnapshot.updatedAt
+        )
     }
 
     public static func resolveInitialLanguage(arguments: [String], storedRaw: String?) -> AppLanguage {
@@ -228,10 +275,13 @@ public final class MacroPulseViewModel: ObservableObject {
     }
 
     public var filteredOrderedAssets: [MacroAssetID] {
+        let deskAssets: [MacroAssetID] = activeWatchlistDesk == .all24
+            ? orderedAssets
+            : activeWatchlistDesk.assets(pinned: pinnedAssets)
         guard let filter = radarCategoryFilter else {
-            return orderedAssets
+            return deskAssets
         }
-        return orderedAssets.filter { $0.category == filter }
+        return deskAssets.filter { $0.category == filter }
     }
 
     public var inspectedTrajectoryPoint: RegimeTrajectoryPoint? {
@@ -278,6 +328,10 @@ public final class MacroPulseViewModel: ObservableObject {
         RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
     }
 
+    public var sessionDelta: SessionDeltaSummary? {
+        RegimeHistoryStore.sessionDelta(current: assessment, entries: regimeLedger)
+    }
+
     public var alertEvaluations: [MacroAlertEvaluation] {
         MacroAlertEngine.evaluate(rules: alertRules, snapshot: snapshot, assessment: assessment)
     }
@@ -292,6 +346,14 @@ public final class MacroPulseViewModel: ObservableObject {
 
     public var educationalMixResult: EducationalMixSensitivityResult {
         StressEngine.simulateEducationalMix(mix: educationalMix, simulation: simulation)
+    }
+
+    public var riskBudgetEvaluation: RiskBudgetEvaluation {
+        StressEngine.evaluateRiskBudget(
+            maxDrawdownPercent: maxDrawdownBudgetPercent,
+            mix: educationalMix,
+            simulation: simulation
+        )
     }
 
     public var historicalAnalogs: [HistoricalAnalogMatch] {
@@ -381,9 +443,16 @@ public final class MacroPulseViewModel: ObservableObject {
 
         let updated = await dataService.fetchLiveSnapshot(fallbackSnapshot: snapshot)
         let evaluated = RegimeEngine.evaluate(snapshot: updated)
+        let updatedLedger = RegimeHistoryStore.record(
+            snapshot: updated,
+            assessment: evaluated,
+            now: updated.updatedAt,
+            existing: regimeLedger
+        )
         withAnimation(.easeInOut(duration: 0.3)) {
             self.snapshot = updated
             self.assessment = evaluated
+            self.regimeLedger = updatedLedger
             if let idx = self.selectedTrajectoryIndex, idx >= evaluated.trajectory.count {
                 self.selectedTrajectoryIndex = nil
             }
@@ -830,6 +899,56 @@ public final class MacroPulseViewModel: ObservableObject {
         }
     }
 
+    // MARK: - v1.05 Watchlist Desks, Multi-Currency Overlay & Risk Budget Controls
+
+    public func selectWatchlistDesk(_ desk: MacroWatchlistDesk) {
+        HapticsManager.shared.playSelection()
+        withAnimation(ObsidianMotion.horologySnap) {
+            activeWatchlistDesk = desk
+            if desk != .all24 {
+                radarCategoryFilter = nil
+            }
+        }
+    }
+
+    public func selectPreferredCurrency(_ currency: DisplayCurrency) {
+        guard preferredCurrency != currency else { return }
+        HapticsManager.shared.playSelection()
+        withAnimation(ObsidianMotion.numericRoll) {
+            preferredCurrency = currency
+        }
+    }
+
+    public func setMaxDrawdownBudget(_ percent: Double) {
+        guard percent.isFinite else { return }
+        let clamped = min(max(percent, 2.0), 25.0)
+        guard abs(clamped - maxDrawdownBudgetPercent) >= 0.05 else { return }
+        HapticsManager.shared.playSliderDetent(intensity: 0.46, sharpness: 0.80)
+        withAnimation(ObsidianMotion.horologySnap) {
+            maxDrawdownBudgetPercent = clamped
+        }
+    }
+
+    public func applyRiskBudgetAutoFit() {
+        HapticsManager.shared.playPresetSnap()
+        let fittedMix = riskBudgetEvaluation.autoFitMix
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+            educationalMix = fittedMix
+        }
+        educationalMix.persist()
+    }
+
+    public func convertedValuation(for asset: MacroAssetID) -> CurrencyConversionResult? {
+        guard CurrencyConversionEngine.supports(asset) else { return nil }
+        let spot = quote(for: asset).price
+        return CurrencyConversionEngine.convert(
+            asset: asset,
+            priceUSD: spot,
+            snapshot: snapshot,
+            to: preferredCurrency
+        )
+    }
+
     public func handleDeepLink(_ url: URL) {
         guard url.scheme?.lowercased() == "macropulse" else { return }
         let host = url.host?.lowercased() ?? ""
@@ -843,6 +962,9 @@ public final class MacroPulseViewModel: ObservableObject {
         case "alerts":
             selectedTab = .radar
             showAlertsSheet = true
+        case "ledger":
+            selectedTab = .radar
+            showRegimeLedgerSheet = true
         case "stress":
             selectedTab = .stress
             if firstSegment == "compare" {

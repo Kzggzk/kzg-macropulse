@@ -260,6 +260,117 @@ final class MacroPulseUITests: XCTestCase {
     }
 
     @MainActor
+    func testCaptureV105DesksCurrencyLedgerAndRiskBudget() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestMode", "-UITestChinese", "-UITestDark"]
+        app.launch()
+
+        // 24 (v1.05): Realized Regime History Ledger Sheet
+        let compass = app.descendants(matching: .any)["radar_regime_compass"].firstMatch
+        XCTAssertTrue(compass.waitForExistence(timeout: 8.0), "Radar regime compass should render immediately.")
+
+        let ledgerButton = app.buttons["radar_ledger_button"]
+        scrollUntilVisible(element: ledgerButton, in: app, maxSwipes: 3)
+        XCTAssertTrue(ledgerButton.waitForExistence(timeout: 5.0), "Radar should expose Regime History Ledger button.")
+        ledgerButton.tap()
+
+        let closeLedger = app.buttons["regime_ledger_close"]
+        XCTAssertTrue(closeLedger.waitForExistence(timeout: 5.0), "Regime History Ledger sheet should present cleanly.")
+        Thread.sleep(forTimeInterval: 0.35)
+        attachScreenshot(app: app, named: "24_v105_regime_ledger")
+        closeLedger.tap()
+
+        // 23 (v1.05): Institutional Watchlist Desk Switch -> Inflation & Real -> Gold Detail -> CNY ¥/克 Overlay
+        let all24Desk = app.buttons["radar_desk_all24"]
+        scrollUntilVisible(element: all24Desk, in: app, maxSwipes: 12)
+        XCTAssertTrue(all24Desk.waitForExistence(timeout: 5.0), "Watchlist Desk switcher should appear on Radar.")
+
+        let inflationDesk = app.buttons["radar_desk_inflationCommodities"]
+        scrollHorizontalStripUntilVisible(
+            element: inflationDesk,
+            anchor: all24Desk,
+            swipeLeft: true,
+            in: app,
+            maxSwipes: 5
+        )
+        XCTAssertTrue(inflationDesk.waitForExistence(timeout: 5.0), "Inflation & Real desk pill should be reachable.")
+        inflationDesk.tap()
+        Thread.sleep(forTimeInterval: 0.25)
+
+        let goldTile = app.buttons["asset_tile_GOLD"]
+        scrollUntilVisible(element: goldTile, in: app, maxSwipes: 6)
+        XCTAssertTrue(goldTile.waitForExistence(timeout: 5.0), "GOLD tile should appear inside Inflation & Real desk.")
+        goldTile.tap()
+
+        let closeDetail = app.buttons["asset_detail_close"]
+        XCTAssertTrue(closeDetail.waitForExistence(timeout: 5.0), "GOLD AssetDetailSheet should present cleanly.")
+
+        let cnyButton = app.buttons["detail_currency_cny"]
+        scrollUntilVisible(element: cnyButton, in: app, maxSwipes: 4)
+        XCTAssertTrue(cnyButton.waitForExistence(timeout: 5.0), "CNY valuation currency pill should appear on GOLD detail sheet.")
+        cnyButton.tap()
+        Thread.sleep(forTimeInterval: 0.35)
+        attachScreenshot(app: app, named: "23_v105_currency_gold_cny")
+
+        let usdButton = app.buttons["detail_currency_usd"]
+        if usdButton.waitForExistence(timeout: 3.0) && usdButton.isHittable {
+            usdButton.tap()
+            Thread.sleep(forTimeInterval: 0.20)
+        }
+        closeDetail.tap()
+
+        // Reset Watchlist Desk back to All 24 so persisted state never leaks across tests
+        scrollUntilVisible(element: inflationDesk, in: app, maxSwipes: 5)
+        if inflationDesk.exists {
+            scrollHorizontalStripUntilVisible(
+                element: all24Desk,
+                anchor: inflationDesk,
+                swipeLeft: false,
+                in: app,
+                maxSwipes: 5
+            )
+            if all24Desk.exists && all24Desk.isHittable {
+                all24Desk.tap()
+                Thread.sleep(forTimeInterval: 0.20)
+            }
+        }
+
+        // 25 (v1.05): Stress Lab -> 2022 Crisis -> -5% Risk Budget Breach & Auto-Fit CTA
+        let stressTab = app.tabBars.buttons["压力测试"]
+        XCTAssertTrue(stressTab.waitForExistence(timeout: 6.0))
+        stressTab.tap()
+
+        let crisis2022 = app.buttons["crisis_2022_rates"]
+        scrollUntilVisible(element: crisis2022, in: app, maxSwipes: 5)
+        XCTAssertTrue(crisis2022.waitForExistence(timeout: 5.0), "2022 Inflation Tightening crisis button should exist.")
+        crisis2022.tap()
+        Thread.sleep(forTimeInterval: 0.25)
+
+        let budgetCard = app.descendants(matching: .any)["stress_risk_budget_card"].firstMatch
+        XCTAssertTrue(budgetCard.waitForExistence(timeout: 5.0), "Drawdown Risk Budget card should exist in Stress Lab.")
+
+        let chip5 = app.buttons["risk_budget_chip_5"]
+        scrollUntilVisible(element: chip5, in: app, maxSwipes: 24)
+        XCTAssertTrue(chip5.waitForExistence(timeout: 5.0), "-5% risk budget chip should be scrollable and tappable.")
+        chip5.tap()
+        Thread.sleep(forTimeInterval: 0.30)
+
+        let autoFitButton = app.buttons["stress_risk_budget_autofit"]
+        scrollUntilVisible(element: autoFitButton, in: app, maxSwipes: 6)
+        XCTAssertTrue(autoFitButton.waitForExistence(timeout: 5.0), "Auto-Fit Mix CTA should appear when 2022 crisis breaches -5% budget.")
+        Thread.sleep(forTimeInterval: 0.35)
+        attachScreenshot(app: app, named: "25_v105_risk_budget_autofit")
+
+        // Reset risk budget back to default 8% cleanly
+        let chip8 = app.buttons["risk_budget_chip_8"]
+        scrollDownUntilVisible(element: chip8, in: app, maxSwipes: 3)
+        if chip8.exists && chip8.isHittable {
+            chip8.tap()
+            Thread.sleep(forTimeInterval: 0.15)
+        }
+    }
+
+    @MainActor
     func testCaptureIPadDualPaneCommandDeck() throws {
         if UIDevice.current.userInterfaceIdiom != .pad {
             throw XCTSkip("iPad Pro Dual-Pane Command Deck capture runs on iPad Simulator.")
@@ -523,6 +634,33 @@ final class MacroPulseUITests: XCTestCase {
         var attempts = 0
         while (!element.exists || !element.isHittable) && attempts < maxSwipes {
             app.swipeDown()
+            attempts += 1
+        }
+    }
+
+    @MainActor
+    private func scrollHorizontalStripUntilVisible(
+        element: XCUIElement,
+        anchor: XCUIElement,
+        swipeLeft: Bool,
+        in app: XCUIApplication,
+        maxSwipes: Int
+    ) {
+        let stripY = min(max(anchor.frame.midY, 110.0), max(110.0, app.frame.height - 170.0))
+        let startX = swipeLeft ? app.frame.width * 0.84 : app.frame.width * 0.16
+        let endX = swipeLeft ? app.frame.width * 0.16 : app.frame.width * 0.84
+        var attempts = 0
+        while attempts < maxSwipes {
+            if element.exists && element.isHittable {
+                let frame = element.frame
+                if frame.minX >= 8.0 && frame.maxX <= app.frame.width - 8.0 {
+                    break
+                }
+            }
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: startX, dy: stripY))
+            let end = origin.withOffset(CGVector(dx: endX, dy: stripY))
+            start.press(forDuration: 0.05, thenDragTo: end)
             attempts += 1
         }
     }

@@ -2315,6 +2315,8 @@ public struct StressLabView: View {
                 .accessibilityIdentifier("stress_mix_risk_strip")
             }
 
+            riskBudgetSection
+
             if isMixExpanded {
                 VStack(alignment: .leading, spacing: 12) {
                     HairlineDivider()
@@ -2378,6 +2380,210 @@ public struct StressLabView: View {
             }
         }
         .obsidianCard(padding: 18, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+    }
+
+    private static let riskBudgetThresholds: [Double] = [5.0, 8.0, 12.0, 15.0]
+
+    private var riskBudgetSection: some View {
+        let eval = viewModel.riskBudgetEvaluation
+        let isBreached = eval.isBreached
+        let statusTint: Color = isBreached ? ObsidianTheme.crimson : ObsidianTheme.emerald
+        let statusBadgeText = isBreached ? l10n.riskBudgetBreachedBadge : l10n.riskBudgetWithinBadge
+        let utilizationClamped = min(max(eval.utilizationRatio, 0.0), 1.0)
+        let utilizationPct = Int((max(eval.utilizationRatio, 0.0) * 100.0).rounded())
+        let utilizationLabel = eval.utilizationRatio >= 1.5 ? "150%+" : "\(utilizationPct)%"
+        let meterTint: Color = isBreached
+            ? ObsidianTheme.crimson
+            : (eval.utilizationRatio >= 0.78 ? ObsidianTheme.champagne : ObsidianTheme.emerald)
+        let showAutoFit = isBreached || (eval.autoFitImpactPercent > eval.currentImpactPercent + 0.3)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 8) {
+                HStack(spacing: 5.5) {
+                    Image(systemName: isBreached ? "exclamationmark.shield.fill" : "checkmark.shield.fill")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(statusTint)
+                    Text(l10n.riskBudgetTitle)
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .tracking(0.85)
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.76)
+                }
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(statusTint)
+                        .frame(width: 5, height: 5)
+                    Text(statusBadgeText)
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .tracking(0.4)
+                        .foregroundStyle(statusTint)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 7.5)
+                .padding(.vertical, 3)
+                .background(statusTint.opacity(0.12), in: Capsule(style: .continuous))
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(statusTint.opacity(0.30), lineWidth: 0.5)
+                )
+                .fixedSize()
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(l10n.riskBudgetLimitLabel)
+                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.65)
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+
+                HStack(spacing: 7) {
+                    ForEach(Self.riskBudgetThresholds, id: \.self) { limit in
+                        let isSelected = abs(viewModel.maxDrawdownBudgetPercent - limit) < 0.25
+                        Button {
+                            viewModel.setMaxDrawdownBudget(limit)
+                        } label: {
+                            Text("-\(Int(limit))%")
+                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6.5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                                        .fill(isSelected ? ObsidianTheme.champagne : ObsidianTheme.anodizedSlate)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                                        .strokeBorder(isSelected ? ObsidianTheme.champagne : ObsidianTheme.hairline, lineWidth: 0.55)
+                                )
+                        }
+                        .buttonStyle(NoDimPillButtonStyle())
+                        .accessibilityLabel("\(l10n.riskBudgetLimitLabel) -\(Int(limit))%")
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityIdentifier("risk_budget_chip_\(Int(limit))")
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(MacroFormatting.signedPercent(eval.currentImpactPercent, decimals: 1))
+                        .font(.system(size: 12, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(isBreached ? ObsidianTheme.crimson : ObsidianTheme.deltaColor(eval.currentImpactPercent))
+                        .contentTransition(.numericText())
+
+                    Text("/")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textMuted)
+
+                    Text(String(format: "-%.1f%%", eval.maxDrawdownPercent))
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                        .contentTransition(.numericText())
+
+                    Spacer(minLength: 4)
+
+                    Text(utilizationLabel)
+                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(meterTint)
+                        .contentTransition(.numericText())
+                }
+
+                GeometryReader { geo in
+                    let trackWidth = max(geo.size.width, 16)
+                    let fillWidth = utilizationClamped <= 0.001
+                        ? 0.0
+                        : max(trackWidth * CGFloat(utilizationClamped), 4.0)
+
+                    ZStack(alignment: .leading) {
+                        Capsule(style: .continuous)
+                            .fill(ObsidianTheme.anodizedSlate)
+                            .frame(height: 5)
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+                            )
+
+                        Capsule(style: .continuous)
+                            .fill(meterTint)
+                            .frame(width: fillWidth, height: 5)
+                            .animation(ObsidianTheme.horologySpring, value: utilizationClamped)
+
+                        if isBreached {
+                            Rectangle()
+                                .fill(ObsidianTheme.crimson.opacity(0.92))
+                                .frame(width: 1.5, height: 9)
+                                .offset(x: max(trackWidth - 1.5, 0))
+                        }
+                    }
+                    .frame(maxHeight: .infinity, alignment: .center)
+                }
+                .frame(height: 9)
+            }
+
+            Text(eval.guidance(isChinese: l10n.isChinese))
+                .font(.system(size: 11, weight: .regular))
+                .lineSpacing(2.2)
+                .foregroundStyle(ObsidianTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if showAutoFit {
+                Button {
+                    viewModel.applyRiskBudgetAutoFit()
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "wand.and.stars")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(l10n.riskBudgetAutoFitButton)
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.78)
+                        Spacer(minLength: 4)
+                        Text("→ \(MacroFormatting.signedPercent(eval.autoFitImpactPercent, decimals: 1))")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(ObsidianTheme.champagneInk.opacity(0.14), in: Capsule(style: .continuous))
+                            .fixedSize()
+                    }
+                    .foregroundStyle(ObsidianTheme.champagneInk)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9.5)
+                    .background(
+                        LinearGradient(
+                            colors: [ObsidianTheme.champagne, ObsidianTheme.champagneSoft],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    )
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityIdentifier("stress_risk_budget_autofit")
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(12)
+        .background(ObsidianTheme.bgDeep.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(
+                    isBreached ? ObsidianTheme.crimson.opacity(0.36) : ObsidianTheme.hairline,
+                    lineWidth: isBreached ? 0.75 : 0.55
+                )
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stress_risk_budget_card")
     }
 
     private func drawdownSeverityColor(_ severity: EducationalDrawdownSeverity) -> Color {

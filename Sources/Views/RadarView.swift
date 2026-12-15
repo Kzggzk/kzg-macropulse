@@ -130,6 +130,14 @@ public struct RadarView: View {
                     .presentationDragIndicator(.visible)
                     .presentationBackground(ObsidianTheme.bgDeep)
             }
+            .sheet(isPresented: $viewModel.showRegimeLedgerSheet) {
+                RegimeHistoryLedgerSheet(viewModel: viewModel)
+                    .environment(\.locale, viewModel.locale)
+                    .preferredColorScheme(viewModel.preferredColorScheme)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(ObsidianTheme.bgDeep)
+            }
         }
     }
 
@@ -418,6 +426,69 @@ public struct RadarView: View {
         )
     }
 
+    private var regimeLedgerButton: some View {
+        let count = viewModel.regimeLedger.count
+        let delta = viewModel.sessionDelta
+        let isShift = delta?.regimeChanged == true
+        let pillAccent = isShift ? ObsidianTheme.regimeColor(assessment.regime) : ObsidianTheme.champagne
+        let badgeText: String = {
+            if let delta {
+                if delta.regimeChanged {
+                    return l10n.isChinese ? "切换" : "SHIFT"
+                }
+                if delta.liquidityDelta != 0 {
+                    return String(format: "L%+d", delta.liquidityDelta)
+                }
+                if delta.growthDelta != 0 {
+                    return String(format: "G%+d", delta.growthDelta)
+                }
+                if delta.stressDelta != 0 {
+                    return String(format: "S%+d", delta.stressDelta)
+                }
+            }
+            return "\(count)"
+        }()
+
+        return Button {
+            HapticsManager.shared.playSelection()
+            viewModel.showRegimeLedgerSheet = true
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundStyle(pillAccent)
+                Text(l10n.regimeLedgerButtonLabel)
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .tracking(0.3)
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                Text(badgeText)
+                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(isShift ? ObsidianTheme.champagneInk : pillAccent)
+                    .padding(.horizontal, 4.5)
+                    .padding(.vertical, 1.5)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(isShift ? pillAccent : pillAccent.opacity(0.14))
+                    )
+                    .lineLimit(1)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 7.5)
+            .padding(.vertical, 3.5)
+            .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(pillAccent.opacity(0.35), lineWidth: 0.55)
+            )
+        }
+        .buttonStyle(NoDimPillButtonStyle())
+        .accessibilityLabel("\(l10n.regimeLedgerSheetTitle), \(count) \(l10n.regimeLedgerEntriesCountSuffix)")
+        .accessibilityHint(l10n.a11yRegimeLedgerHint)
+        .accessibilityIdentifier("radar_ledger_button")
+    }
+
     private var compassAccessibilityValue: String {
         let liq = Int((inspectedStop?.liquidityScore ?? assessment.liquidityScore).rounded())
         let grw = Int((inspectedStop?.growthScore ?? assessment.growthScore).rounded())
@@ -435,20 +506,47 @@ public struct RadarView: View {
 
         return VStack(alignment: .leading, spacing: 15) {
             // Hero Header Row
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(l10n.regimeCompassTitle)
-                        .font(ObsidianTypography.monographEyebrow)
-                        .tracking(1.1)
-                        .foregroundStyle(ObsidianTheme.textMuted)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(l10n.regimeCompassTitle)
+                            .font(ObsidianTypography.monographEyebrow)
+                            .tracking(1.1)
+                            .foregroundStyle(ObsidianTheme.textMuted)
 
-                    Text(l10n.regimeTitle(displayedRegime))
-                        .font(ObsidianTypography.mastheadTitle)
-                        .tracking(-0.3)
-                        .foregroundStyle(ObsidianTheme.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.76)
+                        Text(l10n.regimeTitle(displayedRegime))
+                            .font(ObsidianTypography.mastheadTitle)
+                            .tracking(-0.3)
+                            .foregroundStyle(ObsidianTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.76)
+                    }
 
+                    Spacer(minLength: 6)
+
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text(l10n.confidenceLabel)
+                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .tracking(0.9)
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                        Text("\(Int(assessment.confidence.rounded()))%")
+                            .font(.system(size: 30, weight: .light, design: .default))
+                            .tracking(-0.8)
+                            .monospacedDigit()
+                            .foregroundStyle(ObsidianTheme.champagne)
+                            .contentTransition(.numericText())
+                        ZStack(alignment: .leading) {
+                            Capsule(style: .continuous)
+                                .fill(ObsidianTheme.anodizedSlate)
+                                .frame(width: 48, height: 2)
+                            Capsule(style: .continuous)
+                                .fill(ObsidianTheme.champagne)
+                                .frame(width: 48 * confidenceFrac, height: 2)
+                        }
+                    }
+                }
+
+                HStack(alignment: .center, spacing: 6) {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 6) {
                             regimeCodePill
@@ -459,29 +557,10 @@ public struct RadarView: View {
                             trajectoryTrailPill
                         }
                     }
-                }
 
-                Spacer(minLength: 6)
+                    Spacer(minLength: 4)
 
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text(l10n.confidenceLabel)
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .tracking(0.9)
-                        .foregroundStyle(ObsidianTheme.textMuted)
-                    Text("\(Int(assessment.confidence.rounded()))%")
-                        .font(.system(size: 30, weight: .light, design: .default))
-                        .tracking(-0.8)
-                        .monospacedDigit()
-                        .foregroundStyle(ObsidianTheme.champagne)
-                        .contentTransition(.numericText())
-                    ZStack(alignment: .leading) {
-                        Capsule(style: .continuous)
-                            .fill(ObsidianTheme.anodizedSlate)
-                            .frame(width: 48, height: 2)
-                        Capsule(style: .continuous)
-                            .fill(ObsidianTheme.champagne)
-                            .frame(width: 48 * confidenceFrac, height: 2)
-                    }
+                    regimeLedgerButton
                 }
             }
 
@@ -1394,14 +1473,52 @@ public struct RadarView: View {
 
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(MacroFormatting.price(quote.price, asset: quickInspectorAsset, compact: false))
-                        .font(.system(size: 28, weight: .light, design: .default))
-                        .tracking(-0.6)
-                        .monospacedDigit()
-                        .foregroundStyle(ObsidianTheme.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.76)
-                        .contentTransition(.numericText())
+                    HStack(alignment: .center, spacing: 8) {
+                        Text(MacroFormatting.price(quote.price, asset: quickInspectorAsset, compact: false))
+                            .font(.system(size: 28, weight: .light, design: .default))
+                            .tracking(-0.6)
+                            .monospacedDigit()
+                            .foregroundStyle(ObsidianTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.76)
+                            .contentTransition(.numericText())
+
+                        if CurrencyConversionEngine.supports(quickInspectorAsset),
+                           viewModel.preferredCurrency != .usd,
+                           let conversion = viewModel.convertedValuation(for: quickInspectorAsset) {
+                            let gramCaption = conversion.gramCaption(isChinese: l10n.isChinese)
+                            VStack(alignment: .leading, spacing: 1.5) {
+                                Text(conversion.formattedPrice)
+                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(ObsidianTheme.textPrimary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.78)
+                                    .contentTransition(.numericText())
+
+                                if let gramCaption, !gramCaption.isEmpty {
+                                    Text(gramCaption)
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .monospacedDigit()
+                                        .foregroundStyle(ObsidianTheme.champagne)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.78)
+                                        .contentTransition(.numericText())
+                                }
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(ObsidianTheme.champagne.opacity(0.11))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.6)
+                            )
+                            .accessibilityIdentifier("ipad_inspector_currency_chip")
+                        }
+                    }
 
                     Text(l10n.categoryTitle(quickInspectorAsset.category))
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
@@ -1606,6 +1723,9 @@ public struct RadarView: View {
                 )
             }
 
+            // v1.05 Institutional Watchlist Desk Switcher (6 Curated Macro Desks)
+            watchlistDeskSwitcher
+
             // 24-Benchmark 7-Class Asset Category Filter Strip
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
@@ -1636,7 +1756,32 @@ public struct RadarView: View {
                 .padding(.vertical, 1)
             }
 
-            if viewModel.radarDisplayMode == .grid {
+            if visibleAssets.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: viewModel.activeWatchlistDesk == .pinned ? "star" : "line.3.horizontal.decrease.circle")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                    Text(
+                        viewModel.activeWatchlistDesk == .pinned && viewModel.pinnedAssets.isEmpty
+                            ? l10n.watchlistPinnedEmptyHint
+                            : (l10n.isChinese ? "当前投研桌面与分类暂无匹配标的。" : "No benchmarks match this desk and sector filter.")
+                    )
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 13)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(ObsidianTheme.milledGraphite, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.55)
+                )
+                .accessibilityIdentifier("radar_watchlist_empty_hint")
+            } else if viewModel.radarDisplayMode == .grid {
                 LazyVGrid(columns: gridColumns, spacing: 12) {
                     ForEach(visibleAssets) { assetID in
                         let quote = viewModel.quote(for: assetID)
@@ -1679,6 +1824,88 @@ public struct RadarView: View {
                     }
                 }
                 .transition(.opacity)
+            }
+        }
+    }
+
+    private var watchlistDeskSwitcher: some View {
+        let activeDesk = viewModel.activeWatchlistDesk
+
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(l10n.watchlistDeskHeader)
+                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                    .tracking(0.85)
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                Text("\(viewModel.filteredOrderedAssets.count)/\(MacroAssetID.allCases.count)")
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.champagne)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(MacroWatchlistDesk.allCases) { desk in
+                        let isSelected = activeDesk == desk
+                        let deskCount = desk == .all24
+                            ? MacroAssetID.allCases.count
+                            : desk.assets(pinned: viewModel.pinnedAssets).count
+
+                        Button {
+                            viewModel.selectWatchlistDesk(desk)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: desk.iconName)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(isSelected ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
+
+                                Text(desk.title(isChinese: l10n.isChinese))
+                                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
+                                    .foregroundStyle(isSelected ? ObsidianTheme.textPrimary : ObsidianTheme.textSecondary)
+                                    .lineLimit(1)
+
+                                if desk != .all24 {
+                                    Text("\(deskCount)")
+                                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                        .monospacedDigit()
+                                        .foregroundStyle(isSelected ? ObsidianTheme.champagne : ObsidianTheme.textMuted)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .padding(.horizontal, 10.5)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(isSelected ? ObsidianTheme.champagne.opacity(0.13) : ObsidianTheme.milledGraphite)
+                            )
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(
+                                        isSelected ? ObsidianTheme.champagne.opacity(0.65) : ObsidianTheme.hairline,
+                                        lineWidth: isSelected ? 0.85 : 0.55
+                                    )
+                            )
+                        }
+                        .buttonStyle(NoDimPillButtonStyle())
+                        .accessibilityLabel("\(desk.title(isChinese: l10n.isChinese)), \(deskCount)")
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityIdentifier("radar_desk_\(desk.rawValue)")
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+
+            if activeDesk != .all24 {
+                Text(activeDesk.subtitle(isChinese: l10n.isChinese))
+                    .font(.system(size: 10.5, weight: .regular))
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
             }
         }
     }
@@ -2859,4 +3086,399 @@ private struct QuadrantEncyclopediaSheet: View {
         }
     }
 }
+
+// MARK: - v1.05 Regime History Tape (Chronological Session Ledger Sheet)
+
+@MainActor
+private struct RegimeHistoryLedgerSheet: View {
+    @ObservedObject var viewModel: MacroPulseViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    private var l10n: L10n { viewModel.l10n }
+    private var entries: [RegimeLedgerEntry] {
+        viewModel.regimeLedger.sorted { lhs, rhs in
+            if lhs.dayKey != rhs.dayKey {
+                return lhs.dayKey > rhs.dayKey
+            }
+            return lhs.recordedAt > rhs.recordedAt
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    sheetHeader
+                    sessionDeltaBanner
+                    ledgerEntriesSection
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 42)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
+            }
+            .background(ObsidianTheme.bgDeep.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(l10n.regimeLedgerSheetTitle)
+                        .font(.system(size: 13.5, weight: .semibold, design: .default))
+                        .foregroundStyle(ObsidianTheme.textSecondary)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(l10n.closeButton) {
+                        dismiss()
+                    }
+                    .font(.system(.subheadline, design: .default).weight(.semibold))
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .accessibilityIdentifier("regime_ledger_close")
+                }
+            }
+            .toolbarBackground(ObsidianTheme.bgDeep, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+        }
+        .preferredColorScheme(viewModel.preferredColorScheme)
+        .presentationBackground(ObsidianTheme.bgDeep)
+    }
+
+    private var sheetHeader: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(l10n.regimeLedgerSubtitle)
+                    .font(ObsidianTypography.monographEyebrow)
+                    .tracking(0.95)
+                    .foregroundStyle(ObsidianTheme.champagne)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.74)
+
+                Text(l10n.regimeLedgerSheetTitle)
+                    .font(ObsidianTypography.mastheadTitle)
+                    .tracking(-0.35)
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.84)
+            }
+
+            Spacer(minLength: 6)
+
+            HStack(spacing: 4.5) {
+                Circle()
+                    .fill(ObsidianTheme.champagne)
+                    .frame(width: 5, height: 5)
+                Text("\(entries.count) \(l10n.regimeLedgerEntriesCountSuffix)")
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 9.5)
+            .padding(.vertical, 5.5)
+            .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.6)
+            )
+        }
+    }
+
+    private var sessionDeltaBanner: some View {
+        let delta = viewModel.sessionDelta
+        let isShift = delta?.regimeChanged == true
+        let accent = isShift
+            ? ObsidianTheme.regimeColor(viewModel.assessment.regime)
+            : ObsidianTheme.champagne
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(l10n.regimeLedgerSessionDeltaTitle)
+                    .font(ObsidianTypography.monographEyebrow)
+                    .tracking(0.95)
+                    .foregroundStyle(accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.76)
+
+                Spacer(minLength: 4)
+
+                if let delta {
+                    Text(delta.regimeChanged ? l10n.regimeLedgerShiftBadge : l10n.regimeLedgerSteadyBadge)
+                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .tracking(0.55)
+                        .foregroundStyle(delta.regimeChanged ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(delta.regimeChanged ? accent : ObsidianTheme.anodizedSlate)
+                        )
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(delta.regimeChanged ? Color.clear : ObsidianTheme.hairline, lineWidth: 0.5)
+                        )
+                }
+            }
+
+            if let delta {
+                if delta.regimeChanged {
+                    HStack(spacing: 6) {
+                        compactRegimeTag(delta.previousRegime)
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(accent)
+                        compactRegimeTag(delta.currentRegime)
+                        Spacer(minLength: 0)
+                    }
+                }
+
+                HStack(spacing: 0) {
+                    deltaMetricCell(
+                        symbol: "ΔL",
+                        label: l10n.liquidityLabel,
+                        value: delta.liquidityDelta,
+                        invertRiskColor: false
+                    )
+                    HairlineDivider(axis: .vertical)
+                        .padding(.vertical, 3)
+                    deltaMetricCell(
+                        symbol: "ΔG",
+                        label: l10n.growthLabel,
+                        value: delta.growthDelta,
+                        invertRiskColor: false
+                    )
+                    HairlineDivider(axis: .vertical)
+                        .padding(.vertical, 3)
+                    deltaMetricCell(
+                        symbol: "ΔS",
+                        label: l10n.stressLabel,
+                        value: delta.stressDelta,
+                        invertRiskColor: true
+                    )
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 8)
+                .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+                )
+
+                Text(
+                    l10n.isChinese
+                        ? "对比 \(delta.previousEntry.dayKey) · 间隔 \(delta.daysBetween) 天"
+                        : "vs \(delta.previousEntry.dayKey) · \(delta.daysBetween)d interval"
+                )
+                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(ObsidianTheme.textMuted)
+            } else {
+                Text(l10n.regimeLedgerInitialSessionHint)
+                    .font(ObsidianTypography.editorialBody)
+                    .lineSpacing(3.2)
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .obsidianCard(
+            padding: 16,
+            cornerRadius: 20,
+            accentBorder: isShift ? accent.opacity(0.45) : ObsidianTheme.champagneHairline,
+            background: ObsidianTheme.milledGraphite
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("regime_ledger_delta_banner")
+    }
+
+    private func deltaMetricCell(
+        symbol: String,
+        label: String,
+        value: Int,
+        invertRiskColor: Bool
+    ) -> some View {
+        let color: Color = {
+            if value == 0 { return ObsidianTheme.textSecondary }
+            if invertRiskColor {
+                return value > 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald
+            }
+            return value > 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson
+        }()
+        let formatted = value == 0 ? "0" : String(format: "%+d", value)
+
+        return VStack(alignment: .center, spacing: 3) {
+            Text(symbol)
+                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                .tracking(0.6)
+                .foregroundStyle(ObsidianTheme.textMuted)
+            Text(formatted)
+                .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .contentTransition(.numericText())
+            Text(label)
+                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 6)
+    }
+
+    private var ledgerEntriesSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(l10n.regimeLedgerEntriesTitle)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(ObsidianTheme.textSecondary)
+                Spacer(minLength: 4)
+                Text("\(entries.count)")
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.champagne)
+            }
+
+            VStack(spacing: 0) {
+                ForEach(Array(entries.enumerated()), id: \.element.id) { idx, entry in
+                    if idx > 0 {
+                        HairlineDivider()
+                    }
+                    ledgerEntryRow(entry, isLatest: idx == 0)
+                }
+            }
+            .obsidianCard(padding: 0, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("regime_ledger_entries")
+    }
+
+    private func ledgerEntryRow(_ entry: RegimeLedgerEntry, isLatest: Bool) -> some View {
+        let liqText = entry.liquidityScore.isFinite ? "\(Int(entry.liquidityScore.rounded()))" : "--"
+        let grwText = entry.growthScore.isFinite ? String(format: "%+.0f", entry.growthScore) : "--"
+        let strText = entry.stressScore.isFinite ? "\(Int(entry.stressScore.rounded()))" : "--"
+        let confText = entry.confidence.isFinite ? "\(Int(entry.confidence.rounded()))%" : "--"
+
+        let liqColor = entry.liquidityScore >= 50 ? ObsidianTheme.emerald : ObsidianTheme.champagne
+        let grwColor = entry.growthScore >= 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson
+        let strColor = entry.stressScore >= 58 ? ObsidianTheme.crimson : (entry.stressScore >= 36 ? ObsidianTheme.champagne : ObsidianTheme.emerald)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 6) {
+                Text(entry.dayKey)
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.textPrimary)
+                    .lineLimit(1)
+
+                if isLatest {
+                    Text(l10n.changelogLatestBadge)
+                        .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                        .tracking(0.5)
+                        .foregroundStyle(ObsidianTheme.champagneInk)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+
+                Spacer(minLength: 4)
+
+                compactRegimeTag(entry.regime)
+            }
+
+            HStack(alignment: .center, spacing: 10) {
+                scoreInlineChip(code: "L", value: liqText, color: liqColor)
+                scoreInlineChip(code: "G", value: grwText, color: grwColor)
+                scoreInlineChip(code: "S", value: strText, color: strColor)
+
+                Spacer(minLength: 4)
+
+                Text("\(l10n.confidenceLabel) \(confText)")
+                    .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(ObsidianTheme.textMuted)
+                    .lineLimit(1)
+            }
+
+            HStack(spacing: 0) {
+                benchmarkReadingCell(label: "US10Y", value: MacroFormatting.price(entry.us10y, asset: .us10y, compact: true))
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 2)
+                benchmarkReadingCell(label: "VIX", value: MacroFormatting.price(entry.vix, asset: .vix, compact: true))
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 2)
+                benchmarkReadingCell(label: "GOLD", value: MacroFormatting.price(entry.gold, asset: .gold, compact: true))
+                HairlineDivider(axis: .vertical)
+                    .padding(.vertical, 2)
+                benchmarkReadingCell(label: "BTC", value: MacroFormatting.price(entry.btc, asset: .btc, compact: true))
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 6)
+            .background(ObsidianTheme.anodizedSlate.opacity(0.68), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .padding(.horizontal, 15)
+        .padding(.vertical, 13)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("regime_ledger_row_\(entry.dayKey)")
+    }
+
+    private func compactRegimeTag(_ regime: MacroRegime) -> some View {
+        let color = ObsidianTheme.regimeColor(regime)
+        return HStack(spacing: 4.5) {
+            Circle()
+                .fill(color)
+                .frame(width: 5, height: 5)
+            Text(l10n.regimeTitle(regime))
+                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.80)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3.5)
+        .background(color.opacity(0.11), in: Capsule(style: .continuous))
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(color.opacity(0.28), lineWidth: 0.5)
+        )
+    }
+
+    private func scoreInlineChip(code: String, value: String, color: Color) -> some View {
+        HStack(spacing: 3.5) {
+            Text(code)
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .foregroundStyle(ObsidianTheme.textMuted)
+            Text(value)
+                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(color)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(color.opacity(0.09), in: Capsule(style: .continuous))
+    }
+
+    private func benchmarkReadingCell(label: String, value: String) -> some View {
+        VStack(alignment: .center, spacing: 2) {
+            Text(label)
+                .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                .tracking(0.45)
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .lineLimit(1)
+            Text(value)
+                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(ObsidianTheme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.74)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 4)
+    }
+}
+
 

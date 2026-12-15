@@ -16,6 +16,20 @@ public struct MacroBriefPNG: Transferable, Sendable {
     }
 }
 
+public struct MacroBriefPDF: Transferable, Sendable {
+    public let pdfData: Data
+
+    public init(pdfData: Data) {
+        self.pdfData = pdfData
+    }
+
+    public static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .pdf) { item in
+            item.pdfData
+        }
+    }
+}
+
 private enum WidgetPreviewMode: String, CaseIterable, Identifiable {
     case small
     case medium
@@ -34,6 +48,7 @@ public struct BriefPosterView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var renderedPNGData: Data? = nil
+    @State private var renderedPDFData: Data? = nil
     @State private var renderedPreviewImage: UIImage? = nil
     @State private var widgetPreviewMode: WidgetPreviewMode = .medium
 
@@ -79,6 +94,7 @@ public struct BriefPosterView: View {
                 FullPosterPreviewSheet(
                     viewModel: viewModel,
                     pngData: renderedPNGData,
+                    pdfData: renderedPDFData,
                     previewImage: renderedPreviewImage
                 )
                 .environment(\.locale, viewModel.locale)
@@ -334,6 +350,52 @@ public struct BriefPosterView: View {
                     .background(ObsidianTheme.champagne.opacity(0.65), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
             }
+
+            if let pdfData = renderedPDFData {
+                let pdfPreviewImage: Image = renderedPreviewImage.map { Image(uiImage: $0) }
+                    ?? Image(systemName: "doc.richtext")
+                ShareLink(
+                    item: MacroBriefPDF(pdfData: pdfData),
+                    subject: Text(l10n.briefPdfSubject),
+                    preview: SharePreview(
+                        l10n.briefPdfSubject,
+                        image: pdfPreviewImage
+                    )
+                ) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "doc.richtext.fill")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(ObsidianTheme.champagne)
+                        Text(l10n.briefExportPdfButton)
+                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(ObsidianTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                        Spacer(minLength: 4)
+                        Text("2P · PDF")
+                            .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(ObsidianTheme.champagne)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(ObsidianTheme.champagne.opacity(0.11), in: Capsule(style: .continuous))
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
+                            )
+                            .fixedSize()
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.65)
+                    )
+                }
+                .accessibilityIdentifier("brief_export_pdf_button")
+            }
         }
         .obsidianCard(padding: 16, cornerRadius: 22, background: ObsidianTheme.milledGraphite)
     }
@@ -460,19 +522,34 @@ public struct BriefPosterView: View {
 
     @MainActor
     private func regeneratePoster() {
-        let result = Self.renderPoster(
+        let report = viewModel.regimeAttribution
+        let page1Image = Self.renderPage1Image(
             snapshot: viewModel.snapshot,
             assessment: viewModel.assessment,
             nextEvent: viewModel.nextMajorEvent,
             l10n: l10n,
             theme: viewModel.posterTheme,
-            includeKzgSeal: viewModel.kzgSignatureEnabled,
-            page: viewModel.briefPosterPage,
-            attribution: viewModel.regimeAttribution,
-            triggeredAlerts: viewModel.triggeredAlerts
+            includeKzgSeal: viewModel.kzgSignatureEnabled
         )
-        renderedPreviewImage = result.image
-        renderedPNGData = result.pngData
+        let page2Image = Self.renderPage2Image(
+            snapshot: viewModel.snapshot,
+            assessment: viewModel.assessment,
+            attribution: report,
+            nextEvent: viewModel.nextMajorEvent,
+            triggeredAlerts: viewModel.triggeredAlerts,
+            l10n: l10n,
+            theme: viewModel.posterTheme,
+            includeKzgSeal: viewModel.kzgSignatureEnabled
+        )
+
+        let activeImage = viewModel.briefPosterPage == .executivePulse ? page1Image : page2Image
+        renderedPreviewImage = activeImage
+        renderedPNGData = activeImage?.pngData()
+        renderedPDFData = Self.assembleExecutiveMonographPDF(
+            page1Image: page1Image,
+            page2Image: page2Image,
+            title: l10n.briefPdfSubject
+        )
     }
 
     /// Renders either Page 1 (Executive Pulse) or Page 2 (Attribution Scorecard) at scale 3.0 -> exact 1080×1350 px PNG.
@@ -490,7 +567,7 @@ public struct BriefPosterView: View {
     ) -> (image: UIImage?, pngData: Data?) {
         switch page {
         case .executivePulse:
-            let content = MorningBriefPosterCanvas(
+            let image = renderPage1Image(
                 snapshot: snapshot,
                 assessment: assessment,
                 nextEvent: nextEvent,
@@ -498,10 +575,6 @@ public struct BriefPosterView: View {
                 theme: theme,
                 includeKzgSeal: includeKzgSeal
             )
-            let renderer = ImageRenderer(content: content)
-            renderer.scale = 3.0
-            renderer.proposedSize = ProposedViewSize(width: 360, height: 450)
-            let image = renderer.uiImage
             return (image, image?.pngData())
 
         case .attributionScorecard:
@@ -531,6 +604,91 @@ public struct BriefPosterView: View {
         theme: PosterTheme = .obsidianGold,
         includeKzgSeal: Bool = true
     ) -> (image: UIImage?, pngData: Data?) {
+        let image = renderPage2Image(
+            snapshot: snapshot,
+            assessment: assessment,
+            attribution: attribution,
+            nextEvent: nextEvent,
+            triggeredAlerts: triggeredAlerts,
+            l10n: l10n,
+            theme: theme,
+            includeKzgSeal: includeKzgSeal
+        )
+        return (image, image?.pngData())
+    }
+
+    /// Renders a crisp 2-page institutional PDF monograph (Page 1: Executive Pulse + Page 2: Attribution Scorecard).
+    @MainActor
+    public static func renderExecutiveMonographPDF(
+        snapshot: MarketSnapshot,
+        assessment: RegimeAssessment,
+        nextEvent: MacroEvent? = nil,
+        l10n: L10n,
+        theme: PosterTheme = .obsidianGold,
+        includeKzgSeal: Bool = true,
+        attribution: RegimeAttributionReport? = nil,
+        triggeredAlerts: [MacroAlertEvaluation] = []
+    ) -> Data? {
+        let page1Image = renderPage1Image(
+            snapshot: snapshot,
+            assessment: assessment,
+            nextEvent: nextEvent,
+            l10n: l10n,
+            theme: theme,
+            includeKzgSeal: includeKzgSeal
+        )
+        let report = attribution ?? RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
+        let page2Image = renderPage2Image(
+            snapshot: snapshot,
+            assessment: assessment,
+            attribution: report,
+            nextEvent: nextEvent,
+            triggeredAlerts: triggeredAlerts,
+            l10n: l10n,
+            theme: theme,
+            includeKzgSeal: includeKzgSeal
+        )
+        return assembleExecutiveMonographPDF(
+            page1Image: page1Image,
+            page2Image: page2Image,
+            title: l10n.briefPdfSubject
+        )
+    }
+
+    @MainActor
+    private static func renderPage1Image(
+        snapshot: MarketSnapshot,
+        assessment: RegimeAssessment,
+        nextEvent: MacroEvent?,
+        l10n: L10n,
+        theme: PosterTheme,
+        includeKzgSeal: Bool
+    ) -> UIImage? {
+        let content = MorningBriefPosterCanvas(
+            snapshot: snapshot,
+            assessment: assessment,
+            nextEvent: nextEvent,
+            l10n: l10n,
+            theme: theme,
+            includeKzgSeal: includeKzgSeal
+        )
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = 3.0
+        renderer.proposedSize = ProposedViewSize(width: 360, height: 450)
+        return renderer.uiImage
+    }
+
+    @MainActor
+    private static func renderPage2Image(
+        snapshot: MarketSnapshot,
+        assessment: RegimeAssessment,
+        attribution: RegimeAttributionReport,
+        nextEvent: MacroEvent?,
+        triggeredAlerts: [MacroAlertEvaluation],
+        l10n: L10n,
+        theme: PosterTheme,
+        includeKzgSeal: Bool
+    ) -> UIImage? {
         let content = MacroBriefScorecardCanvas(
             snapshot: snapshot,
             assessment: assessment,
@@ -544,8 +702,33 @@ public struct BriefPosterView: View {
         let renderer = ImageRenderer(content: content)
         renderer.scale = 3.0
         renderer.proposedSize = ProposedViewSize(width: 360, height: 450)
-        let image = renderer.uiImage
-        return (image, image?.pngData())
+        return renderer.uiImage
+    }
+
+    @MainActor
+    private static func assembleExecutiveMonographPDF(
+        page1Image: UIImage?,
+        page2Image: UIImage?,
+        title: String
+    ) -> Data? {
+        guard let page1Image, let page2Image else {
+            return nil
+        }
+        let pageBounds = CGRect(x: 0, y: 0, width: 360, height: 450)
+        let format = UIGraphicsPDFRendererFormat()
+        format.documentInfo = [
+            kCGPDFContextTitle as String: title,
+            kCGPDFContextCreator as String: "MacroPulse"
+        ]
+        let renderer = UIGraphicsPDFRenderer(bounds: pageBounds, format: format)
+        let data = renderer.pdfData { context in
+            context.beginPage()
+            page1Image.draw(in: pageBounds)
+
+            context.beginPage()
+            page2Image.draw(in: pageBounds)
+        }
+        return data.isEmpty ? nil : data
     }
 }
 
@@ -667,6 +850,7 @@ private struct ResponsivePosterDisplay: View {
 private struct FullPosterPreviewSheet: View {
     @ObservedObject var viewModel: MacroPulseViewModel
     let pngData: Data?
+    let pdfData: Data?
     let previewImage: UIImage?
 
     @Environment(\.dismiss) private var dismiss
@@ -785,31 +969,65 @@ private struct FullPosterPreviewSheet: View {
                     .shadow(color: sheetPosterShadow, radius: 22, y: 10)
                     .accessibilityIdentifier("brief_full_poster_canvas")
 
-                    if let pngData, let previewImage {
-                        ShareLink(
-                            item: MacroBriefPNG(pngData: pngData),
-                            preview: SharePreview(
-                                shareTitle,
-                                image: Image(uiImage: previewImage)
-                            )
-                        ) {
-                            HStack(spacing: 8) {
-                                Image(systemName: "square.and.arrow.up")
-                                    .font(.system(size: 13, weight: .semibold))
-                                Text("\(l10n.sharePosterButton) · 1080×1350")
-                                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                    VStack(spacing: 10) {
+                        if let pngData, let previewImage {
+                            ShareLink(
+                                item: MacroBriefPNG(pngData: pngData),
+                                preview: SharePreview(
+                                    shareTitle,
+                                    image: Image(uiImage: previewImage)
+                                )
+                            ) {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "square.and.arrow.up")
+                                        .font(.system(size: 13, weight: .semibold))
+                                    Text("\(l10n.sharePosterButton) · 1080×1350")
+                                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                                }
+                                .foregroundStyle(ObsidianTheme.champagneInk)
+                                .frame(maxWidth: 360)
+                                .padding(.vertical, 13.5)
+                                .background(
+                                    LinearGradient(
+                                        colors: [ObsidianTheme.champagne, ObsidianTheme.champagneSoft],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    ),
+                                    in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                )
                             }
-                            .foregroundStyle(ObsidianTheme.champagneInk)
-                            .frame(maxWidth: 360)
-                            .padding(.vertical, 13.5)
-                            .background(
-                                LinearGradient(
-                                    colors: [ObsidianTheme.champagne, ObsidianTheme.champagneSoft],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                ),
-                                in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            )
+                        }
+
+                        if let pdfData {
+                            let pdfPreviewImage: Image = previewImage.map { Image(uiImage: $0) }
+                                ?? Image(systemName: "doc.richtext")
+                            ShareLink(
+                                item: MacroBriefPDF(pdfData: pdfData),
+                                subject: Text(l10n.briefPdfSubject),
+                                preview: SharePreview(
+                                    l10n.briefPdfSubject,
+                                    image: pdfPreviewImage
+                                )
+                            ) {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "doc.richtext.fill")
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .foregroundStyle(ObsidianTheme.champagne)
+                                    Text("\(l10n.briefExportPdfButton) · 2P")
+                                        .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(ObsidianTheme.textPrimary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.82)
+                                }
+                                .frame(maxWidth: 360)
+                                .padding(.vertical, 12.5)
+                                .background(ObsidianTheme.milledGraphite, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                        .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.75)
+                                )
+                            }
+                            .accessibilityIdentifier("brief_export_pdf_button")
                         }
                     }
                 }

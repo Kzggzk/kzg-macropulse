@@ -43,26 +43,29 @@
 
 ---
 
-## Active RRI Mega-Wave — `v1.04` (Build `#23` · 24-Asset Depth, Historical Analog Matcher & Dual-Device Precision)
+## Shipped — `v1.04` (Live on App Store · Build `#24` · Auto-Submitted & Approved 2026-12-15 in <11h!)
 
-### Theme: **24 Global Benchmarks Across 7 Asset Classes, Recursive "Black Hole" Discovery, 6-Factor Stress Lab with Historical Analog Matcher & Causal Transmission Explorer, Verified 2026–2027 Calendar & iPad Pro Dual-Pane Command Deck**
-1. **24 Live Global Benchmarks Across 7 Asset Classes (`MacroAsset`, `MacroDataService`, `MacroFormatting`, `RegimeEngine`, `RegimeAttributionEngine`)**: Dedicated `.credit` category (`HYG`, `LQD`) plus 8 live-verified benchmarks (`TIP`, `LQD`, `EUR/USD`, `USD/CNY`, `Silver`, `Natural Gas`, `Russell 2000`, `Nikkei 225`), 8 live institutional breadth gauges (`+Gold/Silver`, `+RUT/SPX`, `+HYG/LQD`, `+TIP/TLT`), 96 bilingual 4-quadrant playbooks, and `MacroAssetID.peerRelationships(for:)` across all 24 benchmarks.
-2. **Quadrant Encyclopedia & Recursive Asset Research (`RadarView`, `AssetDetailSheet`, `TechnicalIndicators`, `MacroPulseViewModel`)**: Interactive `Q1–Q4` Quadrant Encyclopedia sheet with favored/vulnerable deep-links, Asset Detail **RSI(14) / 30D Z-Score / Annualized Volatility** ribbon, 4-factor Macro Sensitivity card, and clickable **Peer Correlation Web** with recursive breadcrumb back-navigation (`drillIntoPeerAsset` / `popPeerAsset`).
-3. **6-Factor Stress Lab, Historical Analog Cosine Matcher & 3-Hop Causal Transmission Explorer (`StressEngine`, `ScenarioComparisonEngine`, `StressLabView`)**: Expandable Pro faders (`creditShockBps` `-100...+250 bps`, `fxCarryShockPercent` `-10...+10%`), cosine-similarity matcher against 6 canonical crises (2008 GFC, 2013 Taper Tantrum, 2020 COVID, 2022 Tightening, 2023 Regional Banks, 2024 Yen Carry), interactive 3-stage Causal Transmission Tree (`Trigger → Channel → Asset Impact`), and 3 one-tap Educational Mix Tilt Solutions (*Defensive Shield*, *Balanced All-Weather*, *Opportunistic Convexity*).
-4. **Verified Official 2026–2027 Macro Calendar & 27-Metric Threshold Watch (`MacroEvent`, `MacroAlertEngine`, `MacroCalendarView`)**: Official Dec 9, 2026 FOMC (+SEP) archived in the expanded **7-day (`168h`) Recent Releases** strip alongside Dec 10 CPI, verified Dec 15 PPI / Dec 17 BoE & ECB / Dec 18 BoJ / Dec 23 Core PCE, revised 2027 Fed FOMC schedule, and 27 watch metrics (`+8` assets + `Gold/Silver Ratio`).
-5. **Dual-Device iPhone + iPad Pro 13-inch CI Visual Gate & Luxury Horological Motion (`ObsidianTheme`, `RadarView`, `ios-ci.yml`)**: `ObsidianMotion` + reduce-motion-safe `HorologicalPulseHalo`, iPad Pro Dual-Pane inline Quick Inspector, and dedicated iPad Pro 13-inch Simulator XCUITest visual capture (`ipad_01_radar_duo_dark`, `ipad_02_radar_duo_light`) in CI.
+### Theme: **24 Global Benchmarks, Recursive "Black Hole" Discovery, 6-Factor Stress + Historical Analog Matcher, Verified 2026–2027 Calendar & iPad Pro Dual-Pane**
+- **100% Zero-Human Autonomous Release**: Singapore 24×7 Cloud Watchdog fired at `2026-12-14T17:30:18Z` (`2026-12-15 01:30:18 CST`), auto-synced bilingual `release_notes` + `description`, submitted `56e072ac-e3c4-4c0b-8c21-f79c6f4ad184`, and Apple approved & published (`READY_FOR_DISTRIBUTION`) in <11 hours (**3/3 consecutive first-try approvals!**).
+
+---
+
+## Active RRI Mega-Wave — `v1.05` (Build `#25` · Multi-Currency, Watchlist Desks, Regime Ledger, Risk Budget Solver & 2-Page PDF)
+
+1. **Multi-Currency Valuation Overlay (`CurrencyConversionEngine` + `AssetDetailSheet` + `SettingsView`)**: Live USD / CNY (including real-time **RMB/gram `¥/克`** for Gold & Silver!) / JPY / EUR conversion across 11 global commodities, crypto, and bond benchmarks powered by live `USDCNY`, `USDJPY`, and `EURUSD` quotes.
+2. **6 Curated Institutional Watchlist Desks (`WatchlistDesk` + `RadarView`)**: Instant switching across *All 24*, *Pinned*, *Asia & China Macro*, *US Tech & AI Liquidity*, *Inflation & Real Assets*, and *Credit & Cycle*.
+3. **Realized Regime History Ledger (`RegimeHistoryLedger` + `RadarView`)**: Persistent 90-day on-device daily regime/score snapshot ledger with session-over-session `ΔL / ΔG / ΔS` deltas and a dedicated swipeable Tape sheet (`macropulse://ledger`).
+4. **Drawdown Risk Budget & 1-Tap Auto-Fit Solver (`StressEngine` + `StressLabView`)**: Configure max tolerated drawdown (`-5% / -8% / -12% / -15%`), inspect live utilization meter (`WITHIN BUDGET` / `BUDGET BREACH`), and 1-tap auto-trim educational asset weights back inside budget.
+5. **2-Page Executive PDF Monograph Export (`BriefPosterView`)**: `UIGraphicsPDFRenderer` combining Page 1 (Executive Pulse) + Page 2 (Attribution & Risk Scorecard) into a single crisp 2-page shareable PDF across all 3 museum editions.
 
 ---
 
 ## Queued Evolution Waves (Next 72-Hour Cycles)
 
-### `v1.05` (T+72h after v1.04)
-- **Live Regime Transition History Ledger**: Persist daily local regime/score snapshots across sessions so users inspect realized multi-week regime shifts alongside the 30D market-derived trail.
-- **Multi-Currency Valuation Overlay on Gold, Silver, BTC & ETH**: Instant USD / CNH / JPY / EUR reference toggle inside Asset Detail sheets powered by live `EUR/USD`, `USD/CNY`, and `USD/JPY` feeds.
-- **Custom Watchlist Collections & Preset Portfolio Risk Budgets**: Save named benchmark watchlists and configure drawdown alert thresholds inside Stress Lab.
-
-### `v1.06` (T+144h after v1.04)
+### `v1.06` (T+72h after v1.05)
 - **Opt-In Background Threshold Breach Notifications**: Quiet `BGAppRefreshTask` evaluating Macro Threshold Watch rules on-device and delivering local notifications strictly when user-armed thresholds breach.
-- **Shareable 2-Page Executive PDF Monograph Export**: Combine Page 1 Pulse + Page 2 Attribution Scorecard into a single AirDrop/WeChat-ready vector-crisp PDF brief.
+- **Interactive Spread & Ratio Explorer Sheet**: Deep-dive charting for derived macro ratios (`10Y–3M`, `Gold/Silver`, `Copper/Gold`, `RUT/SPX`, `HYG/LQD`, `TIP/TLT`) with 30D Z-score percentiles and 1-tap Stress Lab projection.
+- **Custom User-Named Watchlist Desks**: Create and persist unlimited personal benchmark collections beyond the 6 institutional desks.
+
 
 

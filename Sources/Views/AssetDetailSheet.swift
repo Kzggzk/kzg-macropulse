@@ -474,7 +474,160 @@ public struct AssetDetailSheet: View {
                         .foregroundStyle(deltaColor)
                 }
             }
+
+            if CurrencyConversionEngine.supports(asset) {
+                multiCurrencyValuationBar(priceUSD: displayPrice)
+            }
         }
+    }
+
+    private func multiCurrencyValuationBar(priceUSD: Double) -> some View {
+        let activeCurrency = viewModel.preferredCurrency
+        let isConverted = activeCurrency != .usd
+
+        return VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(l10n.currencyOverlayLabel)
+                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.76)
+
+                    Spacer(minLength: 4)
+
+                    currencySelectorPills
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(l10n.currencyOverlayLabel)
+                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(ObsidianTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.76)
+
+                    currencySelectorPills
+                }
+            }
+
+            if isConverted {
+                let conversion = CurrencyConversionEngine.convert(
+                    asset: asset,
+                    priceUSD: priceUSD,
+                    snapshot: viewModel.snapshot,
+                    to: activeCurrency
+                )
+                let gramCaption = conversion.gramCaption(isChinese: l10n.isChinese)
+
+                HairlineDivider()
+
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2.5) {
+                        Text(conversion.formattedPrice)
+                            .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                            .tracking(-0.4)
+                            .monospacedDigit()
+                            .foregroundStyle(ObsidianTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.76)
+                            .contentTransition(.numericText())
+
+                        if !conversion.fxRateCaption.isEmpty {
+                            Text(conversion.fxRateCaption)
+                                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(ObsidianTheme.textMuted)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.78)
+                        }
+                    }
+
+                    Spacer(minLength: 4)
+
+                    if let gramCaption, !gramCaption.isEmpty {
+                        VStack(alignment: .trailing, spacing: 1.5) {
+                            Text(l10n.currencyGoldGramTag)
+                                .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                                .tracking(0.6)
+                                .foregroundStyle(ObsidianTheme.champagne)
+                                .lineLimit(1)
+
+                            Text(gramCaption)
+                                .font(.system(size: 13.5, weight: .bold, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(ObsidianTheme.champagne)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.80)
+                                .contentTransition(.numericText())
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(ObsidianTheme.champagne.opacity(0.12))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.7)
+                        )
+                        .accessibilityIdentifier("detail_currency_gram_badge")
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(ObsidianTheme.milledGraphite)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(
+                    isConverted ? ObsidianTheme.champagneHairline : ObsidianTheme.hairline,
+                    lineWidth: 0.6
+                )
+        )
+        .padding(.top, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("detail_currency_bar")
+    }
+
+    private var currencySelectorPills: some View {
+        HStack(spacing: 2.5) {
+            ForEach(DisplayCurrency.allCases) { curr in
+                let isSelected = viewModel.preferredCurrency == curr
+                Button {
+                    viewModel.selectPreferredCurrency(curr)
+                } label: {
+                    Text(curr.code)
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
+                        .lineLimit(1)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(isSelected ? ObsidianTheme.champagne : Color.clear)
+                        )
+                }
+                .buttonStyle(NoDimPillButtonStyle())
+                .accessibilityLabel(curr.label(isChinese: l10n.isChinese))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("detail_currency_\(curr.rawValue)")
+            }
+        }
+        .padding(2.5)
+        .background(ObsidianTheme.anodizedSlate, in: Capsule(style: .continuous))
+        .overlay(
+            Capsule(style: .continuous)
+                .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
+        )
     }
 
     // MARK: - Multi-Timeframe Interactive Chart + 20D EMA + ±1σ Volatility Envelope

@@ -165,6 +165,7 @@ private enum WidgetDeepLink {
     static var alerts: URL? { url("macropulse://alerts") }
     static var calendar: URL? { url("macropulse://calendar") }
     static var brief: URL? { url("macropulse://brief") }
+    static let ledger: URL? = url("macropulse://ledger")
 
     static func asset(_ asset: MacroAssetID) -> URL? {
         url("macropulse://asset/\(asset.shortTicker)")
@@ -667,31 +668,33 @@ public struct MacroPulseWidgetEntryView: View {
                     Spacer(minLength: 0)
                 }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(qCode)
-                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                            .foregroundStyle(regimeColor)
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 1)
-                            .background(regimeColor.opacity(palette.isLight ? 0.13 : 0.16), in: Capsule(style: .continuous))
-                        Text(entry.isChinese ? entry.assessment.regime.shortTagZH : entry.assessment.regime.shortTagEN)
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(palette.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                    }
+                deepLink(to: WidgetDeepLink.ledger) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 4) {
+                            Text(qCode)
+                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(regimeColor)
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1)
+                                .background(regimeColor.opacity(palette.isLight ? 0.13 : 0.16), in: Capsule(style: .continuous))
+                            Text(entry.isChinese ? entry.assessment.regime.shortTagZH : entry.assessment.regime.shortTagEN)
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(palette.textPrimary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
 
-                    Text(
-                        entry.isChinese
-                            ? "流\(liq) · 增\(grw) · 压\(str)"
-                            : "LIQ \(liq) · GRW \(grw) · STR \(str)"
-                    )
-                    .font(.system(size: 8.4, weight: .medium, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.78)
+                        Text(
+                            entry.isChinese
+                                ? "流\(liq) · 增\(grw) · 压\(str)"
+                                : "LIQ \(liq) · GRW \(grw) · STR \(str)"
+                        )
+                        .font(.system(size: 8.4, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(palette.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -846,23 +849,29 @@ public struct MacroPulseWidgetEntryView: View {
 
     private var largeTriadSection: some View {
         HStack(spacing: 0) {
-            largeTriadColumn(
-                label: entry.isChinese ? "流动性" : "LIQUIDITY",
-                valueText: "\(Int(entry.assessment.liquidityScore.rounded()))",
-                progress: min(max(entry.assessment.liquidityScore / 100.0, 0.0), 1.0),
-                tint: entry.assessment.liquidityScore >= 50 ? palette.emerald : palette.crimson
-            )
+            deepLink(to: WidgetDeepLink.ledger) {
+                largeTriadColumn(
+                    label: entry.isChinese ? "流动性" : "LIQUIDITY",
+                    valueText: "\(Int(entry.assessment.liquidityScore.rounded()))",
+                    progress: min(max(entry.assessment.liquidityScore / 100.0, 0.0), 1.0),
+                    tint: entry.assessment.liquidityScore >= 50 ? palette.emerald : palette.crimson
+                )
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Rectangle()
                 .fill(palette.hairline)
                 .frame(width: 0.5, height: 34)
 
-            largeTriadColumn(
-                label: entry.isChinese ? "增长动能" : "GROWTH",
-                valueText: signedInt(entry.assessment.growthScore),
-                progress: min(max((entry.assessment.growthScore + 100.0) / 200.0, 0.0), 1.0),
-                tint: entry.assessment.growthScore >= 0 ? palette.emerald : palette.champagne
-            )
+            deepLink(to: WidgetDeepLink.ledger) {
+                largeTriadColumn(
+                    label: entry.isChinese ? "增长动能" : "GROWTH",
+                    valueText: signedInt(entry.assessment.growthScore),
+                    progress: min(max((entry.assessment.growthScore + 100.0) / 200.0, 0.0), 1.0),
+                    tint: entry.assessment.growthScore >= 0 ? palette.emerald : palette.champagne
+                )
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Rectangle()
                 .fill(palette.hairline)

@@ -108,6 +108,10 @@ public enum SnapshotStore: Sendable {
     private static let themeModeStorageKey = "com.kzg.macropulse.themeMode.v1"
     private static let kzgSignatureStorageKey = "com.kzg.macropulse.kzgSignature.v1"
     private static let alertRulesStorageKey = "com.kzg.macropulse.alertRules.v1"
+    private static let preferredCurrencyStorageKey = "com.kzg.macropulse.preferredCurrency.v1"
+    private static let activeDeskStorageKey = "com.kzg.macropulse.activeDesk.v1"
+    private static let riskBudgetPercentStorageKey = "com.kzg.macropulse.riskBudgetPercent.v1"
+    private static let regimeLedgerStorageKey = "com.kzg.macropulse.regimeLedger.v1"
 
     public static func saveLanguageRaw(_ rawValue: String) {
         UserDefaults.standard.set(rawValue, forKey: languageStorageKey)
@@ -253,6 +257,101 @@ public enum SnapshotStore: Sendable {
             return shared
         }
         return defaults.data(forKey: alertRulesStorageKey)
+    }
+
+    public static func savePreferredCurrencyRaw(
+        _ rawValue: String,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(rawValue, forKey: preferredCurrencyStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(rawValue, forKey: preferredCurrencyStorageKey)
+        }
+    }
+
+    public static func loadPreferredCurrencyRaw(
+        defaults: UserDefaults = .standard
+    ) -> String? {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let stored = sharedDefaults.string(forKey: preferredCurrencyStorageKey) {
+            return stored
+        }
+        return defaults.string(forKey: preferredCurrencyStorageKey)
+    }
+
+    public static func saveActiveDeskRaw(
+        _ rawValue: String,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(rawValue, forKey: activeDeskStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(rawValue, forKey: activeDeskStorageKey)
+        }
+    }
+
+    public static func loadActiveDeskRaw(
+        defaults: UserDefaults = .standard
+    ) -> String? {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let stored = sharedDefaults.string(forKey: activeDeskStorageKey) {
+            return stored
+        }
+        return defaults.string(forKey: activeDeskStorageKey)
+    }
+
+    public static func saveRiskBudgetPercent(
+        _ percent: Double,
+        defaults: UserDefaults = .standard
+    ) {
+        guard percent.isFinite, percent >= 0.5, percent <= 100.0 else { return }
+        defaults.set(percent, forKey: riskBudgetPercentStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(percent, forKey: riskBudgetPercentStorageKey)
+        }
+    }
+
+    public static func loadRiskBudgetPercent(
+        defaults: UserDefaults = .standard
+    ) -> Double? {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           sharedDefaults.object(forKey: riskBudgetPercentStorageKey) != nil {
+            let value = sharedDefaults.double(forKey: riskBudgetPercentStorageKey)
+            if value.isFinite, value >= 0.5, value <= 100.0 {
+                return value
+            }
+        }
+        guard defaults.object(forKey: riskBudgetPercentStorageKey) != nil else {
+            return nil
+        }
+        let value = defaults.double(forKey: riskBudgetPercentStorageKey)
+        guard value.isFinite, value >= 0.5, value <= 100.0 else {
+            return nil
+        }
+        return value
+    }
+
+    public static func saveRegimeLedgerData(
+        _ data: Data,
+        defaults: UserDefaults = .standard
+    ) {
+        defaults.set(data, forKey: regimeLedgerStorageKey)
+        if defaults === UserDefaults.standard, let sharedDefaults = provisionedSharedDefaults() {
+            sharedDefaults.set(data, forKey: regimeLedgerStorageKey)
+        }
+    }
+
+    public static func loadRegimeLedgerData(
+        defaults: UserDefaults = .standard
+    ) -> Data? {
+        if defaults === UserDefaults.standard,
+           let sharedDefaults = provisionedSharedDefaults(),
+           let shared = sharedDefaults.data(forKey: regimeLedgerStorageKey) {
+            return shared
+        }
+        return defaults.data(forKey: regimeLedgerStorageKey)
     }
 
     /// Only accesses the App Group suite when the provisioning container actually exists on this build.

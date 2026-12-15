@@ -476,7 +476,61 @@ public struct L10n: Hashable, Sendable {
     public var ipadQuickInspectorTitle: String { text("QUICK BENCHMARK INSPECTOR", zh: "双栏快速检视台") }
     public var ipadOpenFullDetail: String { text("Open Full Detail", zh: "展开完整详情") }
     public var alertsDerivedGaugesSection: String { text("DERIVED MACRO GAUGES", zh: "衍生宏观指标") }
+
+    // MARK: - v1.05
+
+    public var riskBudgetTitle: String { text("DRAWDOWN RISK BUDGET", zh: "回撤风险预算门禁") }
+    public var riskBudgetWithinBadge: String { text("WITHIN BUDGET", zh: "预算内安全") }
+    public var riskBudgetBreachedBadge: String { text("BUDGET BREACH", zh: "超出回撤预算") }
+    public var riskBudgetAutoFitButton: String { text("Auto-Fit Mix to Budget", zh: "一键调仓至预算内") }
+    public var riskBudgetLimitLabel: String { text("MAX TOLERATED DRAWDOWN", zh: "最大可承受回撤") }
+    public var briefExportPdfButton: String { text("Export 2-Page PDF", zh: "导出双页 PDF 研报") }
+    public var briefPdfSubject: String { text("MacroPulse Executive Monograph", zh: "宏观脉搏双页机构研报") }
+    public var currencySettingTitle: String { text("Valuation Currency Overlay", zh: "商品与加密计价币种") }
+    public var currencySettingSubtitle: String {
+        text(
+            "Live USD / CNY (¥/g Gold) / JPY / EUR conversion via live FX feeds",
+            zh: "基于实时汇率一键换算美元、人民币（含黄金 ¥/克）、日元与欧元"
+        )
+    }
+
+    public var watchlistDeskHeader: String { text("INSTITUTIONAL DESK", zh: "机构投研桌面") }
+    public var watchlistPinnedEmptyHint: String {
+        text(
+            "Tap the star on any benchmark to pin it to your focus desk.",
+            zh: "轻点任意资产卡片右上角星标即可加入置顶自选桌面。"
+        )
+    }
+    public var regimeLedgerButtonLabel: String { text("Tape", zh: "实盘账本") }
+    public var regimeLedgerSheetTitle: String { text("Regime History Tape", zh: "宏观实盘账本") }
+    public var regimeLedgerSubtitle: String {
+        text(
+            "LOCAL SESSION-BY-SESSION REGIME ARCHIVE",
+            zh: "本地按日自动归档的宏观状态与核心基准账本"
+        )
+    }
+    public var regimeLedgerSessionDeltaTitle: String { text("SESSION-OVER-SESSION DELTA", zh: "较上一交易日状态变化") }
+    public var regimeLedgerEntriesTitle: String { text("RECORDED SESSION LEDGER", zh: "历史实盘状态记录") }
+    public var currencyOverlayLabel: String { text("VALUATION CURRENCY", zh: "多币种计价换算") }
+    public var currencyGoldGramTag: String { text("RMB / GRAM", zh: "人民币克价") }
+
+    public var regimeLedgerShiftBadge: String { text("REGIME SHIFT", zh: "象限切换") }
+    public var regimeLedgerSteadyBadge: String { text("REGIME STEADY", zh: "象限延续") }
+    public var regimeLedgerInitialSessionHint: String {
+        text(
+            "First session logged. Refresh on future trading days to track ΔL / ΔG / ΔS shifts.",
+            zh: "已归档首个实盘快照。后续交易日刷新行情即可自动追踪流动性/增长/压力变化。"
+        )
+    }
+    public var regimeLedgerEntriesCountSuffix: String { text("sessions", zh: "个交易日") }
+    public var a11yRegimeLedgerHint: String {
+        text(
+            "Double tap to inspect the chronological Regime History Tape and session-over-session deltas.",
+            zh: "轻点两下查看按日归档的宏观实盘账本及跨日评分变化。"
+        )
+    }
 }
+
 
 
 

@@ -118,8 +118,32 @@
    - Upgraded CI Job 1 to execute both iPhone 16 Pro (full unit + UI suite, **182+ unit tests**) and **iPad Pro 13-inch Simulator** (`testCaptureIPadDualPaneCommandDeck` extracting `ipad_01_radar_duo_dark` & `ipad_02_radar_duo_light`), with zero macOS Bash 3.2 heredoc-in-`$()` traps (`bash -n` enforced in `verify_project.py`).
    - Upgraded bilingual App Store `description.txt`, `subtitle.txt`, and `release_notes.txt` to reflect the full 24-benchmark, dual-device, dual-theme, 6-factor Stress Lab architecture while arming `v1.04` Build `#23` (`VALID` in TestFlight) for Singapore 24×7 auto-submission when the 72h review guard opens (`2026-12-15 01:28 CST`).
 
-### Queued Next Waves (`v1.05` / `v1.06`)
-- **`v1.05`**: Local daily Regime Transition History Ledger, multi-currency Gold/Silver/BTC/ETH reference toggle (USD/CNH/JPY/EUR), and saved custom watchlists.
-- **`v1.06`**: Opt-in `BGAppRefreshTask` local threshold-breach notifications and 2-page vector PDF Morning Brief export.
+### `v1.04` Autonomous App Store Approval Proof
+- **Approved on First Review in <11 Hours (3/3 Consecutive First-Try Approvals)**: Submission `56e072ac-e3c4-4c0b-8c21-f79c6f4ad184` (`v1.04` Build `#23`) was submitted automatically by the Singapore 24×7 Watchdog (`auto_release_enabled: true`) once the 72h guard opened and reached **`READY_FOR_DISTRIBUTION`** in under 11 hours with zero rejections and zero manual clicks (`v1.00` → `v1.02` → `v1.04` = 3/3 consecutive first-try approvals).
+
+---
+
+## `v1.05` (Build `#25` · 2026-12-15) — RRI Cycle 5: Multi-Currency Valuation Overlay, Institutional Desks, Realized Regime Ledger, Drawdown Risk Budget Solver & 2-Page Executive PDF Monograph
+
+### Shipped User-Visible & Quantitative Breakthroughs (`v1.05`)
+1. **Live Multi-Currency Valuation Overlay (`Shared/Engine/CurrencyConversionEngine.swift`, `AssetDetailSheet`, `RadarView`, `SettingsView`)**:
+   - Added Foundation-only `DisplayCurrency` (`USD`, `CNY`, `JPY`, `EUR`) and `CurrencyConversionEngine` converting all 11 USD-denominated commodities, crypto, and bond ETFs (`GOLD`, `SILVER`, `WTI`, `NATGAS`, `COPPER`, `BTC`, `ETH`, `TLT`, `LQD`, `HYG`, `TIP`) using live `USDCNY`, `USDJPY`, and inverted `EURUSD` quotes with `en_US` comma grouping and 0-decimal JPY formatting `>= 1,000`.
+   - Automatically computes mainland RMB per-gram bullion pricing (`troyOunceGrams = 31.1034768`, e.g., Gold `¥785.6/克` / `¥785.6/g` and Silver `¥9.38/克` / `¥9.38/g`) directly in the Asset Detail hero currency bar and iPad inline Quick Inspector, persisted via `SnapshotStore.savePreferredCurrencyRaw`.
+2. **Institutional Watchlist Desks (`Shared/Models/WatchlistDesk.swift`, `RadarView`, `MacroPulseViewModel`)**:
+   - Introduced 6 curated `MacroWatchlistDesk` lenses (`All 24`, `Pinned`, `Asia & China`, `US Tech & AI`, `Inflation & Real`, `Credit & Cycle`) with persisted active desk state (`SnapshotStore.saveActiveDeskRaw`), instant pill counts, bilingual desk subtitles, and automatic category-filter reset when switching into a focused desk.
+3. **90-Day Realized Regime History Ledger & Session Deltas (`Shared/Persistence/RegimeHistoryLedger.swift`, `RadarView`, `Widget/MacroPulseWidget.swift`)**:
+   - Built Foundation-only `RegimeLedgerEntry`, `SessionDeltaSummary`, and `RegimeHistoryStore` (`maxEntries = 90`, strict UTC `yyyy-MM-dd` day keys, App-Group-safe persistence via `SnapshotStore.saveRegimeLedgerData`).
+   - First-run recording automatically seeds 4 prior-week checkpoints derived from `assessment.trajectory` alongside today's snapshot so users immediately see a rich realized+baseline tape and session-over-session `ΔL / ΔG / ΔS` and regime-shift badges; wired `macropulse://ledger` deep-link across Widgets and `MacroPulseViewModel`.
+4. **Drawdown Risk Budget & 1-Tap Iterative Auto-Fit Solver (`Sources/Engine/StressEngine.swift`, `StressLabView`, `MacroPulseViewModel`)**:
+   - Added `RiskBudgetEvaluation` and `StressEngine.evaluateRiskBudget(maxDrawdownPercent:mix:simulation:)` featuring live budget utilization (`0...1.5`), breach detection, excess-loss readout, and a two-phase iterative Auto-Fit solver that steps high-drag risk buckets (`digitalAssets`, `equitiesTech`) down and rotates weight into the scenario's strongest defensive hedges (`goldCommodities`, `treasuriesCash`) until modeled impact fits within budget or reaches maximum valid defense.
+   - Added interactive `-5% / -8% / -12% / -15%` threshold chips (`risk_budget_chip_*`) and 1-tap `Auto-Fit Mix to Budget` CTA (`stress_risk_budget_autofit`) inside `StressLabView`, persisted via `SnapshotStore.saveRiskBudgetPercent`.
+5. **2-Page Executive PDF Monograph Export & Public-Repo Hygiene (`Sources/Views/BriefPosterView.swift`, `RSI_LEDGER.md`, `scripts/verify_project.py`)**:
+   - Added `MacroBriefPDF` (`Transferable`, `Sendable`) and `UIGraphicsPDFRenderer` 2-page PDF monograph export combining Page 1 (Executive Pulse) and Page 2 (Attribution & Risk Scorecard) via native `ShareLink` (`brief_export_pdf_button`).
+   - **Public-Repo Hygiene Fix**: Scrubbed Apple signing certificate and ASC API key identifiers on line 72 of `RSI_LEDGER.md` (`[REDACTED_CERT_ID]` / `[REDACTED_KEY_ID]`) and locked a permanent redaction guard into `scripts/verify_project.py`.
+   - Expanded deterministic Swift unit tests from **186 → 226 tests** (`MacroPulseTests.swift`), added `testCaptureV105DesksCurrencyLedgerAndRiskBudget()` (`23_v105_currency_gold_cny`, `24_v105_regime_ledger`, `25_v105_risk_budget_autofit`), and added full `verify_v105_desk_currency_pdf_invariants` static gating in `scripts/verify_project.py`.
+
+### Queued Next Waves (`v1.06`)
+- **`v1.06`**: Opt-in `BGAppRefreshTask` background threshold-breach local notifications, CSV export for the 90-day Regime History Ledger, and customizable Watchlist Desk pinning order.
+
 
 

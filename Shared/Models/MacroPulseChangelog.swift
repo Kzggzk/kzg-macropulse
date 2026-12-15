@@ -70,9 +70,63 @@ public struct ChangelogRelease: Codable, Identifiable, Hashable, Sendable {
 }
 
 public enum MacroPulseChangelog: Sendable {
-    public static let currentVersion: String = "1.04"
+    public static let currentVersion: String = "1.05"
 
     public static let releases: [ChangelogRelease] = [
+        ChangelogRelease(
+            id: "release_1_05",
+            version: "1.05",
+            releaseDate: "2026-12-15",
+            summaryEN: "Global Valuation, Desk Curation & Risk-Budget Engine Upgrade: Live Multi-Currency Overlay (USD / CNY ¥/克 / JPY / EUR), 6 Curated Institutional Watchlist Desks, 90-Day Realized Regime History Ledger with Session Deltas, Drawdown Risk Budget & 1-Tap Auto-Fit Solver, and 2-Page Executive PDF Monograph Export.",
+            summaryZH: "多币种估值、机构观察席位与风险预算引擎升级：实时多币种计价叠加（USD / CNY 黄金白银克价 ¥/克 / JPY / EUR）、6 大机构级观察席位、90 日已实现体制历史账本与跨日变动摘要、最大回撤风险预算及一键适配求解器、以及双页高管级 PDF 宏观简报导出。",
+            highlights: [
+                ChangelogBullet(
+                    id: "v105_multi_currency",
+                    tagEN: "FX OVERLAY",
+                    tagZH: "多币种计价",
+                    titleEN: "Multi-Currency Valuation Overlay (USD / CNY ¥/克 / JPY / EUR)",
+                    titleZH: "实时多币种计价叠加（含黄金白银人民币克价 ¥/克）",
+                    detailEN: "Converts all 11 USD-denominated commodities, crypto, and bond ETFs instantaneously using live FX feeds—complete with automatic CNY per-gram pricing (¥/克) for COMEX Gold and Silver.",
+                    detailZH: "基于实时汇率即时换算全部 11 项美元计价大宗商品、加密资产与债券 ETF，并为 COMEX 黄金与白银自动计算人民币每克折算价（¥/克）。"
+                ),
+                ChangelogBullet(
+                    id: "v105_watchlist_desks",
+                    tagEN: "DESKS",
+                    tagZH: "机构席位",
+                    titleEN: "Institutional Watchlist Desks (6 Curated Lenses)",
+                    titleZH: "6 大机构级宏观观察席位一键切换",
+                    detailEN: "Focus the Radar instantaneously across All 24, Pinned, Asia & China, US Tech & AI Liquidity, Inflation & Real Assets, and Credit & Recession Cycle desks with persisted desk state.",
+                    detailZH: "支持在全部 24 项、已置顶、亚太宏观、美股流动性、通胀商品、信用与衰退 6 大精选视角间毫秒级切换，自动记忆您的首选观察席位。"
+                ),
+                ChangelogBullet(
+                    id: "v105_regime_ledger",
+                    tagEN: "LEDGER",
+                    tagZH: "体制账本",
+                    titleEN: "Realized Regime History Ledger & Session Deltas",
+                    titleZH: "90 日已实现宏观体制账本与跨日变动追踪",
+                    detailEN: "Records daily UTC regime snapshots (scores, confidence, and anchor quotes) up to 90 sessions, seeded with prior-week trajectory checkpoints to surface instant session-over-session deltas.",
+                    detailZH: "按 UTC 交易日自动记录长达 90 期的宏观体制评分、置信度与核心锚点行情，首开即衔接近周轨迹基线并计算跨日分数与象限变动。"
+                ),
+                ChangelogBullet(
+                    id: "v105_risk_budget_autofit",
+                    tagEN: "RISK SOLVER",
+                    tagZH: "预算求解",
+                    titleEN: "Drawdown Risk Budget & 1-Tap Auto-Fit Solver",
+                    titleZH: "最大回撤风险预算与一键防御适配求解器",
+                    detailEN: "Set a custom max-drawdown tolerance inside Stress Lab to monitor live budget utilization and run the iterative Auto-Fit solver that rotates risk beta into optimal defensive hedges.",
+                    detailZH: "在压力测试舱自定义最大回撤容忍上限，实时监测预算占用与超限缺口，并支持一键迭代求解将高 Beta 仓位旋转至最优防御对冲组合。"
+                ),
+                ChangelogBullet(
+                    id: "v105_executive_pdf",
+                    tagEN: "PDF EXPORT",
+                    tagZH: "高管简报",
+                    titleEN: "2-Page Executive PDF Monograph Export",
+                    titleZH: "双页机构级宏观 PDF 深度简报导出",
+                    detailEN: "Exports a clean, publication-grade 2-page bilingual PDF monograph combining the live Regime Compass, breadth gauges, realized ledger tape, stress telemetry, and macro calendar.",
+                    detailZH: "一键导出双页中英双语高管级 PDF 宏观简报，完整汇集四象限罗盘、广度仪、体制历史账本、压力测试结果与近期宏观催化日程。"
+                )
+            ]
+        ),
         ChangelogRelease(
             id: "release_1_04",
             version: "1.04",

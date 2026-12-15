@@ -1,6 +1,7 @@
-MacroPulse 1.04 — 24-Asset Macro Depth, Historical Analog Matcher & Dual-Device Precision:
+MacroPulse 1.05 — Institutional Desk & Multi-Currency Evolution:
 
-• 24 Live Global Benchmarks Across 7 Asset Classes: Added Credit as a dedicated asset class (HYG, LQD) alongside US TIPS, EUR/USD, USD/CNY, COMEX Silver, Natural Gas, Russell 2000, and Nikkei 225—paired with 8 live institutional breadth gauges (including Gold/Silver Ratio, RUT/SPX Small-Cap Breadth, HYG/LQD Credit Appetite, and TIP/TLT Real-Rate Breakeven).
-• Recursive Asset Research & Quadrant Encyclopedia: Tap any quadrant on the Regime Compass to inspect its macro mechanism, historical frequency, and favored/vulnerable benchmarks. Inside Asset Detail, inspect RSI(14), 30D Z-Score, Annualized Volatility, 4-factor sensitivity bars, and a clickable Peer Correlation Web with breadcrumb back-navigation.
-• 6-Factor Stress Lab, Historical Analog Matcher & Causal Transmission Explorer: Expand Pro faders for High-Yield Credit Spread (-100 to +250 bps) and USD/JPY Carry Unwind (-10% to +10%), match live shocks against 6 canonical historical crises via cosine similarity, explore a 3-stage interactive Causal Transmission Chain, and test 3 educational mix tilt solutions.
-• iPad Pro Dual-Pane Command Deck & Verified 2026–2027 Calendar: Enhanced iPad regular-width split workspace with an inline Quick Inspector, verified official December 2026 and 2027 FOMC/ECB/BoJ/BLS/BEA schedules with a 7-day Recent Releases archive, and expanded Macro Threshold Watch to 27 metrics.
+• Multi-Currency Valuation Overlay (USD / CNY / JPY / EUR): Convert Gold, Silver, Oil, Natural Gas, Copper, BTC, ETH, and bond ETFs using live FX feeds—including real-time RMB per gram (¥/g) pricing for Gold and Silver.
+• 6 Curated Watchlist Desks: Switch between All 24, Pinned, Asia & China Macro, US Tech & AI Liquidity, Inflation & Real Assets, and Credit & Cycle in one tap.
+• Realized Regime History Ledger: Automatically records daily on-device regime snapshots with session-over-session Liquidity, Growth, and Stress deltas.
+• Drawdown Risk Budget & Auto-Fit Solver: Set your maximum tolerated drawdown (-5% / -8% / -12% / -15%) in Stress Lab and auto-trim educational asset weights inside budget in one tap.
+• 2-Page Executive PDF Monograph: Export both Executive Pulse and Attribution Scorecard combined into a single 2-page PDF brief across all 3 museum editions.

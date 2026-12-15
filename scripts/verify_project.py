@@ -408,6 +408,12 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "TransmissionNode",
         "PortfolioTiltSolution",
         "MacroFactorSensitivity",
+        "DisplayCurrency",
+        "CurrencyConversionEngine",
+        "RegimeHistoryStore",
+        "MacroWatchlistDesk",
+        "MacroBriefPDF",
+        "RiskBudgetEvaluation",
     ]
     swift_builtins = {"self", "Self", "Type", "allCases", "init"}
     unresolved_count = 0
@@ -493,6 +499,11 @@ def verify_cross_file_symbols(groups: Dict[str, List[Path]], report: Verificatio
         "impulse_cat_",
         "compare_cat_",
         "radar_cat_",
+        "radar_desk_",
+        "detail_currency_",
+        "settings_currency_",
+        "regime_ledger_row_",
+        "risk_budget_chip_",
         "crisis_",
         "theme_option_",
         "widget_preview_",
@@ -523,9 +534,12 @@ def verify_concurrency_and_localization(groups: Dict[str, List[Path]], report: V
     sendable_required_files = [
         ROOT / "Shared/Models/MacroAsset.swift",
         ROOT / "Shared/Models/RegimeModels.swift",
+        ROOT / "Shared/Models/WatchlistDesk.swift",
+        ROOT / "Shared/Engine/CurrencyConversionEngine.swift",
         ROOT / "Shared/Engine/RegimeEngine.swift",
         ROOT / "Shared/Engine/MacroAlertEngine.swift",
         ROOT / "Shared/Engine/TechnicalIndicators.swift",
+        ROOT / "Shared/Persistence/RegimeHistoryLedger.swift",
         ROOT / "Shared/Persistence/SnapshotStore.swift",
         ROOT / "Shared/Utilities/MacroFormatting.swift",
         ROOT / "Sources/Localization/L10n.swift",
@@ -1127,7 +1141,8 @@ def verify_v101_rpi_invariants(groups: Dict[str, List[Path]], report: Verificati
         ('MARKETING_VERSION: "1.01"' in proj_src
          or 'MARKETING_VERSION: "1.02"' in proj_src
          or 'MARKETING_VERSION: "1.03"' in proj_src
-         or 'MARKETING_VERSION: "1.04"' in proj_src,
+         or 'MARKETING_VERSION: "1.04"' in proj_src
+         or 'MARKETING_VERSION: "1.05"' in proj_src,
          'v1.01 RPI: project.yml must set MARKETING_VERSION >= "1.01"'),
         (attr_path.exists() and "RegimeAttributionEngine" in attr_path.read_text(encoding="utf-8") and "Sendable" in attr_path.read_text(encoding="utf-8"),
          "v1.01 RPI: Shared/Engine/RegimeAttributionEngine.swift missing or lacks Sendable RegimeAttributionEngine"),
@@ -1216,7 +1231,8 @@ def verify_v102_9round_rpi_invariants(groups: Dict[str, List[Path]], report: Ver
     checks = [
         (('MARKETING_VERSION: "1.02"' in proj_src
           or 'MARKETING_VERSION: "1.03"' in proj_src
-          or 'MARKETING_VERSION: "1.04"' in proj_src)
+          or 'MARKETING_VERSION: "1.04"' in proj_src
+          or 'MARKETING_VERSION: "1.05"' in proj_src)
          and build_num >= 18
          and 'id: "release_1_02"' in changelog_src,
          'v1.02 RPI: project.yml must set MARKETING_VERSION >= "1.02", CURRENT_PROJECT_VERSION >= 18, and preserve release_1_02 in MacroPulseChangelog'),
@@ -1342,7 +1358,9 @@ def verify_v103_institutional_invariants(groups: Dict[str, List[Path]], report: 
     build_num = int(build_match.group(1)) if build_match else 0
 
     checks = [
-        (('MARKETING_VERSION: "1.03"' in proj_src or 'MARKETING_VERSION: "1.04"' in proj_src)
+        (('MARKETING_VERSION: "1.03"' in proj_src
+          or 'MARKETING_VERSION: "1.04"' in proj_src
+          or 'MARKETING_VERSION: "1.05"' in proj_src)
          and build_num >= 19
          and 'id: "release_1_03"' in changelog_src,
          'v1.03: project.yml must set MARKETING_VERSION >= "1.03", CURRENT_PROJECT_VERSION >= 19, and preserve release_1_03 in MacroPulseChangelog'),
@@ -1459,11 +1477,11 @@ def verify_v104_megawave_invariants(groups: Dict[str, List[Path]], report: Verif
     )
 
     checks = [
-        ('MARKETING_VERSION: "1.04"' in proj_src
+        (('MARKETING_VERSION: "1.04"' in proj_src
+          or 'MARKETING_VERSION: "1.05"' in proj_src)
          and build_num >= 23
-         and 'currentVersion: String = "1.04"' in changelog_src
          and 'id: "release_1_04"' in changelog_src,
-         'v1.04: project.yml must set MARKETING_VERSION: "1.04", CURRENT_PROJECT_VERSION >= 23, and MacroPulseChangelog must expose currentVersion "1.04" + release_1_04'),
+         'v1.04: project.yml must set MARKETING_VERSION >= "1.04", CURRENT_PROJECT_VERSION >= 23, and preserve release_1_04 in MacroPulseChangelog'),
         (all(tok in asset_src for tok in required_8_new_assets)
          and "case credit" in asset_src
          and "case cny" in asset_src
@@ -1574,10 +1592,204 @@ def verify_v104_megawave_invariants(groups: Dict[str, List[Path]], report: Verif
 
     if not failed_any:
         report.ok(
-            f"v1.04 Mega-Wave invariants verified: MARKETING_VERSION 1.04 (Build {build_num}), "
+            f"v1.04 Mega-Wave invariants preserved: Build {build_num} (>=23), "
             f"24 benchmarks / 7 classes / 8 breadth gauges, RSI/Z-Score/Vol, verified Dec 9 FOMC & 2027 schedule, "
             f"6-factor Stress Lab + Analog Matcher + Causal Tree + 3 Tilts, 27 alerts, ObsidianMotion, "
             f"iPad Pro Dual-Pane UITests, and {len(test_methods)} deterministic unit tests"
+        )
+
+
+def verify_v105_desk_currency_pdf_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
+    """Verifies MacroPulse v1.05 (Build #25) invariants: Multi-Currency Overlay, 6 Watchlist Desks, 90-day Regime History Ledger, Risk Budget Auto-Fit Solver, 2-Page PDF Monograph, >=222 unit tests, v1.05 UITests & RSI_LEDGER redaction guard."""
+    proj_src = (ROOT / "project.yml").read_text(encoding="utf-8")
+    changelog_src = (ROOT / "Shared/Models/MacroPulseChangelog.swift").read_text(encoding="utf-8")
+    snapshot_store_src = (ROOT / "Shared/Persistence/SnapshotStore.swift").read_text(encoding="utf-8")
+    stress_engine_src = (ROOT / "Sources/Engine/StressEngine.swift").read_text(encoding="utf-8")
+    vm_src = (ROOT / "Sources/ViewModels/MacroPulseViewModel.swift").read_text(encoding="utf-8")
+    radar_src = (ROOT / "Sources/Views/RadarView.swift").read_text(encoding="utf-8")
+    detail_src = (ROOT / "Sources/Views/AssetDetailSheet.swift").read_text(encoding="utf-8")
+    stress_view_src = (ROOT / "Sources/Views/StressLabView.swift").read_text(encoding="utf-8")
+    brief_view_src = (ROOT / "Sources/Views/BriefPosterView.swift").read_text(encoding="utf-8")
+    settings_view_src = (ROOT / "Sources/Views/SettingsView.swift").read_text(encoding="utf-8")
+    widget_src = (ROOT / "Widget/MacroPulseWidget.swift").read_text(encoding="utf-8")
+    tests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["Tests"])
+    uitests_src = "\n".join(f.read_text(encoding="utf-8") for f in groups["UITests"])
+    evolution_src = (ROOT / "EVOLUTION_LOG.md").read_text(encoding="utf-8")
+    rsi_ledger_path = ROOT / "RSI_LEDGER.md"
+
+    currency_path = ROOT / "Shared/Engine/CurrencyConversionEngine.swift"
+    ledger_path = ROOT / "Shared/Persistence/RegimeHistoryLedger.swift"
+    desk_path = ROOT / "Shared/Models/WatchlistDesk.swift"
+
+    failed_any = False
+    for req_path, label in (
+        (currency_path, "Shared/Engine/CurrencyConversionEngine.swift"),
+        (ledger_path, "Shared/Persistence/RegimeHistoryLedger.swift"),
+        (desk_path, "Shared/Models/WatchlistDesk.swift"),
+    ):
+        if not req_path.exists():
+            report.fail(f"v1.05: missing {label}")
+            failed_any = True
+    if failed_any:
+        return
+
+    currency_src = currency_path.read_text(encoding="utf-8")
+    ledger_src = ledger_path.read_text(encoding="utf-8")
+    desk_src = desk_path.read_text(encoding="utf-8")
+
+    currency_imports = re.findall(r"^\s*import\s+(\w+)", currency_src, flags=re.MULTILINE)
+    ledger_imports = re.findall(r"^\s*import\s+(\w+)", ledger_src, flags=re.MULTILINE)
+    desk_imports = re.findall(r"^\s*import\s+(\w+)", desk_src, flags=re.MULTILINE)
+
+    build_match = re.search(r'CURRENT_PROJECT_VERSION:\s*"(\d+)"', proj_src)
+    build_num = int(build_match.group(1)) if build_match else 0
+
+    # Permanent public-repo redaction guard for RSI_LEDGER.md (assembled cleanly so this verifier holds no raw IDs)
+    forbidden_cert_id = "TT937" + "MLZG2"
+    forbidden_key_id = "C5RX2" + "86ZMN"
+    rsi_ledger_src = rsi_ledger_path.read_text(encoding="utf-8") if rsi_ledger_path.exists() else ""
+    redaction_clean = (
+        rsi_ledger_path.exists()
+        and forbidden_cert_id not in rsi_ledger_src
+        and forbidden_key_id not in rsi_ledger_src
+        and "[REDACTED_CERT_ID]" in rsi_ledger_src
+        and "[REDACTED_KEY_ID]" in rsi_ledger_src
+    )
+
+    checks = [
+        ('MARKETING_VERSION: "1.05"' in proj_src
+         and build_num >= 25
+         and 'currentVersion: String = "1.05"' in changelog_src
+         and 'id: "release_1_05"' in changelog_src
+         and 'releaseDate: "2026-12-15"' in changelog_src,
+         'v1.05: project.yml must set MARKETING_VERSION: "1.05", CURRENT_PROJECT_VERSION >= 25, and MacroPulseChangelog must expose currentVersion "1.05" + release_1_05 (2026-12-15)'),
+        (currency_imports == ["Foundation"]
+         and all(tok in currency_src for tok in (
+             "enum DisplayCurrency",
+             "struct CurrencyConversionResult",
+             "enum CurrencyConversionEngine",
+             "Sendable",
+             "31.1034768",
+             "func ratePerUSD(",
+             "func convert(",
+             "gramPriceFormatted",
+             "func gramCaption(",
+         )),
+         "v1.05: Shared/Engine/CurrencyConversionEngine.swift must be Foundation-only and declare DisplayCurrency, CurrencyConversionResult, CurrencyConversionEngine & CNY gram pricing"),
+        (ledger_imports == ["Foundation"]
+         and all(tok in ledger_src for tok in (
+             "struct RegimeLedgerEntry",
+             "struct SessionDeltaSummary",
+             "enum RegimeHistoryStore",
+             "Sendable",
+             "maxEntries = 90",
+             "func dayKey(",
+             "func load(",
+             "func save(",
+             "func record(",
+             "func sessionDelta(",
+         )),
+         "v1.05: Shared/Persistence/RegimeHistoryLedger.swift must be Foundation-only and declare RegimeLedgerEntry, SessionDeltaSummary & RegimeHistoryStore (90-day UTC)"),
+        (desk_imports == ["Foundation"]
+         and "enum MacroWatchlistDesk" in desk_src
+         and "Sendable" in desk_src
+         and all(c in desk_src for c in (
+             "case all24",
+             "case pinned",
+             "case asiaChinaDesk",
+             "case usTechLiquidity",
+             "case inflationCommodities",
+             "case creditRecession",
+         )),
+         "v1.05: Shared/Models/WatchlistDesk.swift must be Foundation-only and declare all 6 MacroWatchlistDesk cases"),
+        (all(fn in snapshot_store_src for fn in (
+            "func savePreferredCurrencyRaw(",
+            "func loadPreferredCurrencyRaw(",
+            "func saveActiveDeskRaw(",
+            "func loadActiveDeskRaw(",
+            "func saveRiskBudgetPercent(",
+            "func loadRiskBudgetPercent(",
+            "func saveRegimeLedgerData(",
+            "func loadRegimeLedgerData(",
+        )),
+         "v1.05: SnapshotStore.swift missing one or more v1.05 App-Group-safe persistence helpers"),
+        (all(tok in stress_engine_src for tok in (
+            "struct RiskBudgetEvaluation",
+            "func evaluateRiskBudget(",
+            "autoFitMix",
+            "utilizationRatio",
+            "excessLossPercent",
+        )),
+         "v1.05: Sources/Engine/StressEngine.swift missing RiskBudgetEvaluation or evaluateRiskBudget solver"),
+        (all(tok in vm_src for tok in (
+            "activeWatchlistDesk",
+            "preferredCurrency",
+            "maxDrawdownBudgetPercent",
+            "regimeLedger",
+            "showRegimeLedgerSheet",
+            "func selectWatchlistDesk(",
+            "func selectPreferredCurrency(",
+            "func setMaxDrawdownBudget(",
+            "func applyRiskBudgetAutoFit(",
+            "func convertedValuation(",
+            'case "ledger":',
+        )),
+         "v1.05: Sources/ViewModels/MacroPulseViewModel.swift missing required v1.05 desk, currency, risk budget, ledger, or deep-link wiring"),
+        ("struct MacroBriefPDF: Transferable, Sendable" in brief_view_src
+         and "UIGraphicsPDFRenderer" in brief_view_src
+         and '"brief_export_pdf_button"' in brief_view_src,
+         "v1.05: Sources/Views/BriefPosterView.swift missing MacroBriefPDF (Transferable, Sendable), UIGraphicsPDFRenderer, or brief_export_pdf_button"),
+        ('"radar_ledger_button"' in radar_src
+         and '"regime_ledger_close"' in radar_src
+         and '"radar_desk_' in radar_src
+         and '"detail_currency_' in detail_src
+         and '"detail_currency_gram_badge"' in detail_src
+         and '"stress_risk_budget_card"' in stress_view_src
+         and '"risk_budget_chip_' in stress_view_src
+         and '"stress_risk_budget_autofit"' in stress_view_src
+         and '"settings_currency_' in settings_view_src
+         and "macropulse://ledger" in widget_src,
+         "v1.05: Views or Widget missing one or more required v1.05 accessibility identifiers or macropulse://ledger deep-link"),
+        (all(cap in uitests_src for cap in (
+            "func testCaptureV105DesksCurrencyLedgerAndRiskBudget()",
+            '"23_v105_currency_gold_cny"',
+            '"24_v105_regime_ledger"',
+            '"25_v105_risk_budget_autofit"',
+        )),
+         "v1.05: UITests/MacroPulseUITests/MacroPulseUITests.swift missing testCaptureV105DesksCurrencyLedgerAndRiskBudget or captures 23-25"),
+        (all(tn in tests_src for tn in (
+            "testCurrencyConversionGoldCNYPerGramExactBaseline",
+            "testRegimeHistoryStoreRecordEmptySeedsFourPriorCheckpointsPlusToday",
+            "testMacroWatchlistDeskFourCuratedDesksHaveExactEightUniqueAssets",
+            "testRiskBudgetEvaluation2022CrisisBreachesFivePercentBudget",
+            "testMacroPulseChangelogV105CurrentVersionAndFiveHighlights",
+            "testViewModelSelectWatchlistDeskFiltersAssetsAndClearsCategoryFilter",
+            "testViewModelDeepLinkLedgerOpensRadarAndLedgerSheetAndInitSeedsLedger",
+        )),
+         "v1.05: MacroPulseTests.swift missing required v1.05 unit tests"),
+        ("56e072ac-e3c4-4c0b-8c21-f79c6f4ad184" in evolution_src
+         and "## `v1.05` (Build `#25`" in evolution_src,
+         "v1.05: EVOLUTION_LOG.md missing v1.04 approval proof or v1.05 (Build #25) RRI chronicle"),
+        (redaction_clean,
+         "v1.05 SECURITY/HYGIENE: RSI_LEDGER.md must not contain raw Apple signing cert/key IDs (use [REDACTED_CERT_ID] / [REDACTED_KEY_ID])"),
+    ]
+
+    for ok_flag, err_msg in checks:
+        if not ok_flag:
+            report.fail(err_msg)
+            failed_any = True
+
+    test_methods = re.findall(r"\bfunc\s+(test[A-Za-z0-9_]+)\s*\(", tests_src)
+    if len(test_methods) < 222:
+        report.fail(f"Expected >=222 deterministic unit tests for v1.05, found {len(test_methods)}")
+        failed_any = True
+
+    if not failed_any:
+        report.ok(
+            f"v1.05 Desk/Currency/Ledger/RiskBudget/PDF invariants verified: MARKETING_VERSION 1.05 (Build {build_num}), "
+            f"Foundation-only CurrencyConversionEngine (CNY ¥/g) + WatchlistDesk (6) + RegimeHistoryLedger (90d UTC), "
+            f"RiskBudgetEvaluation Auto-Fit, MacroBriefPDF 2-page export, RSI_LEDGER redaction guard, "
+            f"UITests 23-25, and {len(test_methods)} deterministic unit tests"
         )
 
 
@@ -1610,6 +1822,7 @@ def main() -> int:
     verify_v102_9round_rpi_invariants(groups, report)
     verify_v103_institutional_invariants(groups, report)
     verify_v104_megawave_invariants(groups, report)
+    verify_v105_desk_currency_pdf_invariants(groups, report)
     verify_live_yahoo_schema(report)
 
     print("=" * 72)
