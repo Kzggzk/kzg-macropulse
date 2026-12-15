@@ -62,7 +62,7 @@ public struct YieldCurveSheet: View {
                         .foregroundStyle(ObsidianTheme.textSecondary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(t("Close", "关闭")) {
+                    Button(t("Done", "完成")) {
                         dismiss()
                     }
                     .font(.system(.subheadline, design: .default).weight(.semibold))
@@ -309,6 +309,7 @@ public struct YieldCurveSheet: View {
                     // Today solid Champagne curve + PointMarks
                     ForEach(points) { pt in
                         let isSelected = pt.label == selectedTenorLabel
+                        let annotationPosition: AnnotationPosition = pt.currentYield >= pt.prior30DYield ? .top : .bottom
                         LineMark(
                             x: .value("Tenor", pt.label),
                             y: .value("Yield", pt.currentYield),
@@ -324,11 +325,13 @@ public struct YieldCurveSheet: View {
                         )
                         .symbolSize(isSelected ? 92 : 54)
                         .foregroundStyle(ObsidianTheme.champagne)
-                        .annotation(position: .top, alignment: .center, spacing: 6) {
+                        .annotation(position: annotationPosition, alignment: .center, spacing: 8) {
                             Text(formatYield(pt.currentYield))
                                 .font(.system(size: isSelected ? 10 : 9, weight: .semibold, design: .monospaced))
                                 .monospacedDigit()
                                 .foregroundStyle(isSelected ? ObsidianTheme.champagne : ObsidianTheme.textPrimary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
                                 .background(
@@ -693,7 +696,9 @@ public struct YieldCurveSheet: View {
             return 0.0...6.0
         }
         let span = max(maxV - minV, 0.30)
-        return (minV - span * 0.28)...(maxV + span * 0.38)
+        let lowerPad = max(0.28, span * 0.32)
+        let upperPad = max(0.28, span * 0.38)
+        return (minV - lowerPad)...(maxV + upperPad)
     }
 
     private func formatYield(_ value: Double) -> String {

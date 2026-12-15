@@ -480,7 +480,7 @@ public struct RadarView: View {
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(ObsidianTheme.champagne)
 
-                Text(t("60s Ritual", "60秒简报"))
+                Text(t("60s Ritual", "晨间仪式"))
                     .font(.system(size: isRegular ? 10.5 : 10, weight: .semibold))
                     .foregroundStyle(ObsidianTheme.textPrimary)
                     .lineLimit(1)
@@ -516,7 +516,7 @@ public struct RadarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(NoDimPillButtonStyle())
-        .accessibilityLabel(t("60-Second Morning Ritual", "晨间 60 秒简报"))
+        .accessibilityLabel(t("60-Second Morning Ritual", "60 秒晨间仪式"))
         .accessibilityValue(needsCheckIn ? t("Check-in available", "今日待打卡") : t("Checked in today", "今日已完成"))
         .accessibilityIdentifier("radar_ritual_button")
     }
@@ -854,6 +854,19 @@ public struct RadarView: View {
                         }
                     }
                     .padding(.vertical, 1)
+                }
+                .contentMargins(.trailing, horizontalSizeClass == .regular ? 14 : 0, for: .scrollContent)
+                .scrollClipDisabled(horizontalSizeClass != .regular)
+                .overlay(alignment: .trailing) {
+                    if horizontalSizeClass == .regular {
+                        LinearGradient(
+                            colors: [ObsidianTheme.bgDeep.opacity(0), ObsidianTheme.bgDeep],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 14)
+                        .allowsHitTesting(false)
+                    }
                 }
             } else {
                 Text(t("All 36 benchmarks holding near flat.", "36 项基准当前整体持平。"))
@@ -1893,6 +1906,7 @@ public struct RadarView: View {
                     }
                     .padding(.vertical, 2)
                 }
+                .scrollClipDisabled()
             }
         }
         .accessibilityIdentifier("radar_breadth_ribbon")
@@ -2004,8 +2018,11 @@ public struct RadarView: View {
 
     private var iPadQuickInspectorCard: some View {
         let quote = viewModel.quote(for: quickInspectorAsset)
-        let rsi = TechnicalIndicators.relativeStrengthIndex(points: quote.history, period: 14)
-        let zScore = TechnicalIndicators.zScore30D(points: quote.history, spotPrice: quote.price)
+        let rawRSI = TechnicalIndicators.relativeStrengthIndex(points: quote.history, period: 14)
+        let rawZScore = TechnicalIndicators.zScore30D(points: quote.history, spotPrice: quote.price)
+        let rsi = rawRSI.isFinite ? rawRSI : 50.0
+        let finiteZ = rawZScore.isFinite ? rawZScore : 0.0
+        let zScore = abs(finiteZ) < 0.005 ? 0.0 : finiteZ
         let delta1DColor = ObsidianTheme.deltaColor(quote.change1D)
         let delta30DColor = ObsidianTheme.deltaColor(quote.change30DPercent)
         let rsiColor: Color = rsi >= 70.0 ? ObsidianTheme.crimson : (rsi <= 30.0 ? ObsidianTheme.emerald : ObsidianTheme.champagne)
@@ -2013,11 +2030,12 @@ public struct RadarView: View {
             ? (zScore > 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson)
             : ObsidianTheme.textPrimary
 
-        let points = quote.history
+        let points = quote.history.filter(\.close.isFinite)
         let closes = points.map(\.close)
-        let rawMin = closes.min() ?? quote.price
-        let rawMax = closes.max() ?? quote.price
-        let span = max(rawMax - rawMin, max(abs(quote.price) * 0.005, 0.01))
+        let safePrice = quote.price.isFinite ? quote.price : (closes.last ?? 0.0)
+        let rawMin = closes.min() ?? safePrice
+        let rawMax = closes.max() ?? safePrice
+        let span = max(rawMax - rawMin, max(abs(safePrice) * 0.005, 0.01))
         let yLow = rawMin - span * 0.14
         let yHigh = rawMax + span * 0.14
 
@@ -2029,6 +2047,7 @@ public struct RadarView: View {
                         .tracking(1.0)
                         .foregroundStyle(ObsidianTheme.champagne)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.80)
                     Text("\(quickInspectorAsset.shortTicker) · \(l10n.assetName(quickInspectorAsset))")
                         .font(ObsidianTypography.editorialSubhead)
                         .foregroundStyle(ObsidianTheme.textPrimary)
@@ -2054,6 +2073,8 @@ public struct RadarView: View {
                     .background(ObsidianTheme.champagne, in: Capsule(style: .continuous))
                 }
                 .buttonStyle(NoDimPillButtonStyle())
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
                 .accessibilityIdentifier("ipad_quick_inspector_open_detail")
             }
 
@@ -2072,6 +2093,7 @@ public struct RadarView: View {
                                 .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
                                 .lineLimit(1)
+                                .fixedSize()
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 4.5)
                                 .background(
@@ -2088,7 +2110,28 @@ public struct RadarView: View {
                         .accessibilityIdentifier("ipad_inspector_chip_\(candidate.shortTicker)")
                     }
                 }
+                .padding(.vertical, 1)
             }
+            .contentMargins(.horizontal, 15, for: .scrollContent)
+            .clipped()
+            .mask {
+                HStack(spacing: 0) {
+                    LinearGradient(
+                        colors: [Color.white.opacity(0), Color.white],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 10)
+                    Color.white
+                    LinearGradient(
+                        colors: [Color.white, Color.white.opacity(0)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 10)
+                }
+            }
+            .padding(.horizontal, -15)
 
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -2174,6 +2217,8 @@ public struct RadarView: View {
                     .chartXAxis(.hidden)
                     .chartYAxis(.hidden)
                     .chartYScale(domain: yLow...yHigh)
+                    .id(quickInspectorAsset)
+                    .transaction { $0.animation = nil }
                     .frame(width: 148, height: 42)
                 }
             }
@@ -2269,7 +2314,7 @@ public struct RadarView: View {
                     Image(systemName: "sun.horizon")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(ObsidianTheme.champagne)
-                    Text(needsRitual ? t("60s Ritual", "晨间 60 秒简报") : t("60s Ritual · Done", "晨间简报 · 已打卡"))
+                    Text(needsRitual ? t("60s Ritual", "60 秒晨间仪式") : t("60s Ritual · Done", "晨间仪式 · 已打卡"))
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(ObsidianTheme.textPrimary)
                         .lineLimit(1)
@@ -2298,7 +2343,7 @@ public struct RadarView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(NoDimPillButtonStyle())
-            .accessibilityLabel(t("Open 60-Second Morning Ritual", "打开晨间 60 秒简报"))
+            .accessibilityLabel(t("Open 60-Second Morning Ritual", "打开 60 秒晨间仪式"))
             .accessibilityIdentifier("ipad_inspector_ritual_button")
         }
     }
@@ -2328,14 +2373,19 @@ public struct RadarView: View {
                             .tracking(0.95)
                             .foregroundStyle(ObsidianTheme.champagne)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.80)
                         HStack(spacing: 5) {
                             Text("10Y–3M")
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(ObsidianTheme.textSecondary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                             Text(slopeText)
                                 .font(.system(size: 12, weight: .bold, design: .monospaced))
                                 .monospacedDigit()
                                 .foregroundStyle(slopeColor)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .contentTransition(.numericText())
                         }
                     }
@@ -2359,6 +2409,8 @@ public struct RadarView: View {
                         Capsule(style: .continuous)
                             .strokeBorder(shapeColor.opacity(0.30), lineWidth: 0.5)
                     )
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
 
                     Image(systemName: "chevron.right")
                         .font(.system(size: 9.5, weight: .semibold))
@@ -2412,18 +2464,20 @@ public struct RadarView: View {
 
     private func miniYieldCurveSparkline(points: [YieldCurveTenorPoint]) -> some View {
         Canvas { context, size in
-            guard points.count >= 2, size.width > 12, size.height > 8 else { return }
+            let padX: CGFloat = 10
+            let padY: CGFloat = 6
+            guard points.count >= 2, size.width > padX * 2 + 2, size.height > padY * 2 + 2 else { return }
             let currentValues = points.map { $0.currentYield.isFinite ? $0.currentYield : 0.0 }
             let priorValues = points.map { $0.prior30DYield.isFinite ? $0.prior30DYield : 0.0 }
             let allValues = currentValues + priorValues
             let rawMin = allValues.min() ?? 0.0
             let rawMax = allValues.max() ?? 0.0
-            let span = max(rawMax - rawMin, 0.25)
+            let rawSpan = rawMax - rawMin
+            let span = max(rawSpan, 0.25)
+            let minBound = rawMin - (span - rawSpan) * 0.5
 
-            let padX: CGFloat = 10
-            let padY: CGFloat = 6
-            let plotW = max(size.width - padX * 2, 10)
-            let plotH = max(size.height - padY * 2, 6)
+            let plotW = size.width - padX * 2
+            let plotH = size.height - padY * 2
             let denom = CGFloat(max(points.count - 1, 1))
 
             let midY = padY + plotH * 0.5
@@ -2442,8 +2496,8 @@ public struct RadarView: View {
             currentPts.reserveCapacity(points.count)
             for idx in 0..<points.count {
                 let x = padX + plotW * (CGFloat(idx) / denom)
-                let priorNorm = (priorValues[idx] - rawMin) / span
-                let currNorm = (currentValues[idx] - rawMin) / span
+                let priorNorm = min(max((priorValues[idx] - minBound) / span, 0.0), 1.0)
+                let currNorm = min(max((currentValues[idx] - minBound) / span, 0.0), 1.0)
                 priorPts.append(CGPoint(x: x, y: padY + plotH * CGFloat(1.0 - priorNorm)))
                 currentPts.append(CGPoint(x: x, y: padY + plotH * CGFloat(1.0 - currNorm)))
             }
@@ -2456,7 +2510,7 @@ public struct RadarView: View {
                 }
                 context.stroke(
                     priorPath,
-                    with: .color(ObsidianTheme.textMuted.opacity(0.55)),
+                    with: .color(ObsidianTheme.textSecondary.opacity(0.52)),
                     style: StrokeStyle(lineWidth: 1.0, lineCap: .round, lineJoin: .round, dash: [3, 2.5])
                 )
             }
@@ -2493,7 +2547,7 @@ public struct RadarView: View {
                     let outer = CGRect(x: pt.x - 2.8, y: pt.y - 2.8, width: 5.6, height: 5.6)
                     context.fill(Path(ellipseIn: outer), with: .color(ObsidianTheme.champagne))
                     let inner = CGRect(x: pt.x - 1.0, y: pt.y - 1.0, width: 2.0, height: 2.0)
-                    context.fill(Path(ellipseIn: inner), with: .color(Color(hex: 0xFCFBF8)))
+                    context.fill(Path(ellipseIn: inner), with: .color(ObsidianTheme.champagneInk))
                 }
             }
         }
@@ -2654,6 +2708,19 @@ public struct RadarView: View {
                     }
                 }
                 .padding(.vertical, 1)
+            }
+            .contentMargins(.trailing, horizontalSizeClass == .regular ? 14 : 0, for: .scrollContent)
+            .scrollClipDisabled(horizontalSizeClass != .regular)
+            .overlay(alignment: .trailing) {
+                if horizontalSizeClass == .regular {
+                    LinearGradient(
+                        colors: [ObsidianTheme.bgDeep.opacity(0), ObsidianTheme.bgDeep],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 14)
+                    .allowsHitTesting(false)
+                }
             }
 
             if visibleAssets.isEmpty {
@@ -2872,6 +2939,19 @@ public struct RadarView: View {
                     .accessibilityIdentifier("radar_new_desk_button")
                 }
                 .padding(.vertical, 1)
+            }
+            .contentMargins(.trailing, horizontalSizeClass == .regular ? 14 : 0, for: .scrollContent)
+            .scrollClipDisabled(horizontalSizeClass != .regular)
+            .overlay(alignment: .trailing) {
+                if horizontalSizeClass == .regular {
+                    LinearGradient(
+                        colors: [ObsidianTheme.bgDeep.opacity(0), ObsidianTheme.bgDeep],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 14)
+                    .allowsHitTesting(false)
+                }
             }
 
             if let activeCustomDesk {

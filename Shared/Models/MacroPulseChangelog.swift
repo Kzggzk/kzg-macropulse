@@ -78,7 +78,7 @@ public enum MacroPulseChangelog: Sendable {
             version: "1.06",
             releaseDate: "2026-12-15",
             summaryEN: "36-Asset Sovereign Macro Terminal Upgrade: 36 Live Global Benchmarks with AI Mega-Cap Bellwethers across 8 Asset Classes, Live 4-Tenor US Treasury Yield Curve & 8-Ratio Explorer, 60-Second Morning Ritual & Macro Arcade (Daily Calls, 12-Crisis Time Machine & 8 Medals), Head-to-Head Asset Duel (PK) & Universal Search, Live Global Trading Floor Clock with Custom Desks & Notes, and Live Rolling 30D Correlation Matrix with 3-Page PDF Monograph Export.",
-            summaryZH: "36 大基准旗舰宏观终端升级：扩展至覆盖 8 大资产类别的 36 项全球实时基准（新增 AI 龙头风向标的）、实时 4 期限美债收益率曲线与 8 大宏观比值探索器、60 秒晨间仪式与宏观竞技场（每日方向预测、12 次历史危机时光机与 8 枚勋章）、资产 1v1 对决（PK）与全局搜索、全球交易大厅实时时钟及自定义席位/笔记，以及实时 30 日滚动相关性矩阵与三页高管级 PDF 宏观简报导出。",
+            summaryZH: "36 大基准旗舰宏观终端升级：扩展至覆盖 8 大资产类别的 36 项全球实时基准（新增 AI 龙头风向标的）、实时 4 期限美债收益率曲线与 8 大宏观比值探索器、60 秒晨间仪式与宏观竞技场（每日方向预判、12 次历史危机时光机与 8 枚勋章）、资产 1v1 对决（PK）与全局搜索、全球交易大厅实时时钟及自定义席位/笔记，以及实时 30 日滚动相关性矩阵与三页高管级 PDF 宏观简报导出。",
             highlights: [
                 ChangelogBullet(
                     id: "v106_36_benchmarks",
@@ -105,16 +105,16 @@ public enum MacroPulseChangelog: Sendable {
                     titleEN: "Morning Ritual (60s) & Macro Arcade",
                     titleZH: "60 秒晨间仪式与宏观竞技场",
                     detailEN: "Start every session with a guided 60-second Morning Ritual covering regime posture, key movers, and next catalysts, then sharpen macro intuition in the Arcade via Daily Calls, the 12-Crisis Time Machine, and 8 unlockable discipline medals.",
-                    detailZH: "通过 60 秒引导式晨间仪式快速掌握当日体制象限、核心异动与待公布催化，并在宏观竞技场中挑战每日方向判断、12 场历史危机时光机复盘与 8 枚可解锁纪律勋章。"
+                    detailZH: "通过 60 秒引导式晨间仪式快速掌握当日体制象限、核心异动与待公布催化，并在宏观竞技场中挑战每日方向预判、12 场历史危机时光机复盘与 8 枚可解锁纪律勋章。"
                 ),
                 ChangelogBullet(
                     id: "v106_duel_search",
                     tagEN: "DUEL & SEARCH",
                     tagZH: "对决与搜索",
                     titleEN: "Head-to-Head Asset Duel (PK) & Universal Search",
-                    titleZH: "资产 1v1 捉对厮杀（PK）与全局即时搜索",
-                    detailEN: "Pit any two of the 36 benchmarks side by side with normalized return curves, relative-strength spread, realized volatility, and rolling correlation—and jump instantaneously across assets, desks, ratios, catalysts, and alerts via Universal Search.",
-                    detailZH: "任选 36 项基准中任意两项进行同屏对比，直览归一化收益曲线、相对强弱差、已实现波动率与滚动相关性；全新全局搜索支持跨资产、席位、比值、日历与预警毫秒直达。"
+                    titleZH: "资产 1v1 对决（PK）与全局即时搜索",
+                    detailEN: "Pit any two of the 36 benchmarks side by side with Base-100 normalized curves, relative-strength spread, A/B ratio, and rolling correlation—and jump instantaneously across assets, ratios, quadrants, and quick tools via Universal Search.",
+                    detailZH: "任选 36 项基准中任意两项进行同屏对比，直览归一化收益曲线、相对强弱差、A/B 比值与滚动相关性；全新全局搜索支持跨资产、比值、象限与快捷工具毫秒直达。"
                 ),
                 ChangelogBullet(
                     id: "v106_floor_clock_desks",

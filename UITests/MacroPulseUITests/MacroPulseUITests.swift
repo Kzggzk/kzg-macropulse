@@ -310,7 +310,7 @@ final class MacroPulseUITests: XCTestCase {
         scrollUntilVisible(element: cnyButton, in: app, maxSwipes: 4)
         XCTAssertTrue(cnyButton.waitForExistence(timeout: 5.0), "CNY valuation currency pill should appear on GOLD detail sheet.")
         cnyButton.tap()
-        Thread.sleep(forTimeInterval: 0.80)
+        Thread.sleep(forTimeInterval: 1.0)
         attachScreenshot(app: app, named: "23_v105_currency_gold_cny")
 
         let usdButton = app.buttons["detail_currency_usd"]
@@ -531,7 +531,27 @@ final class MacroPulseUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.65)
         attachScreenshot(app: app, named: "31_v106_asset_duel")
         closeDuel.tap()
-        Thread.sleep(forTimeInterval: 0.45)
+        Thread.sleep(forTimeInterval: 0.55)
+
+        // 33 (v1.06): Brief Studio Full Poster Preview -> Page 3 (Yield Curve & Movers)
+        let briefTab = app.tabBars.buttons["简报"]
+        XCTAssertTrue(briefTab.waitForExistence(timeout: 6.0), "Brief tab should be accessible after closing AssetDuelSheet.")
+        briefTab.tap()
+
+        let previewButton = app.buttons["brief_preview_button"]
+        scrollUntilVisible(element: previewButton, in: app, maxSwipes: 6)
+        XCTAssertTrue(previewButton.waitForExistence(timeout: 6.0), "Full Poster Preview button should appear on Brief tab.")
+        previewButton.tap()
+
+        let closePoster = app.buttons["brief_preview_close"]
+        XCTAssertTrue(closePoster.waitForExistence(timeout: 6.0), "FullPosterPreviewSheet should present cleanly.")
+
+        let page3Button = app.buttons["sheet_brief_page_yieldAndMovers"]
+        XCTAssertTrue(page3Button.waitForExistence(timeout: 6.0), "Page 3 Yield & Movers switcher button should appear in poster preview sheet.")
+        page3Button.tap()
+        Thread.sleep(forTimeInterval: 0.75)
+        attachScreenshot(app: app, named: "33_v106_brief_page3_curve")
+        closePoster.tap()
     }
 
     @MainActor
@@ -729,13 +749,13 @@ final class MacroPulseUITests: XCTestCase {
             let ivoryButton = app.buttons["sheet_poster_theme_editorialIvory"]
             if ivoryButton.waitForExistence(timeout: 4.0) {
                 ivoryButton.tap()
-                Thread.sleep(forTimeInterval: 0.30)
+                Thread.sleep(forTimeInterval: 0.65)
                 attachScreenshot(app: app, named: "\(screenshotPrefix)07_poster_ivory")
             }
             let emeraldButton = app.buttons["sheet_poster_theme_midnightEmerald"]
             if emeraldButton.waitForExistence(timeout: 4.0) {
                 emeraldButton.tap()
-                Thread.sleep(forTimeInterval: 0.30)
+                Thread.sleep(forTimeInterval: 0.65)
                 attachScreenshot(app: app, named: "\(screenshotPrefix)10_poster_emerald")
             }
             let goldButton = app.buttons["sheet_poster_theme_obsidianGold"]

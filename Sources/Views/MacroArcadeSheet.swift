@@ -151,7 +151,7 @@ public struct MacroArcadeSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text(t("Macro Arcade", "宏观道场"))
+                    Text(t("Macro Arcade", "宏观竞技场"))
                         .font(.system(size: 14, weight: .semibold, design: .default))
                         .foregroundStyle(ObsidianTheme.textSecondary)
                 }
@@ -189,7 +189,7 @@ public struct MacroArcadeSheet: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.78)
 
-                Text(t("Macro Arcade", "宏观道场"))
+                Text(t("Macro Arcade", "宏观竞技场"))
                     .font(ObsidianTypography.mastheadTitle)
                     .tracking(-0.35)
                     .foregroundStyle(ObsidianTheme.textPrimary)

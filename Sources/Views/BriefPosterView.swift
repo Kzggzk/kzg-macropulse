@@ -233,9 +233,7 @@ public struct BriefPosterView: View {
                 ) { chosen in
                     guard viewModel.briefPosterPage != chosen else { return }
                     HapticsManager.shared.playSelection()
-                    withAnimation(.easeInOut(duration: 0.20)) {
-                        viewModel.briefPosterPage = chosen
-                    }
+                    viewModel.briefPosterPage = chosen
                 }
 
                 HStack(spacing: 8) {
@@ -263,8 +261,16 @@ public struct BriefPosterView: View {
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .strokeBorder(selected ? ObsidianTheme.champagne : ObsidianTheme.hairline, lineWidth: 0.5)
                             )
+                            .transaction {
+                                $0.animation = nil
+                                $0.disablesAnimations = true
+                            }
                         }
                         .buttonStyle(NoDimPillButtonStyle())
+                        .transaction {
+                            $0.animation = nil
+                            $0.disablesAnimations = true
+                        }
                         .accessibilityLabel(option.title(isChinese: l10n.isChinese))
                         .accessibilityHint(l10n.a11yPosterThemeHint)
                         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -903,8 +909,16 @@ private struct BriefPosterPagePicker: View {
                         RoundedRectangle(cornerRadius: 8.5, style: .continuous)
                             .fill(isSelected ? ObsidianTheme.champagne : Color.clear)
                     )
+                    .transaction {
+                        $0.animation = nil
+                        $0.disablesAnimations = true
+                    }
                 }
                 .buttonStyle(NoDimPillButtonStyle())
+                .transaction {
+                    $0.animation = nil
+                    $0.disablesAnimations = true
+                }
                 .accessibilityLabel(accessibilityTitle(for: page))
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier(identifier(for: page))
@@ -1092,9 +1106,7 @@ private struct FullPosterPreviewSheet: View {
                     ) { chosen in
                         guard viewModel.briefPosterPage != chosen else { return }
                         HapticsManager.shared.playSelection()
-                        withAnimation(.easeInOut(duration: 0.20)) {
-                            viewModel.briefPosterPage = chosen
-                        }
+                        viewModel.briefPosterPage = chosen
                     }
                     .frame(maxWidth: 360)
 
@@ -1124,8 +1136,16 @@ private struct FullPosterPreviewSheet: View {
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                                         .strokeBorder(selected ? ObsidianTheme.champagne : ObsidianTheme.hairline, lineWidth: 0.5)
                                 )
+                                .transaction {
+                                    $0.animation = nil
+                                    $0.disablesAnimations = true
+                                }
                             }
                             .buttonStyle(NoDimPillButtonStyle())
+                            .transaction {
+                                $0.animation = nil
+                                $0.disablesAnimations = true
+                            }
                             .accessibilityLabel(option.title(isChinese: l10n.isChinese))
                             .accessibilityHint(l10n.a11yPosterThemeHint)
                             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -2554,7 +2574,7 @@ public struct MacroBriefYieldMoversCanvas: View {
             ? theme.mutedInk
             : (yieldCurve.spread10Y3MChange30DBps > 0 ? theme.brandAccent : theme.negativeInk)
 
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 3.5) {
             HStack(alignment: .center, spacing: 5) {
                 Text(includeKzgSeal ? "MACROPULSE · KZG DESK" : "MACROPULSE")
                     .font(.system(size: 10.5, weight: .bold, design: .monospaced))
@@ -2643,16 +2663,17 @@ public struct MacroBriefYieldMoversCanvas: View {
                 }
             }
         }
-        .padding(.top, 7)
-        .padding(.bottom, 7)
+        .padding(.top, 6)
+        .padding(.bottom, 6)
     }
 
     private var yieldCurveSection: some View {
         let domain = yDomain
         let midYield = (domain.lower + domain.upper) * 0.5
-        let chartHeight: CGFloat = 64
+        let chartHeight: CGFloat = 60
+        let priorLegendInk = theme.secondaryInk.opacity(theme.isLightPaper ? 0.68 : 0.76)
 
-        return VStack(alignment: .leading, spacing: 5.5) {
+        return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .center, spacing: 6) {
                 Text(t("U.S. TREASURY YIELD CURVE", "美国国债收益率曲线"))
                     .font(.system(size: 7.1, weight: .semibold, design: .monospaced))
@@ -2676,15 +2697,15 @@ public struct MacroBriefYieldMoversCanvas: View {
                     HStack(spacing: 3.5) {
                         HStack(spacing: 1.5) {
                             Capsule(style: .continuous)
-                                .fill(theme.mutedInk)
+                                .fill(priorLegendInk)
                                 .frame(width: 3.5, height: 1.3)
                             Capsule(style: .continuous)
-                                .fill(theme.mutedInk)
+                                .fill(priorLegendInk)
                                 .frame(width: 3.5, height: 1.3)
                         }
                         Text(t("30D AGO", "30日前"))
                             .font(.system(size: 6.4, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(theme.mutedInk)
+                            .foregroundStyle(theme.secondaryInk)
                             .lineLimit(1)
                     }
                 }
@@ -2702,7 +2723,7 @@ public struct MacroBriefYieldMoversCanvas: View {
                     }
                     .font(.system(size: 6.4, weight: .medium, design: .monospaced))
                     .monospacedDigit()
-                    .foregroundStyle(theme.mutedInk)
+                    .foregroundStyle(theme.secondaryInk)
                     .frame(width: 28, height: chartHeight)
 
                     yieldCurveCanvas(domain: domain)
@@ -2716,7 +2737,7 @@ public struct MacroBriefYieldMoversCanvas: View {
                 HStack(alignment: .center, spacing: 6) {
                     Text(t("TENOR", "期限"))
                         .font(.system(size: 5.9, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(theme.mutedInk)
+                        .foregroundStyle(theme.secondaryInk)
                         .frame(width: 28, alignment: .trailing)
 
                     HStack(spacing: 0) {
@@ -2724,7 +2745,7 @@ public struct MacroBriefYieldMoversCanvas: View {
                             VStack(spacing: 1) {
                                 Text(point.label)
                                     .font(.system(size: 7.0, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(theme.mutedInk)
+                                    .foregroundStyle(theme.secondaryInk)
                                 Text(formatYield(point.currentYield))
                                     .font(.system(size: 8.4, weight: .bold, design: .monospaced))
                                     .monospacedDigit()
@@ -2743,7 +2764,7 @@ public struct MacroBriefYieldMoversCanvas: View {
                 }
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 6.5)
+            .padding(.vertical, 6)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(theme.cardBackground)
@@ -2777,7 +2798,7 @@ public struct MacroBriefYieldMoversCanvas: View {
                 )
             }
         }
-        .padding(.vertical, 7.5)
+        .padding(.vertical, 6.5)
     }
 
     /// Synchronous pure SwiftUI Canvas/Path plot for reliable ImageRenderer & PDF output.
@@ -2786,7 +2807,7 @@ public struct MacroBriefYieldMoversCanvas: View {
         let gridInk = theme.isLightPaper
             ? Color(hex: 0x171614).opacity(0.11)
             : Color.white.opacity(0.09)
-        let priorInk = theme.mutedInk.opacity(theme.isLightPaper ? 0.72 : 0.80)
+        let priorInk = theme.secondaryInk.opacity(theme.isLightPaper ? 0.68 : 0.76)
         let accentInk = theme.brandAccent
         let fillTop = theme.brandAccent.opacity(theme.isLightPaper ? 0.14 : 0.19)
         let pinCore = theme.cardBackground
@@ -2921,7 +2942,7 @@ public struct MacroBriefYieldMoversCanvas: View {
             Text(label)
                 .font(.system(size: 6.4, weight: .semibold, design: .monospaced))
                 .tracking(0.4)
-                .foregroundStyle(theme.mutedInk)
+                .foregroundStyle(theme.secondaryInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(value)
@@ -2933,7 +2954,7 @@ public struct MacroBriefYieldMoversCanvas: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 4)
-        .padding(.vertical, 4.5)
+        .padding(.vertical, 4)
         .background(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(theme.panelBackground)
@@ -2948,7 +2969,7 @@ public struct MacroBriefYieldMoversCanvas: View {
         let gainers = Array(movers.gainers.prefix(4))
         let losers = Array(movers.losers.prefix(4))
 
-        return VStack(alignment: .leading, spacing: 5.5) {
+        return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .center, spacing: 6) {
                 Text(t(
                     "TOP 1D MOVERS (\(snapshot.totalCount) BENCH)",
@@ -2998,14 +3019,14 @@ public struct MacroBriefYieldMoversCanvas: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .padding(.top, 7.5)
-        .padding(.bottom, 4)
+        .padding(.top, 6.5)
+        .padding(.bottom, 3)
     }
 
     private func moverColumn(title: String, items: [RankedMover], isGainer: Bool) -> some View {
         let accent = isGainer ? theme.positiveInk : theme.negativeInk
 
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 3.5) {
             HStack(spacing: 4) {
                 Circle()
                     .fill(accent)
@@ -3067,7 +3088,7 @@ public struct MacroBriefYieldMoversCanvas: View {
                                     .minimumScaleFactor(0.72)
                             }
                         }
-                        .padding(.vertical, 2.8)
+                        .padding(.vertical, 2.3)
                     }
                 }
             }

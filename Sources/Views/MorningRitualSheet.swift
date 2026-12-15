@@ -416,12 +416,12 @@ public struct MorningRitualSheet: View {
                         Text(t("Prev", "上一页"))
                             .font(.system(size: 13, weight: .semibold, design: .default))
                     }
-                    .foregroundStyle(isFirst ? ObsidianTheme.textMuted : ObsidianTheme.textPrimary)
+                    .foregroundStyle(isFirst ? ObsidianTheme.textSecondary.opacity(0.68) : ObsidianTheme.textPrimary)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 13)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(ObsidianTheme.anodizedSlate)
+                            .fill(ObsidianTheme.anodizedSlate.opacity(isFirst ? 0.72 : 1.0))
                     )
                     .overlay(
                         Capsule(style: .continuous)
@@ -430,7 +430,6 @@ public struct MorningRitualSheet: View {
                 }
                 .buttonStyle(NoDimPillButtonStyle())
                 .disabled(isFirst)
-                .opacity(isFirst ? 0.45 : 1.0)
                 .accessibilityIdentifier("ritual_prev_button")
 
                 if isLast {

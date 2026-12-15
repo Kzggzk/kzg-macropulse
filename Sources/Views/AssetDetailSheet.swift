@@ -720,6 +720,7 @@ public struct AssetDetailSheet: View {
                 let gramCaption = conversion.gramCaption(isChinese: l10n.isChinese)
 
                 HairlineDivider()
+                    .transition(.identity)
 
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2.5) {
@@ -774,7 +775,7 @@ public struct AssetDetailSheet: View {
                         .accessibilityIdentifier("detail_currency_gram_badge")
                     }
                 }
-                .transition(.opacity)
+                .transition(.identity)
             }
         }
         .padding(.horizontal, 12)
@@ -793,6 +794,7 @@ public struct AssetDetailSheet: View {
                 )
         )
         .padding(.top, 4)
+        .transaction { $0.animation = nil }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("detail_currency_bar")
     }
@@ -827,6 +829,7 @@ public struct AssetDetailSheet: View {
             Capsule(style: .continuous)
                 .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
         )
+        .transaction { $0.animation = nil }
     }
 
     // MARK: - Multi-Timeframe Interactive Chart + 20D EMA + ±1σ Volatility Envelope
@@ -989,9 +992,7 @@ public struct AssetDetailSheet: View {
 
         return Button {
             HapticsManager.shared.playSelection()
-            withAnimation(ObsidianTheme.horologySpring) {
-                isReturnMode.toggle()
-            }
+            isReturnMode.toggle()
         } label: {
             HStack(spacing: 2) {
                 Text(priceLabel)
@@ -1024,6 +1025,7 @@ public struct AssetDetailSheet: View {
             )
         }
         .buttonStyle(NoDimPillButtonStyle())
+        .transaction { $0.animation = nil }
         .accessibilityLabel(t("Toggle price and cumulative return mode", "切换价格与累计涨跌幅模式"))
         .accessibilityValue(
             isReturnMode
@@ -1190,6 +1192,7 @@ public struct AssetDetailSheet: View {
                         .minimumScaleFactor(0.84)
                 }
             }
+            .transaction { $0.animation = nil }
 
             if activeHistory.count >= 2 {
                 Chart {
@@ -1289,12 +1292,15 @@ public struct AssetDetailSheet: View {
                         .annotation(
                             position: .top,
                             alignment: annotationAlignment(for: high.index, total: activeHistory.count),
-                            spacing: 4
+                            spacing: 4,
+                            overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
                         ) {
                             Text("H \(formattedChartReadout(rawClose: high.point.close))")
                                 .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                                 .monospacedDigit()
                                 .foregroundStyle(ObsidianTheme.emerald)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1.5)
                                 .background(ObsidianTheme.milledGraphite.opacity(0.92), in: Capsule(style: .continuous))
@@ -1313,12 +1319,15 @@ public struct AssetDetailSheet: View {
                         .annotation(
                             position: .bottom,
                             alignment: annotationAlignment(for: low.index, total: activeHistory.count),
-                            spacing: 4
+                            spacing: 4,
+                            overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
                         ) {
                             Text("L \(formattedChartReadout(rawClose: low.point.close))")
                                 .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                                 .monospacedDigit()
                                 .foregroundStyle(ObsidianTheme.crimson)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1.5)
                                 .background(ObsidianTheme.milledGraphite.opacity(0.92), in: Capsule(style: .continuous))
@@ -1390,6 +1399,9 @@ public struct AssetDetailSheet: View {
                     }
                 }
                 .padding(.trailing, 4)
+                .id("\(asset.rawValue)_\(viewModel.preferredCurrency.rawValue)_\(isReturnMode)")
+                .transition(.identity)
+                .transaction { $0.animation = nil }
                 .frame(height: 224)
                 .accessibilityIdentifier("asset_detail_chart")
             } else {
@@ -1428,19 +1440,26 @@ public struct AssetDetailSheet: View {
 
             HairlineDivider()
 
-            HStack {
+            HStack(spacing: 8) {
                 Text(isSeriesLive ? l10n.timeframeLiveTag : l10n.timeframeOfflineTag)
                     .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
                     .tracking(0.6)
                     .foregroundStyle(isSeriesLive ? ObsidianTheme.emerald : ObsidianTheme.textMuted)
-                Spacer()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 4)
                 Text(
                     "\(activeHistory.count) pts · \(selectedTimeframe.yahooRange)/\(selectedTimeframe.yahooInterval)"
                         + (isCurrencyConvertedChart ? " · \(viewModel.preferredCurrency.code)" : "")
                 )
-                    .font(.system(size: 8.5, weight: .regular, design: .monospaced))
-                    .foregroundStyle(ObsidianTheme.textMuted)
+                .font(.system(size: 8.5, weight: .regular, design: .monospaced))
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .contentTransition(.identity)
             }
+            .padding(.horizontal, 2)
+            .transaction { $0.animation = nil }
         }
         .obsidianCard(padding: 16, cornerRadius: 22, background: ObsidianTheme.milledGraphite)
     }

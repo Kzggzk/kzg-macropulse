@@ -352,10 +352,10 @@ public enum ScenarioComparisonEngine: Sendable {
         let leadZH: String
         if portfolioDelta > 0.05 {
             leadEN = "\(optionB.titleEN) improves mix impact by \(deltaPct) vs \(optionA.titleEN) (\(regimeTransitionEN))."
-            leadZH = "相比\(optionA.titleZH)，\(optionB.titleZH)使组合表现改善 \(deltaPct)（\(regimeTransitionZH)）。"
+            leadZH = "相比 \(optionA.titleZH)，\(optionB.titleZH)使组合表现改善 \(deltaPct)（\(regimeTransitionZH)）。"
         } else if portfolioDelta < -0.05 {
             leadEN = "\(optionB.titleEN) deepens mix drag by \(deltaPct) vs \(optionA.titleEN) (\(regimeTransitionEN))."
-            leadZH = "相比\(optionA.titleZH)，\(optionB.titleZH)使组合回撤加深 \(deltaPct)（\(regimeTransitionZH)）。"
+            leadZH = "相比 \(optionA.titleZH)，\(optionB.titleZH)使组合回撤加深 \(deltaPct)（\(regimeTransitionZH)）。"
         } else {
             leadEN = "\(optionB.titleEN) vs \(optionA.titleEN) yields balanced net mix impact (\(regimeTransitionEN))."
             leadZH = "\(optionB.titleZH)与\(optionA.titleZH)的组合净冲击接近（\(regimeTransitionZH)）。"

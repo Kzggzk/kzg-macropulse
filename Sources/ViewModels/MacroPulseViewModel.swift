@@ -892,9 +892,7 @@ public final class MacroPulseViewModel: ObservableObject {
     public func selectPosterTheme(_ theme: PosterTheme) {
         guard posterTheme != theme else { return }
         HapticsManager.shared.playSelection()
-        withAnimation(.easeInOut(duration: 0.20)) {
-            posterTheme = theme
-        }
+        posterTheme = theme
     }
 
     public func selectCorrelation(row: MacroAssetID, col: MacroAssetID) {
@@ -1044,9 +1042,7 @@ public final class MacroPulseViewModel: ObservableObject {
     public func selectPreferredCurrency(_ currency: DisplayCurrency) {
         guard preferredCurrency != currency else { return }
         HapticsManager.shared.playSelection()
-        withAnimation(ObsidianMotion.numericRoll) {
-            preferredCurrency = currency
-        }
+        preferredCurrency = currency
     }
 
     public func setMaxDrawdownBudget(_ percent: Double) {

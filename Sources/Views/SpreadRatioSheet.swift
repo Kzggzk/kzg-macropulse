@@ -74,7 +74,7 @@ public struct SpreadRatioSheet: View {
                         .foregroundStyle(ObsidianTheme.textSecondary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(t("Close", "关闭")) {
+                    Button(t("Done", "完成")) {
                         dismiss()
                     }
                     .font(.system(.subheadline, design: .default).weight(.semibold))
@@ -399,6 +399,7 @@ public struct SpreadRatioSheet: View {
         let lineAccent = analysis.isPositiveChange ? ObsidianTheme.emerald : ObsidianTheme.crimson
         let gridColor = ObsidianTheme.textPrimary.opacity(isLight ? 0.09 : 0.07)
         let domain = chartYDomain(for: analysis)
+        let tickDates = xAxisDates(for: series)
         let latestEMA = inspected?.ema20 ?? series.last?.ema20
 
         return VStack(alignment: .leading, spacing: 12) {
@@ -495,12 +496,18 @@ public struct SpreadRatioSheet: View {
                 .chartXSelection(value: $selectedDate)
                 .chartLegend(.hidden)
                 .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+                    AxisMarks(position: .bottom, values: tickDates) { value in
                         AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                             .foregroundStyle(gridColor)
-                        AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-                            .font(ObsidianTypography.chartAxis)
-                            .foregroundStyle(ObsidianTheme.textMuted)
+                        if let date = value.as(Date.self) {
+                            AxisValueLabel(centered: false, anchor: .top, collisionResolution: .greedy) {
+                                Text(date, format: xAxisFormat)
+                                    .font(ObsidianTypography.chartAxis)
+                                    .foregroundStyle(ObsidianTheme.textMuted)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                        }
                     }
                 }
                 .chartYAxis {
@@ -517,6 +524,7 @@ public struct SpreadRatioSheet: View {
                         }
                     }
                 }
+                .padding(.trailing, 4)
                 .frame(height: isRegularWidth ? 264 : 224)
                 .accessibilityIdentifier("spread_ratio_chart")
             } else {
@@ -791,6 +799,46 @@ public struct SpreadRatioSheet: View {
         }
         let span = max(maxV - minV, max(abs(analysis.currentValue) * 0.02, 0.0001))
         return (minV - span * 0.16)...(maxV + span * 0.16)
+    }
+
+    private var xAxisFormat: Date.FormatStyle {
+        let locale = Locale(identifier: isChinese ? "zh_Hans" : "en_US")
+        return Date.FormatStyle(locale: locale).month(.abbreviated).day()
+    }
+
+    /// Returns 3 well-spaced strictly interior tick dates (or 2 for tiny series) so centered
+    /// X-axis labels never collide with the trailing Y-axis or truncate to `"De..."`.
+    private func xAxisDates(for series: [RatioDataPoint]) -> [Date] {
+        let pts = series.sorted { $0.date < $1.date }
+        guard let first = pts.first else { return [] }
+        guard let last = pts.last, pts.count >= 2 else { return [first.date] }
+        let firstTS = first.date.timeIntervalSince1970
+        let span = last.date.timeIntervalSince1970 - firstTS
+        guard span > 0 else { return [first.date] }
+
+        let fractions: [Double] = pts.count >= 6 ? [0.14, 0.48, 0.82] : [0.16, 0.82]
+        var seen = Set<TimeInterval>()
+        var result: [Date] = []
+        result.reserveCapacity(fractions.count)
+        for frac in fractions {
+            let target = firstTS + span * frac
+            let chosen: TimeInterval
+            if let nearest = pts.min(by: {
+                abs($0.date.timeIntervalSince1970 - target) < abs($1.date.timeIntervalSince1970 - target)
+            }) {
+                let nearestTS = nearest.date.timeIntervalSince1970
+                let norm = (nearestTS - firstTS) / span
+                chosen = (norm >= 0.08 && norm <= 0.86 && abs(norm - frac) <= 0.08)
+                    ? nearestTS
+                    : target
+            } else {
+                chosen = target
+            }
+            if seen.insert(chosen).inserted {
+                result.append(Date(timeIntervalSince1970: chosen))
+            }
+        }
+        return result.sorted()
     }
 
     private func zScoreColor(_ z: Double) -> Color {

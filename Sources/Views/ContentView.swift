@@ -50,6 +50,24 @@ public struct ContentView: View {
                 .toolbarBackground(.visible, for: .tabBar)
         }
         .tint(ObsidianTheme.champagne)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear
+                .frame(height: 1)
+                .background(
+                    LinearGradient(
+                        stops: [
+                            .init(color: ObsidianTheme.bgDeep, location: 0.0),
+                            .init(color: ObsidianTheme.bgDeep.opacity(0.94), location: 0.78),
+                            .init(color: ObsidianTheme.bgDeep.opacity(0.0), location: 1.0)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    ignoresSafeAreaEdges: .top
+                )
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .preferredColorScheme(viewModel.preferredColorScheme)
         .sheet(item: $viewModel.selectedAsset) { asset in
             AssetDetailSheet(asset: asset, viewModel: viewModel)

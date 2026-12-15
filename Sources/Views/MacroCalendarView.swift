@@ -342,6 +342,7 @@ public struct MacroCalendarView: View {
             }
             .padding(.vertical, 1)
         }
+        .scrollClipDisabled(horizontalSizeClass != .regular)
     }
 
     private var timezoneFilterStrip: some View {
@@ -403,6 +404,7 @@ public struct MacroCalendarView: View {
             }
             .padding(.vertical, 1)
         }
+        .scrollClipDisabled(horizontalSizeClass != .regular)
     }
 
     private func categoryChip(title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {

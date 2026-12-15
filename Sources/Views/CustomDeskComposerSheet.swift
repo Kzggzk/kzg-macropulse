@@ -119,7 +119,7 @@ public struct CustomDeskComposerSheet: View {
                         .foregroundStyle(ObsidianTheme.textSecondary)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(t("Close", "关闭")) {
+                    Button(t("Done", "完成")) {
                         dismiss()
                     }
                     .font(.system(.subheadline, design: .default).weight(.semibold))

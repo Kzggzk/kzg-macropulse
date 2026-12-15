@@ -6766,6 +6766,36 @@ final class MacroPulseTests: XCTestCase {
         XCTAssertEqual(slides[2].headlineEN, "Awaiting Session Tape")
     }
 
+    func testV106MorningRitualSlideOnePolishesSpacingAndDeduplicatesVIX() throws {
+        let snapshots = [SnapshotStore.baselineSnapshot()] + makeQuadrantSnapshots().map(\.1)
+        for snapshot in snapshots {
+            let assessment = RegimeEngine.evaluate(snapshot: snapshot)
+            let slides = MorningRitualEngine.buildDeck(
+                snapshot: snapshot,
+                assessment: assessment,
+                nextEventTitleEN: nil,
+                nextEventTitleZH: nil,
+                nextEventCountdown: nil,
+                streak: 1,
+                isChinese: true
+            )
+            let slide1 = try XCTUnwrap(slides.first)
+            XCTAssertFalse(slide1.bodyZH.contains("， "), "Slide 1 ZH must not contain a space after full-width comma: \(slide1.bodyZH)")
+            XCTAssertFalse(slide1.bodyZH.contains("  "), "Slide 1 ZH must not contain repeated ASCII spaces: \(slide1.bodyZH)")
+            XCTAssertFalse(slide1.bodyEN.contains("  "), "Slide 1 EN must not contain repeated ASCII spaces: \(slide1.bodyEN)")
+            XCTAssertLessThanOrEqual(
+                slide1.bodyZH.components(separatedBy: "VIX").count - 1,
+                1,
+                "Slide 1 ZH must not duplicate VIX: \(slide1.bodyZH)"
+            )
+            XCTAssertLessThanOrEqual(
+                slide1.bodyEN.components(separatedBy: "VIX").count - 1,
+                1,
+                "Slide 1 EN must not duplicate VIX: \(slide1.bodyEN)"
+            )
+        }
+    }
+
     // MARK: - AssetDuelEngine Tests
 
     func testV106AssetDuelSixFeaturedPairsDistinct() throws {

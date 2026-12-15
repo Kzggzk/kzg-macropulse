@@ -105,8 +105,8 @@ public enum MorningRitualEngine: Sendable {
 
         let lensEN = assessment.kzgLensEN.trimmingCharacters(in: .whitespacesAndNewlines)
         let lensZH = assessment.kzgLensZH.trimmingCharacters(in: .whitespacesAndNewlines)
-        let bodyEN = lensEN.isEmpty ? assessment.regime.descriptionEN : lensEN
-        let bodyZH = lensZH.isEmpty ? assessment.regime.descriptionZH : lensZH
+        let bodyEN = polishRegimeLensEN(lensEN.isEmpty ? assessment.regime.descriptionEN : lensEN)
+        let bodyZH = polishRegimeLensZH(lensZH.isEmpty ? assessment.regime.descriptionZH : lensZH)
 
         let accent: String
         switch assessment.regime {
@@ -169,7 +169,8 @@ public enum MorningRitualEngine: Sendable {
         let us10yDelta = us10yQuote.map { MacroFormatting.primaryDelta(for: $0) } ?? "0.0 bps"
         let dxyDelta = dxyQuote.map { MacroFormatting.signedPercent($0.change1DPercent, decimals: 2) } ?? "0.00%"
         let spreadBps = (us10y - us3m) * 100.0
-        let spreadText = MacroFormatting.signedBps(spreadBps, decimals: 0)
+        let normalizedSpreadBps = abs(spreadBps) < 0.5 ? 0.0 : spreadBps
+        let spreadText = normalizeWhitespaceAndBpsEN(MacroFormatting.signedBps(normalizedSpreadBps, decimals: 0))
         let us10yText = MacroFormatting.price(us10y, asset: .us10y)
         let dxyText = MacroFormatting.price(dxy, asset: .dxy)
         let vixText = MacroFormatting.price(vix, asset: .vix)
@@ -309,8 +310,16 @@ public enum MorningRitualEngine: Sendable {
             headlineZH = "\(leaderTicker) 领涨 · \(laggardTicker) 承压"
         }
 
-        let bodyEN = "Across \(total) price benchmarks, \(leader.asset.compactNameEN) moved \(leaderPct) while \(laggard.asset.compactNameEN) moved \(laggardPct). Session breadth stands at \(advancing) advancing versus \(declining) declining."
-        let bodyZH = "在 \(total) 项价格基准中，\(leader.asset.compactNameZH) 日内变动 \(leaderPct)，\(laggard.asset.compactNameZH) 变动 \(laggardPct)。当前盘面广度为 \(advancing) 项上涨、\(declining) 项回落。"
+        let bodyEN: String
+        let bodyZH: String
+        if leader.asset == laggard.asset {
+            let unitEN = total == 1 ? "benchmark" : "benchmarks"
+            bodyEN = "Across \(total) price \(unitEN), \(leader.asset.compactNameEN) moved \(leaderPct). Session breadth stands at \(advancing) advancing versus \(declining) declining."
+            bodyZH = "当前样本包含 \(total) 项价格基准，\(leader.asset.compactNameZH) 日内变动 \(leaderPct)。盘面广度为 \(advancing) 项上涨、\(declining) 项回落。"
+        } else {
+            bodyEN = "Across \(total) price benchmarks, \(leader.asset.compactNameEN) moved \(leaderPct) while \(laggard.asset.compactNameEN) moved \(laggardPct). Session breadth stands at \(advancing) advancing versus \(declining) declining."
+            bodyZH = "在 \(total) 项价格基准中，\(leader.asset.compactNameZH) 日内变动 \(leaderPct)，\(laggard.asset.compactNameZH) 变动 \(laggardPct)。当前盘面广度为 \(advancing) 项上涨、\(declining) 项回落。"
+        }
 
         let highlights: [String]
         if isChinese {
@@ -381,8 +390,8 @@ public enum MorningRitualEngine: Sendable {
                 metricValue: topSignal.metricTag.isEmpty ? severityEN : topSignal.metricTag,
                 metricCaptionEN: "\(topSignal.primaryAsset.shortTicker) VS \(topSignal.secondaryAsset.shortTicker) · \(severityEN)",
                 metricCaptionZH: "\(topSignal.primaryAsset.shortTicker) 对 \(topSignal.secondaryAsset.shortTicker) · \(severityZH)",
-                bodyEN: topSignal.detailEN,
-                bodyZH: topSignal.detailZH,
+                bodyEN: normalizeWhitespaceAndBpsEN(topSignal.detailEN),
+                bodyZH: normalizeWhitespaceAndBpsZH(topSignal.detailZH),
                 accentTag: accent,
                 highlights: [topSignal.code, primaryTag, secondaryTag]
             )
@@ -471,10 +480,10 @@ public enum MorningRitualEngine: Sendable {
         let bodyZH: String
         if hasEvent {
             bodyEN = "Next on the verified macro docket: \(titleEN). Inside \(assessment.regime.titleEN), log today's briefing check-in for +25 XP and optionally record an educational directional thesis in Macro Arcade."
-            bodyZH = "下一项重点宏观日程为 \(titleZH)。在当前「\(assessment.regime.titleZH)」象限下，完成今日晨间打卡可获 +25 XP，并可前往宏观演练场记录一条学习型方向预判。"
+            bodyZH = "下一项重点宏观日程为 \(titleZH)。在当前「\(assessment.regime.titleZH)」象限下，完成今日晨间打卡可获 +25 XP，并可前往宏观竞技场记录一条学习型方向预判。"
         } else {
             bodyEN = "No scheduled tier-one macro release is queued right now. Inside \(assessment.regime.titleEN), complete today's check-in for +25 XP to keep your study streak active and review Macro Arcade."
-            bodyZH = "当前暂无即将公布的一线宏观日程。在「\(assessment.regime.titleZH)」象限下，完成今日打卡可获 +25 XP 以延续学习节律，也可前往宏观演练场复习历史周期。"
+            bodyZH = "当前暂无即将公布的一线宏观日程。在「\(assessment.regime.titleZH)」象限下，完成今日打卡可获 +25 XP 以延续学习节律，也可前往宏观竞技场复习历史周期。"
         }
 
         let highlights: [String]
@@ -527,5 +536,78 @@ public enum MorningRitualEngine: Sendable {
             return asset.shortTicker
         }
         return "\(asset.shortTicker) \(MacroFormatting.primaryDelta(for: quote))"
+    }
+
+    private static func polishRegimeLensEN(_ raw: String) -> String {
+        var text = normalizeWhitespaceAndBpsEN(raw)
+        if hasDuplicateVIX(in: text) {
+            let vixDriver = "VIX\\s+hedging\\s+at\\s+[0-9]+(?:\\.[0-9]+)?"
+            text = replacingRegex(in: text, pattern: ";\\s*led\\s+by\\s+" + vixDriver + ",\\s*", with: "; ")
+            if let first = text.range(of: "VIX"),
+               text.range(of: "VIX", range: first.upperBound..<text.endIndex) != nil {
+                text = text.replacingOccurrences(
+                    of: vixDriver,
+                    with: "hedging demand",
+                    options: .regularExpression,
+                    range: first.upperBound..<text.endIndex
+                )
+            }
+        }
+        return normalizeWhitespaceAndBpsEN(text)
+    }
+
+    private static func polishRegimeLensZH(_ raw: String) -> String {
+        var text = normalizeWhitespaceAndBpsZH(raw)
+        if hasDuplicateVIX(in: text) {
+            let vixDriver = "VIX\\s*波动率\\s*[0-9]+(?:\\.[0-9]+)?"
+            text = replacingRegex(in: text, pattern: "，\\s*在\\s*" + vixDriver + "\\s*主导下", with: "，整体")
+            text = replacingRegex(in: text, pattern: "，\\s*" + vixDriver + "\\s*收紧", with: "，持续收紧")
+            text = replacingRegex(in: text, pattern: "，\\s*" + vixDriver + "\\s*凸显", with: "，凸显")
+            text = replacingRegex(in: text, pattern: "，\\s*" + vixDriver + "\\s*牵引", with: "，持续牵引")
+            if let first = text.range(of: "VIX"),
+               text.range(of: "VIX", range: first.upperBound..<text.endIndex) != nil {
+                text = text.replacingOccurrences(
+                    of: vixDriver,
+                    with: "隐含波动率",
+                    options: .regularExpression,
+                    range: first.upperBound..<text.endIndex
+                )
+            }
+        }
+        text = padCjkBoundaries(text)
+        return normalizeWhitespaceAndBpsZH(text)
+    }
+
+    private static func hasDuplicateVIX(in text: String) -> Bool {
+        guard let first = text.range(of: "VIX") else { return false }
+        return text.range(of: "VIX", range: first.upperBound..<text.endIndex) != nil
+    }
+
+    private static func normalizeWhitespaceAndBpsEN(_ raw: String) -> String {
+        var text = raw
+        text = replacingRegex(in: text, pattern: "(^|[^0-9])[+-](0(?:\\.0+)?\\s+bps)", with: "$1$2")
+        text = replacingRegex(in: text, pattern: "[ \\t]+([,.;:])", with: "$1")
+        text = replacingRegex(in: text, pattern: "[ \\t]{2,}", with: " ")
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func normalizeWhitespaceAndBpsZH(_ raw: String) -> String {
+        var text = raw
+        text = replacingRegex(in: text, pattern: "(^|[^0-9])[+-](0(?:\\.0+)?\\s+bps)", with: "$1$2")
+        text = replacingRegex(in: text, pattern: "([，。、；：])\\s+", with: "$1")
+        text = replacingRegex(in: text, pattern: "[ \\t]+([，。、；：])", with: "$1")
+        text = replacingRegex(in: text, pattern: "[ \\t]{2,}", with: " ")
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func padCjkBoundaries(_ raw: String) -> String {
+        var text = raw
+        text = replacingRegex(in: text, pattern: "([0-9%A-Za-z])(\\p{Han})", with: "$1 $2")
+        text = replacingRegex(in: text, pattern: "(\\p{Han})([0-9A-Za-z¥$])", with: "$1 $2")
+        return text
+    }
+
+    private static func replacingRegex(in text: String, pattern: String, with replacement: String) -> String {
+        text.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
     }
 }

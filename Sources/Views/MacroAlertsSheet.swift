@@ -238,7 +238,7 @@ public struct MacroAlertsSheet: View {
             snapshot: viewModel.snapshot,
             assessment: viewModel.assessment
         )
-        return "\(metricCompactTitle(metric)) · \(metric.formatValue(value))"
+        return "\(metricCompactTitle(metric)) · \(formattedMetricDisplay(value, for: metric))"
     }
 
     private var addRuleComposerCard: some View {
@@ -251,7 +251,7 @@ public struct MacroAlertsSheet: View {
                         .tracking(0.85)
                         .foregroundStyle(ObsidianTheme.textMuted)
                     Spacer(minLength: 4)
-                    Text("\(l10n.alertsCurrentValueLabel): \(selectedMetric.formatValue(currentSelectedMetricValue))")
+                    Text("\(l10n.alertsCurrentValueLabel): \(formattedMetricDisplay(currentSelectedMetricValue, for: selectedMetric))")
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.champagne)
@@ -374,7 +374,7 @@ public struct MacroAlertsSheet: View {
                         .tracking(0.85)
                         .foregroundStyle(ObsidianTheme.textMuted)
                     Spacer()
-                    Text("\(selectedDirection.symbol) \(selectedMetric.formatValue(resolvedThreshold))")
+                    Text("\(selectedDirection.symbol) \(formattedMetricDisplay(resolvedThreshold, for: selectedMetric))")
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.textPrimary)
@@ -653,7 +653,7 @@ public struct MacroAlertsSheet: View {
                         .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                         .tracking(0.55)
                         .foregroundStyle(ObsidianTheme.textMuted)
-                    Text(evaluation.formattedCurrent)
+                    Text(sanitizedAlertDisplay(evaluation.formattedCurrent, metric: evaluation.rule.metric, value: evaluation.currentValue))
                         .font(.system(size: 15, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(isTriggered ? ObsidianTheme.crimson : ObsidianTheme.textPrimary)
@@ -670,7 +670,7 @@ public struct MacroAlertsSheet: View {
                         .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                         .tracking(0.55)
                         .foregroundStyle(ObsidianTheme.textMuted)
-                    Text("\(evaluation.rule.direction.symbol) \(evaluation.formattedThreshold)")
+                    Text("\(evaluation.rule.direction.symbol) \(sanitizedAlertDisplay(evaluation.formattedThreshold, metric: evaluation.rule.metric, value: evaluation.rule.threshold))")
                         .font(.system(size: 14, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(isEnabled ? ObsidianTheme.champagne : ObsidianTheme.textSecondary)
@@ -807,6 +807,19 @@ public struct MacroAlertsSheet: View {
             }
         }
         return scale
+    }
+
+    private func formattedMetricDisplay(_ value: Double, for metric: MacroAlertMetric) -> String {
+        sanitizedAlertDisplay(metric.formatValue(value), metric: metric, value: value)
+    }
+
+    private func sanitizedAlertDisplay(_ raw: String, metric: MacroAlertMetric, value: Double) -> String {
+        if (metric == .yieldCurve10Y3M && value.isFinite && abs(value) < 0.5)
+            || raw == "+0 bps"
+            || raw == "-0 bps" {
+            return "0 bps"
+        }
+        return raw
     }
 
     private func formatEditableNumber(_ value: Double, step: Double) -> String {

@@ -360,6 +360,7 @@ public struct StressLabView: View {
                     }
                     .padding(.vertical, 1)
                 }
+                .modifier(CardInsetHorizontalScrollModifier(cardPadding: 16, fadeWidth: 12))
             }
 
             HairlineDivider()
@@ -392,6 +393,7 @@ public struct StressLabView: View {
                     }
                     .padding(.vertical, 1)
                 }
+                .modifier(CardInsetHorizontalScrollModifier(cardPadding: 16, fadeWidth: 12))
             }
         }
         .obsidianCard(padding: 16, cornerRadius: 20, background: ObsidianTheme.milledGraphite)
@@ -663,7 +665,8 @@ public struct StressLabView: View {
             stressCategoryFilterBar(
                 selected: $compareCategoryFilter,
                 totalCount: allDeltas.count,
-                idPrefix: "compare_cat_"
+                idPrefix: "compare_cat_",
+                cardPadding: 16
             )
 
             // Compact Color Legend + Column Headers
@@ -860,6 +863,19 @@ public struct StressLabView: View {
                 }
                 .padding(.vertical, 2)
             }
+            .contentMargins(.trailing, horizontalSizeClass == .regular ? 14 : 0, for: .scrollContent)
+            .scrollClipDisabled(horizontalSizeClass != .regular)
+            .overlay(alignment: .trailing) {
+                if horizontalSizeClass == .regular {
+                    LinearGradient(
+                        colors: [ObsidianTheme.bgDeep.opacity(0), ObsidianTheme.bgDeep],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 14)
+                    .allowsHitTesting(false)
+                }
+            }
         }
     }
 
@@ -928,6 +944,19 @@ public struct StressLabView: View {
                 }
                 .padding(.vertical, 2)
             }
+            .contentMargins(.trailing, horizontalSizeClass == .regular ? 14 : 0, for: .scrollContent)
+            .scrollClipDisabled(horizontalSizeClass != .regular)
+            .overlay(alignment: .trailing) {
+                if horizontalSizeClass == .regular {
+                    LinearGradient(
+                        colors: [ObsidianTheme.bgDeep.opacity(0), ObsidianTheme.bgDeep],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 14)
+                    .allowsHitTesting(false)
+                }
+            }
         }
     }
 
@@ -991,6 +1020,20 @@ public struct StressLabView: View {
                                 .strokeBorder(isSelected ? ObsidianTheme.champagne : ObsidianTheme.hairline, lineWidth: isSelected ? 0.75 : 0.5)
                         )
                     }
+                }
+                .padding(.vertical, 1)
+            }
+            .contentMargins(.trailing, horizontalSizeClass == .regular ? 14 : 0, for: .scrollContent)
+            .scrollClipDisabled(horizontalSizeClass != .regular)
+            .overlay(alignment: .trailing) {
+                if horizontalSizeClass == .regular {
+                    LinearGradient(
+                        colors: [ObsidianTheme.bgDeep.opacity(0), ObsidianTheme.bgDeep],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 14)
+                    .allowsHitTesting(false)
                 }
             }
         }
@@ -1534,6 +1577,7 @@ public struct StressLabView: View {
                         }
                         .padding(.vertical, 1)
                     }
+                    .modifier(CardInsetHorizontalScrollModifier(cardPadding: 18, fadeWidth: 12))
                 }
             }
 
@@ -1850,6 +1894,7 @@ public struct StressLabView: View {
                     }
                     .padding(.vertical, 1)
                 }
+                .modifier(CardInsetHorizontalScrollModifier(cardPadding: 12, fadeWidth: 8))
             }
         }
         .padding(12)
@@ -2019,7 +2064,8 @@ public struct StressLabView: View {
     private func stressCategoryFilterBar(
         selected: Binding<AssetCategory?>,
         totalCount: Int,
-        idPrefix: String
+        idPrefix: String,
+        cardPadding: CGFloat = 16
     ) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
@@ -2049,6 +2095,7 @@ public struct StressLabView: View {
             }
             .padding(.vertical, 1)
         }
+        .modifier(CardInsetHorizontalScrollModifier(cardPadding: cardPadding, fadeWidth: 12))
     }
 
     private func stressCategoryChip(
@@ -2112,7 +2159,8 @@ public struct StressLabView: View {
             stressCategoryFilterBar(
                 selected: $impulseCategoryFilter,
                 totalCount: allSorted.count,
-                idPrefix: "stress_impulse_cat_"
+                idPrefix: "stress_impulse_cat_",
+                cardPadding: 18
             )
 
             if let headline = sim.impactHeadline(isChinese: l10n.isChinese) {
@@ -2471,6 +2519,7 @@ public struct StressLabView: View {
                 }
                 .padding(.vertical, 1)
             }
+            .modifier(CardInsetHorizontalScrollModifier(cardPadding: 18, fadeWidth: 12))
         }
     }
 
@@ -3059,5 +3108,38 @@ private struct ShockFaderRow: View {
             }
             .frame(height: 12)
         }
+    }
+}
+
+/// Extends an inside-card horizontal `ScrollView` to 1pt inside the enclosing card's hairline border
+/// while preserving aligned resting content margins and softly fading overflowing edges in alpha.
+private struct CardInsetHorizontalScrollModifier: ViewModifier {
+    let cardPadding: CGFloat
+    let fadeWidth: CGFloat
+
+    func body(content: Content) -> some View {
+        let inset = max(cardPadding - 1, 0)
+        let fade = min(fadeWidth, max(inset - 3, 0))
+        content
+            .contentMargins(.horizontal, inset, for: .scrollContent)
+            .clipped()
+            .mask {
+                HStack(spacing: 0) {
+                    LinearGradient(
+                        colors: [Color.white.opacity(0), Color.white],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: fade)
+                    Color.white
+                    LinearGradient(
+                        colors: [Color.white, Color.white.opacity(0)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: fade)
+                }
+            }
+            .padding(.horizontal, -inset)
     }
 }

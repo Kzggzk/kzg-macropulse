@@ -84,6 +84,46 @@ public struct AssetDuelSheet: View {
         return (minV - span * 0.16)...(maxV + span * 0.16)
     }
 
+    private var xAxisFormat: Date.FormatStyle {
+        let locale = Locale(identifier: isChinese ? "zh_Hans" : "en_US")
+        return Date.FormatStyle(locale: locale).month(.abbreviated).day()
+    }
+
+    /// Returns 3 well-spaced strictly interior tick dates (or 2 for tiny series) so centered
+    /// X-axis labels never collide with the trailing Y-axis or truncate to `"De..."`.
+    private func xAxisDates(for points: [AssetDuelPoint]) -> [Date] {
+        let pts = points.sorted { $0.date < $1.date }
+        guard let first = pts.first else { return [] }
+        guard let last = pts.last, pts.count >= 2 else { return [first.date] }
+        let firstTS = first.date.timeIntervalSince1970
+        let span = last.date.timeIntervalSince1970 - firstTS
+        guard span > 0 else { return [first.date] }
+
+        let fractions: [Double] = pts.count >= 6 ? [0.14, 0.48, 0.82] : [0.16, 0.82]
+        var seen = Set<TimeInterval>()
+        var ticks: [Date] = []
+        ticks.reserveCapacity(fractions.count)
+        for frac in fractions {
+            let target = firstTS + span * frac
+            let chosen: TimeInterval
+            if let nearest = pts.min(by: {
+                abs($0.date.timeIntervalSince1970 - target) < abs($1.date.timeIntervalSince1970 - target)
+            }) {
+                let nearestTS = nearest.date.timeIntervalSince1970
+                let norm = (nearestTS - firstTS) / span
+                chosen = (norm >= 0.08 && norm <= 0.86 && abs(norm - frac) <= 0.08)
+                    ? nearestTS
+                    : target
+            } else {
+                chosen = target
+            }
+            if seen.insert(chosen).inserted {
+                ticks.append(Date(timeIntervalSince1970: chosen))
+            }
+        }
+        return ticks.sorted()
+    }
+
     private var contentMaxWidth: CGFloat {
         horizontalSizeClass == .regular ? 860 : .infinity
     }
@@ -240,6 +280,7 @@ public struct AssetDuelSheet: View {
             }
             .padding(.vertical, 2)
         }
+        .scrollClipDisabled()
     }
 
     // MARK: - Dual Asset Menu Pickers
@@ -535,6 +576,7 @@ public struct AssetDuelSheet: View {
     private var indexedComparisonChart: some View {
         let domain = indexedYDomain
         let gridColor = ObsidianTheme.chartGridline
+        let tickDates = xAxisDates(for: result.points)
 
         return Chart {
             RuleMark(y: .value("Base", 100.0))
@@ -599,12 +641,18 @@ public struct AssetDuelSheet: View {
         .chartYScale(domain: domain)
         .chartXSelection(value: $selectedDate)
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+            AxisMarks(position: .bottom, values: tickDates) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     .foregroundStyle(gridColor)
-                AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-                    .font(ObsidianTypography.chartAxis)
-                    .foregroundStyle(ObsidianTheme.textMuted)
+                if let date = value.as(Date.self) {
+                    AxisValueLabel(centered: false, anchor: .top, collisionResolution: .greedy) {
+                        Text(date, format: xAxisFormat)
+                            .font(ObsidianTypography.chartAxis)
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
             }
         }
         .chartYAxis {
@@ -621,11 +669,13 @@ public struct AssetDuelSheet: View {
                 }
             }
         }
+        .padding(.trailing, 4)
     }
 
     private var ratioComparisonChart: some View {
         let domain = ratioYDomain
         let gridColor = ObsidianTheme.chartGridline
+        let tickDates = xAxisDates(for: result.points)
         let startRatio = result.points.first?.ratioAB ?? result.currentRatio
 
         return Chart {
@@ -675,12 +725,18 @@ public struct AssetDuelSheet: View {
         .chartYScale(domain: domain)
         .chartXSelection(value: $selectedDate)
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+            AxisMarks(position: .bottom, values: tickDates) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     .foregroundStyle(gridColor)
-                AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-                    .font(ObsidianTypography.chartAxis)
-                    .foregroundStyle(ObsidianTheme.textMuted)
+                if let date = value.as(Date.self) {
+                    AxisValueLabel(centered: false, anchor: .top, collisionResolution: .greedy) {
+                        Text(date, format: xAxisFormat)
+                            .font(ObsidianTypography.chartAxis)
+                            .foregroundStyle(ObsidianTheme.textMuted)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
             }
         }
         .chartYAxis {
@@ -697,6 +753,7 @@ public struct AssetDuelSheet: View {
                 }
             }
         }
+        .padding(.trailing, 4)
     }
 
     // MARK: - Side-by-Side Scoreboard
