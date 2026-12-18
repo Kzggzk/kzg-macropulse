@@ -148,6 +148,7 @@ public enum AssetDuelEngine: Sendable {
 
         var points: [AssetDuelPoint] = []
         points.reserveCapacity(alignedCount)
+        var prevTimestamp: TimeInterval = 0.0
 
         for index in 0..<alignedCount {
             let pointA = alignedA[index]
@@ -171,7 +172,10 @@ public enum AssetDuelEngine: Sendable {
 
             let denominator = max(closeB, ratioFloor)
             let ratioAB = sanitize(closeA / denominator, fallback: 0.0)
-            let timestamp = max(pointA.timestamp, pointB.timestamp)
+            let rawTS = max(pointA.timestamp, pointB.timestamp)
+            let safeRawTS = rawTS.isFinite ? rawTS : (index == 0 ? 0.0 : prevTimestamp + 60.0)
+            let timestamp = index == 0 ? safeRawTS : max(safeRawTS, prevTimestamp + 60.0)
+            prevTimestamp = timestamp
             let pointDate = Date(timeIntervalSince1970: timestamp)
 
             points.append(

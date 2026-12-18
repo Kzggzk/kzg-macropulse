@@ -70,9 +70,54 @@ public struct ChangelogRelease: Codable, Identifiable, Hashable, Sendable {
 }
 
 public enum MacroPulseChangelog: Sendable {
-    public static let currentVersion: String = "1.06"
+    public static let currentVersion: String = "1.07"
 
     public static let releases: [ChangelogRelease] = [
+        ChangelogRelease(
+            id: "release_1_07",
+            version: "1.07",
+            releaseDate: "2026-12-18",
+            summaryEN: "Urgent Stability & Performance Hotfix: Resolves real-device v1.06 launch, haptic, memory, and sheet-transition crashes via strict-concurrency CoreHaptics isolation, pure-Canvas 36-asset Radar sparklines with memoized macro analytics, lazy memory-safe 3-page PDF rendering, and exhaustive NaN/duplicate-key/modal hardening.",
+            summaryZH: "紧急稳定性与性能修复更新：彻底修复 v1.06 在真机启动、触感、内存及弹窗切换中的崩溃与卡顿——重构 CoreHaptics 严格并发隔离、将 36 项雷达迷你走势升级为纯 Canvas 渲染并缓存宏观测算、改为按需低内存三页 PDF 导出，并全面加固 NaN、重复键值与模态转场保护。",
+            highlights: [
+                ChangelogBullet(
+                    id: "v107_haptics_concurrency",
+                    tagEN: "STABILITY",
+                    tagZH: "真机稳定",
+                    titleEN: "CoreHaptics Strict-Concurrency & Cold-Launch Isolation",
+                    titleZH: "CoreHaptics 严格并发隔离与冷启动优化",
+                    detailEN: "Defers haptic engine startup out of cold launch and App Prewarming, guards background and Low Power Mode execution, and routes CoreHaptics lifecycle callbacks through nonisolated handlers to prevent real-device main-actor isolation traps.",
+                    detailZH: "移除冷启动及系统预热阶段的同步触感引擎初始化，全面加入后台与低电量模式保护，并通过 nonisolated 回调路由 CoreHaptics 生命周期事件，彻底消除真机主线程隔离崩溃。"
+                ),
+                ChangelogBullet(
+                    id: "v107_canvas_radar_cache",
+                    tagEN: "PERFORMANCE",
+                    tagZH: "极速渲染",
+                    titleEN: "Pure-Canvas 36-Asset Sparklines & Cached Macro Analytics",
+                    titleZH: "36 项纯 Canvas 雷达迷你图与高频测算缓存",
+                    detailEN: "Replaces 36 per-tile Swift Charts graphs on Radar with ultra-lightweight SwiftUI Canvas sparklines, removes bulk launch-refresh animation storms, and caches yield curve, movers, sessions, rolling correlations, and stress telemetry.",
+                    detailZH: "将雷达页 36 项资产迷你走势由 Swift Charts 升级为极简 SwiftUI Canvas 渲染，移除首屏刷新同步动画风暴，并对美债曲线、异动榜、交易时段、滚动相关性与压力推演实施精准缓存。"
+                ),
+                ChangelogBullet(
+                    id: "v107_lazy_pdf_memory",
+                    tagEN: "MEMORY",
+                    tagZH: "低内存导出",
+                    titleEN: "Lazy autoreleasepool 3-Page PDF Rendering",
+                    titleZH: "按需低内存三页 PDF 渲染与触发合并",
+                    detailEN: "Coalesces Brief Studio preview updates into a single debounced pass, caches active page renders inside autoreleasepool blocks, and builds the 3-page executive PDF monograph strictly on export demand to eliminate memory spikes.",
+                    detailZH: "将简报工坊多路预览触发合并为单次防抖任务，在 autoreleasepool 内按页缓存图像，并改为仅在用户点击导出时按需生成三页 PDF 专著，显著降低高分辨率峰值内存占用。"
+                ),
+                ChangelogBullet(
+                    id: "v107_data_modal_hardening",
+                    tagEN: "HARDENING",
+                    tagZH: "全面加固",
+                    titleEN: "NaN, Duplicate-Key, Live-Feed & Sheet-Transition Hardening",
+                    titleZH: "NaN、重复键值、行情并发与弹窗转场加固",
+                    detailEN: "Adds bounded safeInt conversion and finite guards across all engines, charts, and widgets, eliminates duplicate-key fatal traps and 1Hz calendar rebuilds, tunes live fetch concurrency, and prevents concurrent modal sheet collisions.",
+                    detailZH: "在全量化引擎、图表与小组件引入安全整数换算与有限值校验，消除重复资产键陷阱与日历每秒全页重绘，优化实时行情抓取并发并彻底避免多弹窗并发冲突。"
+                )
+            ]
+        ),
         ChangelogRelease(
             id: "release_1_06",
             version: "1.06",

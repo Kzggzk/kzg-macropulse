@@ -68,16 +68,18 @@ public struct RadarView: View {
     }
 
     public var body: some View {
-        let triggeredAlerts = viewModel.triggeredAlerts
+        let alerts = viewModel.triggeredAlerts
         let sessions = viewModel.marketSessions
+        let curve = viewModel.yieldCurve
+        let assets = viewModel.filteredOrderedAssets
         NavigationStack {
             ScrollView {
                 VStack(spacing: horizontalSizeClass == .regular ? 18 : 16) {
-                    terminalHeader
-                    if let topTriggered = triggeredAlerts.first {
+                    terminalHeader(triggeredCount: alerts.count, curve: curve)
+                    if let topTriggered = alerts.first {
                         activeMacroWatchStrip(
                             top: topTriggered,
-                            totalCount: triggeredAlerts.count
+                            totalCount: alerts.count
                         )
                     }
                     if !sessions.isEmpty {
@@ -97,9 +99,9 @@ public struct RadarView: View {
 
                             VStack(spacing: 18) {
                                 iPadQuickInspectorCard
-                                iPadMiniYieldCurveCard
+                                iPadMiniYieldCurveCard(curve: curve)
                                 topMoversRibbon
-                                assetPulseGridSection
+                                assetPulseGridSection(visibleAssets: assets)
                             }
                             .frame(maxWidth: .infinity)
                         }
@@ -111,7 +113,7 @@ public struct RadarView: View {
                             macroBreadthSection
                         }
                         divergencesSection
-                        assetPulseGridSection
+                        assetPulseGridSection(visibleAssets: assets)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -217,9 +219,8 @@ public struct RadarView: View {
 
     // MARK: - Minimal Institutional Masthead
 
-    private var terminalHeader: some View {
+    private func terminalHeader(triggeredCount: Int, curve: YieldCurveSnapshot) -> some View {
         let buttonSize: CGFloat = horizontalSizeClass == .regular ? 34 : 32
-        let triggeredCount = viewModel.triggeredAlerts.count
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 8) {
@@ -336,7 +337,7 @@ public struct RadarView: View {
                     .accessibilityIdentifier("radar_masthead_kzg_seal")
             }
 
-            quickActionStrip
+            quickActionStrip(curve: curve)
                 .padding(.top, 3)
         }
     }
@@ -383,10 +384,9 @@ public struct RadarView: View {
 
     // MARK: - v1.06 Compact Quick-Action Utility Strip
 
-    private var quickActionStrip: some View {
+    private func quickActionStrip(curve: YieldCurveSnapshot) -> some View {
         let isRegular = horizontalSizeClass == .regular
         let pillHeight: CGFloat = isRegular ? 34 : 32
-        let curve = viewModel.yieldCurve
         let streak = viewModel.arcadeState.currentStreak
         let needsRitual = !viewModel.hasCheckedInToday
 
@@ -1095,10 +1095,10 @@ public struct RadarView: View {
     }
 
     private var compassAccessibilityValue: String {
-        let liq = Int((inspectedStop?.liquidityScore ?? assessment.liquidityScore).rounded())
-        let grw = Int((inspectedStop?.growthScore ?? assessment.growthScore).rounded())
-        let str = Int((inspectedStop?.stressScore ?? assessment.stressScore).rounded())
-        let conf = Int(assessment.confidence.rounded())
+        let liq = MacroFormatting.safeInt(inspectedStop?.liquidityScore ?? assessment.liquidityScore, min: 0, max: 100)
+        let grw = MacroFormatting.safeInt(inspectedStop?.growthScore ?? assessment.growthScore, min: -100, max: 100)
+        let str = MacroFormatting.safeInt(inspectedStop?.stressScore ?? assessment.stressScore, min: 0, max: 100)
+        let conf = MacroFormatting.safeInt(assessment.confidence, min: 0, max: 100)
         if l10n.isChinese {
             return "\(l10n.regimeTitle(displayedRegime))，置信度 \(conf)%，流动性 \(liq)，增长 \(grw)，压力 \(str)，\(trajectorySummaryTag)"
         }
@@ -1106,7 +1106,8 @@ public struct RadarView: View {
     }
 
     private var regimeCompassCard: some View {
-        let confidenceFrac = min(max(assessment.confidence / 100.0, 0.1), 1.0)
+        let safeConfidence = assessment.confidence.isFinite ? assessment.confidence : 0.0
+        let confidenceFrac = min(max(safeConfidence / 100.0, 0.1), 1.0)
         let lensCopy = assessment.kzgLens(isChinese: l10n.isChinese)
 
         return VStack(alignment: .leading, spacing: 15) {
@@ -1134,7 +1135,7 @@ public struct RadarView: View {
                             .font(.system(size: 9, weight: .medium, design: .monospaced))
                             .tracking(0.9)
                             .foregroundStyle(ObsidianTheme.textMuted)
-                        Text("\(Int(assessment.confidence.rounded()))%")
+                        Text("\(MacroFormatting.safeInt(assessment.confidence, min: 0, max: 100))%")
                             .font(.system(size: 30, weight: .light, design: .default))
                             .tracking(-0.8)
                             .monospacedDigit()
@@ -1397,21 +1398,21 @@ public struct RadarView: View {
                 HStack(spacing: 0) {
                     scrubberScoreCell(
                         label: l10n.liquidityLabel,
-                        value: "\(Int(activeLiquidity.rounded()))",
+                        value: "\(MacroFormatting.safeInt(activeLiquidity, min: 0, max: 100))",
                         color: activeLiquidity >= 50 ? ObsidianTheme.emerald : ObsidianTheme.champagne
                     )
                     HairlineDivider(axis: .vertical)
                         .padding(.vertical, 2)
                     scrubberScoreCell(
                         label: l10n.growthLabel,
-                        value: String(format: "%+.0f", activeGrowth),
+                        value: String(format: "%+.0f", activeGrowth.isFinite ? activeGrowth : 0.0),
                         color: activeGrowth >= 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson
                     )
                     HairlineDivider(axis: .vertical)
                         .padding(.vertical, 2)
                     scrubberScoreCell(
                         label: l10n.stressLabel,
-                        value: "\(Int(activeStress.rounded()))",
+                        value: "\(MacroFormatting.safeInt(activeStress, min: 0, max: 100))",
                         color: activeStress >= 58 ? ObsidianTheme.crimson : (activeStress >= 36 ? ObsidianTheme.champagne : ObsidianTheme.emerald)
                     )
                 }
@@ -1455,7 +1456,7 @@ public struct RadarView: View {
                     .buttonStyle(NoDimPillButtonStyle())
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                     .accessibilityLabel("\(point.label(isChinese: l10n.isChinese)), \(l10n.regimeTitle(point.regime))")
-                    .accessibilityValue("\(l10n.liquidityLabel) \(Int(point.liquidityScore.rounded())), \(l10n.growthLabel) \(String(format: "%+.0f", point.growthScore)), \(l10n.stressLabel) \(Int(point.stressScore.rounded()))")
+                    .accessibilityValue("\(l10n.liquidityLabel) \(MacroFormatting.safeInt(point.liquidityScore, min: 0, max: 100)), \(l10n.growthLabel) \(String(format: "%+.0f", point.growthScore.isFinite ? point.growthScore : 0.0)), \(l10n.stressLabel) \(MacroFormatting.safeInt(point.stressScore, min: 0, max: 100))")
                     .accessibilityIdentifier("compass_step_\(idx)")
                 }
             }
@@ -1499,7 +1500,7 @@ public struct RadarView: View {
                 } label: {
                     MetricLedgerColumn(
                         title: l10n.liquidityLabel,
-                        displayValue: "\(Int(assessment.liquidityScore.rounded()))",
+                        displayValue: "\(MacroFormatting.safeInt(assessment.liquidityScore, min: 0, max: 100))",
                         rangeTag: "0–100",
                         normalizedProgress: assessment.liquidityScore / 100.0,
                         accent: assessment.liquidityScore >= 50 ? ObsidianTheme.emerald : ObsidianTheme.champagne,
@@ -1517,7 +1518,7 @@ public struct RadarView: View {
                 } label: {
                     MetricLedgerColumn(
                         title: l10n.growthLabel,
-                        displayValue: String(format: "%+.0f", assessment.growthScore),
+                        displayValue: String(format: "%+.0f", assessment.growthScore.isFinite ? assessment.growthScore : 0.0),
                         rangeTag: "-100..+100",
                         normalizedProgress: (assessment.growthScore + 100.0) / 200.0,
                         accent: assessment.growthScore >= 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson,
@@ -1535,7 +1536,7 @@ public struct RadarView: View {
                 } label: {
                     MetricLedgerColumn(
                         title: l10n.stressLabel,
-                        displayValue: "\(Int(assessment.stressScore.rounded()))",
+                        displayValue: "\(MacroFormatting.safeInt(assessment.stressScore, min: 0, max: 100))",
                         rangeTag: "0–100",
                         normalizedProgress: assessment.stressScore / 100.0,
                         accent: assessment.stressScore >= 58 ? ObsidianTheme.crimson : (assessment.stressScore >= 36 ? ObsidianTheme.champagne : ObsidianTheme.emerald),
@@ -1595,7 +1596,8 @@ public struct RadarView: View {
         let report = viewModel.regimeAttribution
         let activeDim = viewModel.selectedAttributionDimension
         let factors = report.factors(for: activeDim)
-        let maxAbsDelta = max(factors.map { abs($0.pointsDelta) }.max() ?? 1.0, 5.0)
+        let finiteDeltas = factors.map { abs($0.pointsDelta) }.filter(\.isFinite)
+        let maxAbsDelta = max(finiteDeltas.max() ?? 1.0, 5.0)
         let triggers = Array(report.flipTriggers.prefix(2))
 
         return VStack(alignment: .leading, spacing: 12) {
@@ -1611,7 +1613,7 @@ public struct RadarView: View {
                     .minimumScaleFactor(0.84)
                 Spacer(minLength: 4)
                 if activeDim == .liquidity {
-                    Text("\(l10n.baselineScoreTag) \(Int(report.liquidityBaseline.rounded())) \(l10n.pointsUnit)")
+                    Text("\(l10n.baselineScoreTag) \(MacroFormatting.safeInt(report.liquidityBaseline, min: 0, max: 100)) \(l10n.pointsUnit)")
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.textMuted)
@@ -1693,8 +1695,10 @@ public struct RadarView: View {
         dimension: RegimeScoreDimension,
         maxAbsDelta: Double
     ) -> some View {
-        let delta = factor.pointsDelta
-        let frac = min(max(abs(delta) / maxAbsDelta, 0.04), 1.0)
+        let delta = factor.pointsDelta.isFinite ? factor.pointsDelta : 0.0
+        let safeMaxAbs = (maxAbsDelta.isFinite && maxAbsDelta > 1e-6) ? maxAbsDelta : 5.0
+        let rawFrac = abs(delta) / safeMaxAbs
+        let frac = rawFrac.isFinite ? min(max(rawFrac, 0.04), 1.0) : 0.04
         let barColor: Color = {
             if dimension == .stress {
                 return delta >= 0 ? ObsidianTheme.crimson : ObsidianTheme.emerald
@@ -1736,19 +1740,23 @@ public struct RadarView: View {
                 }
 
                 GeometryReader { geo in
-                    let totalW = max(geo.size.width, 20)
+                    let rawW = geo.size.width.isFinite ? geo.size.width : 20
+                    let totalW = max(rawW, 20)
                     ZStack(alignment: .leading) {
                         Capsule(style: .continuous)
                             .fill(ObsidianTheme.anodizedSlate)
 
                         if dimension == .stress {
+                            let fillW = max(totalW * CGFloat(frac), 4)
                             Capsule(style: .continuous)
                                 .fill(barColor)
-                                .frame(width: max(totalW * CGFloat(frac), 4))
+                                .frame(width: fillW.isFinite ? fillW : 4)
                         } else {
                             let halfW = totalW * 0.5
-                            let barW = max(halfW * CGFloat(frac), 3)
-                            let offsetX = delta >= 0 ? halfW : (halfW - barW)
+                            let rawBarW = max(halfW * CGFloat(frac), 3)
+                            let barW = rawBarW.isFinite ? rawBarW : 3
+                            let rawOffsetX = delta >= 0 ? halfW : (halfW - barW)
+                            let offsetX = rawOffsetX.isFinite ? rawOffsetX : halfW
 
                             Capsule(style: .continuous)
                                 .fill(barColor)
@@ -2190,7 +2198,7 @@ public struct RadarView: View {
 
                 Spacer(minLength: 8)
 
-                if points.count >= 2 {
+                if points.count >= 2 && yLow.isFinite && yHigh.isFinite && yLow < yHigh {
                     Chart(points) { point in
                         AreaMark(
                             x: .value("T", point.date),
@@ -2355,8 +2363,7 @@ public struct RadarView: View {
         return asset == .gold ? .btc : .gold
     }
 
-    private var iPadMiniYieldCurveCard: some View {
-        let curve = viewModel.yieldCurve
+    private func iPadMiniYieldCurveCard(curve: YieldCurveSnapshot) -> some View {
         let shapeColor = yieldCurveShapeColor(curve.shape)
         let slopeColor = spread10Y3MColor(curve.spread10Y3MBps)
         let slopeText = compactWholeBp(curve.spread10Y3MBps)
@@ -2577,9 +2584,8 @@ public struct RadarView: View {
 
     // MARK: - 36-Asset Global Pulse Grid / Translucent Heatmap
 
-    private var assetPulseGridSection: some View {
-        let visibleAssets = viewModel.filteredOrderedAssets
-        return VStack(alignment: .leading, spacing: 12) {
+    private func assetPulseGridSection(visibleAssets: [MacroAssetID]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 8) {
                 Text(l10n.livePulseGridTitle)
                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
@@ -2678,7 +2684,7 @@ public struct RadarView: View {
             }
 
             // v1.06 Institutional Watchlist Desk Switcher (8 Curated Macro Desks + Custom Desks)
-            watchlistDeskSwitcher
+            watchlistDeskSwitcher(visibleCount: visibleAssets.count)
 
             // 36-Benchmark 8-Class Asset Category Filter Strip
             ScrollView(.horizontal, showsIndicators: false) {
@@ -2800,7 +2806,7 @@ public struct RadarView: View {
         }
     }
 
-    private var watchlistDeskSwitcher: some View {
+    private func watchlistDeskSwitcher(visibleCount: Int) -> some View {
         let activeDesk = viewModel.activeWatchlistDesk
         let activeCustomDeskID = viewModel.activeCustomDeskID
         let activeCustomDesk = viewModel.activeCustomDesk
@@ -2815,7 +2821,7 @@ public struct RadarView: View {
 
                 Spacer(minLength: 4)
 
-                Text("\(viewModel.filteredOrderedAssets.count)/\(MacroAssetID.allCases.count)")
+                Text("\(visibleCount)/\(MacroAssetID.allCases.count)")
                     .font(.system(size: 9, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.champagne)
@@ -3490,13 +3496,16 @@ private struct MetricLedgerColumn: View {
                 .contentTransition(.numericText())
 
             GeometryReader { geo in
-                let clamped = min(max(normalizedProgress, 0.04), 1.0)
+                let rawProgress = normalizedProgress.isFinite ? normalizedProgress : 0.04
+                let clamped = CGFloat(min(max(rawProgress, 0.04), 1.0))
+                let rawWidth = geo.size.width.isFinite ? max(geo.size.width, 0) : 0
+                let barWidth = max(rawWidth * clamped, 3)
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
                         .fill(ObsidianTheme.anodizedSlate)
                     Capsule(style: .continuous)
                         .fill(accent)
-                        .frame(width: max(geo.size.width * clamped, 3))
+                        .frame(width: barWidth.isFinite ? barWidth : 3)
                 }
             }
             .frame(height: 2)
@@ -3577,13 +3586,15 @@ private struct AssetPulseTile: View {
     var body: some View {
         let primaryDeltaValue = metricPeriod == .oneDay ? quote.change1D : quote.change30DPercent
         let deltaColor = ObsidianTheme.deltaColor(primaryDeltaValue)
-        let points = quote.history
+        let points = quote.history.filter { $0.close.isFinite }
         let closes = points.map(\.close)
-        let rawMin = closes.min() ?? quote.price
-        let rawMax = closes.max() ?? quote.price
-        let span = max(rawMax - rawMin, max(abs(quote.price) * 0.005, 0.01))
+        let safePrice = quote.price.isFinite ? quote.price : (closes.last ?? 0.0)
+        let rawMin = closes.min() ?? safePrice
+        let rawMax = closes.max() ?? safePrice
+        let span = max(rawMax - rawMin, max(abs(safePrice) * 0.005, 0.01))
         let yLow = rawMin - span * 0.12
         let yHigh = rawMax + span * 0.12
+        let hasValidSparkline = closes.count >= 2 && yLow.isFinite && yHigh.isFinite && yLow < yHigh
 
         let primaryBadgeText: String = metricPeriod == .oneDay
             ? MacroFormatting.primaryDelta(for: quote)
@@ -3635,34 +3646,77 @@ private struct AssetPulseTile: View {
                         .minimumScaleFactor(0.80)
                         .contentTransition(.numericText())
 
-                    if points.count >= 2 {
-                        Chart(points) { point in
-                            AreaMark(
-                                x: .value("T", point.date),
-                                yStart: .value("Low", yLow),
-                                yEnd: .value("Close", point.close)
-                            )
-                            .interpolationMethod(.catmullRom)
-                            .foregroundStyle(
-                                LinearGradient(
-                                    colors: [deltaColor.opacity(0.18), deltaColor.opacity(0.0)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
+                    if hasValidSparkline {
+                        Canvas { context, size in
+                            guard size.width > 2 && size.height > 2 else { return }
+                            guard closes.count >= 2, yLow.isFinite && yHigh.isFinite && yLow < yHigh else { return }
+                            let yRange = yHigh - yLow
+                            guard yRange.isFinite && yRange > 0 else { return }
+
+                            let padLeading: CGFloat = 1.5
+                            let padTrailing: CGFloat = 4.0
+                            let padY: CGFloat = 3.0
+                            let plotW = size.width - padLeading - padTrailing
+                            let plotH = size.height - padY * 2
+                            guard plotW > 1 && plotH > 1 else { return }
+
+                            let denom = CGFloat(max(closes.count - 1, 1))
+                            var pts: [CGPoint] = []
+                            pts.reserveCapacity(closes.count)
+                            for idx in 0..<closes.count {
+                                let x = padLeading + plotW * (CGFloat(idx) / denom)
+                                let norm = min(max((closes[idx] - yLow) / yRange, 0.0), 1.0)
+                                let y = padY + plotH * CGFloat(1.0 - norm)
+                                guard x.isFinite && y.isFinite else { continue }
+                                pts.append(CGPoint(x: x, y: y))
+                            }
+
+                            guard pts.count >= 2, let firstPt = pts.first, let lastPt = pts.last else { return }
+
+                            var linePath = Path()
+                            linePath.move(to: firstPt)
+                            if pts.count == 2 {
+                                linePath.addLine(to: lastPt)
+                            } else {
+                                for idx in 1..<(pts.count - 1) {
+                                    let mid = CGPoint(
+                                        x: (pts[idx].x + pts[idx + 1].x) * 0.5,
+                                        y: (pts[idx].y + pts[idx + 1].y) * 0.5
+                                    )
+                                    linePath.addQuadCurve(to: mid, control: pts[idx])
+                                }
+                                linePath.addLine(to: lastPt)
+                            }
+
+                            var areaPath = linePath
+                            areaPath.addLine(to: CGPoint(x: lastPt.x, y: size.height))
+                            areaPath.addLine(to: CGPoint(x: firstPt.x, y: size.height))
+                            areaPath.closeSubpath()
+
+                            context.fill(
+                                areaPath,
+                                with: .linearGradient(
+                                    Gradient(colors: [deltaColor.opacity(0.18), deltaColor.opacity(0.0)]),
+                                    startPoint: CGPoint(x: 0, y: padY),
+                                    endPoint: CGPoint(x: 0, y: size.height)
                                 )
                             )
 
-                            LineMark(
-                                x: .value("T", point.date),
-                                y: .value("Close", point.close)
+                            context.stroke(
+                                linePath,
+                                with: .color(deltaColor),
+                                style: StrokeStyle(lineWidth: 1.45, lineCap: .round, lineJoin: .round)
                             )
-                            .interpolationMethod(.catmullRom)
-                            .lineStyle(StrokeStyle(lineWidth: 1.45, lineCap: .round))
-                            .foregroundStyle(deltaColor)
+
+                            let haloRect = CGRect(x: lastPt.x - 3.4, y: lastPt.y - 3.4, width: 6.8, height: 6.8)
+                            context.fill(Path(ellipseIn: haloRect), with: .color(deltaColor.opacity(0.24)))
+                            let dotRect = CGRect(x: lastPt.x - 1.8, y: lastPt.y - 1.8, width: 3.6, height: 3.6)
+                            context.fill(Path(ellipseIn: dotRect), with: .color(deltaColor))
                         }
-                        .chartXAxis(.hidden)
-                        .chartYAxis(.hidden)
-                        .chartYScale(domain: yLow...yHigh)
                         .frame(height: 32)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .transaction { $0.animation = nil }
                     }
 
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -3724,7 +3778,8 @@ private struct AssetHeatmapTile: View {
     let onTogglePin: () -> Void
 
     var body: some View {
-        let metricPct = metricPeriod == .oneDay ? quote.change1DPercent : quote.change30DPercent
+        let rawMetricPct = metricPeriod == .oneDay ? quote.change1DPercent : quote.change30DPercent
+        let metricPct = rawMetricPct.isFinite ? rawMetricPct : 0.0
         let fill = ObsidianTheme.heatmapTileFill(changePercent: metricPct)
         let border = isPinned ? ObsidianTheme.champagne.opacity(0.72) : ObsidianTheme.heatmapTileBorder(changePercent: metricPct)
         let accentText = ObsidianTheme.deltaColor(metricPct)
@@ -3785,12 +3840,15 @@ private struct AssetHeatmapTile: View {
                     }
 
                     GeometryReader { geo in
+                        let rawWidth = geo.size.width.isFinite ? max(geo.size.width, 0) : 0
+                        let safeRatio = intensity.isFinite ? CGFloat(min(max(intensity, 0.08), 1.0)) : 0.08
+                        let barWidth = max(rawWidth * safeRatio, 5)
                         ZStack(alignment: .leading) {
                             Capsule(style: .continuous)
                                 .fill(ObsidianTheme.anodizedSlate)
                             Capsule(style: .continuous)
                                 .fill(accentText.opacity(0.85))
-                                .frame(width: max(geo.size.width * CGFloat(max(intensity, 0.08)), 5))
+                                .frame(width: barWidth.isFinite ? barWidth : 5)
                         }
                     }
                     .frame(height: 2)
@@ -4004,12 +4062,14 @@ private struct QuadrantEncyclopediaSheet: View {
                 }
 
                 GeometryReader { geo in
+                    let rawWidth = geo.size.width.isFinite ? max(geo.size.width, 0) : 0
+                    let barWidth = max(rawWidth * CGFloat(shareFrac), 8)
                     ZStack(alignment: .leading) {
                         Capsule(style: .continuous)
                             .fill(ObsidianTheme.anodizedSlate)
                         Capsule(style: .continuous)
                             .fill(accent)
-                            .frame(width: max(geo.size.width * CGFloat(shareFrac), 8))
+                            .frame(width: barWidth.isFinite ? barWidth : 8)
                     }
                 }
                 .frame(height: 4)
@@ -4168,12 +4228,7 @@ private struct QuadrantEncyclopediaSheet: View {
     }
 
     private func jumpToAssetDetail(_ asset: MacroAssetID) {
-        let vm = viewModel
-        dismiss()
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            vm.selectAsset(asset)
-        }
+        viewModel.openAssetFromSheet(asset)
     }
 }
 
@@ -4446,10 +4501,10 @@ private struct RegimeHistoryLedgerSheet: View {
     }
 
     private func ledgerEntryRow(_ entry: RegimeLedgerEntry, isLatest: Bool) -> some View {
-        let liqText = entry.liquidityScore.isFinite ? "\(Int(entry.liquidityScore.rounded()))" : "--"
+        let liqText = entry.liquidityScore.isFinite ? "\(MacroFormatting.safeInt(entry.liquidityScore, min: 0, max: 100))" : "--"
         let grwText = entry.growthScore.isFinite ? String(format: "%+.0f", entry.growthScore) : "--"
-        let strText = entry.stressScore.isFinite ? "\(Int(entry.stressScore.rounded()))" : "--"
-        let confText = entry.confidence.isFinite ? "\(Int(entry.confidence.rounded()))%" : "--"
+        let strText = entry.stressScore.isFinite ? "\(MacroFormatting.safeInt(entry.stressScore, min: 0, max: 100))" : "--"
+        let confText = entry.confidence.isFinite ? "\(MacroFormatting.safeInt(entry.confidence, min: 0, max: 100))%" : "--"
 
         let liqColor = entry.liquidityScore >= 50 ? ObsidianTheme.emerald : ObsidianTheme.champagne
         let grwColor = entry.growthScore >= 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson

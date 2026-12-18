@@ -19,100 +19,96 @@ public struct MacroCalendarView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            TimelineView(.periodic(from: .now, by: 1.0)) { context in
-                let now = context.date
-                let activeTimezone = viewModel.calendarTimezone
-                ScrollView {
-                    VStack(spacing: 20) {
-                        headerRow
+        let activeTimezone = viewModel.calendarTimezone
 
-                        if let banner = viewModel.notificationBanner {
-                            bannerToast(banner)
-                        }
+        return NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    headerRow
 
-                        if let heroEvent = viewModel.nextMajorEvent {
-                            nextCatalystHeroCard(event: heroEvent, now: now)
-                        }
+                    if let banner = viewModel.notificationBanner {
+                        bannerToast(banner)
+                    }
 
-                        VStack(alignment: .leading, spacing: 9) {
-                            tierFilterRow
-                            categoryFilterStrip
-                            timezoneFilterStrip
-                        }
+                    if let heroEvent = viewModel.nextMajorEvent {
+                        nextCatalystHeroCard(event: heroEvent)
+                    }
 
-                        let recent = viewModel.recentEvents
-                        if !recent.isEmpty {
-                            recentReleasesSection(events: recent, now: now)
-                        }
+                    VStack(alignment: .leading, spacing: 9) {
+                        tierFilterRow
+                        categoryFilterStrip
+                        timezoneFilterStrip
+                    }
 
-                        let events = viewModel.filteredEvents
-                        if events.isEmpty {
-                            Text(l10n.noUpcomingEventsText)
-                                .font(.system(.subheadline, design: .default))
-                                .foregroundStyle(ObsidianTheme.textSecondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 28)
-                                .obsidianCard()
-                        } else if horizontalSizeClass == .regular {
-                            LazyVGrid(
-                                columns: [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)],
-                                spacing: 14
-                            ) {
-                                ForEach(events) { event in
-                                    MacroEventRowCard(
-                                        event: event,
-                                        now: now,
-                                        timezone: activeTimezone,
-                                        isScheduled: viewModel.scheduledEventIDs.contains(event.id),
-                                        l10n: l10n,
-                                        onToggleReminder: {
-                                            Task {
-                                                await viewModel.toggleEventReminder(event)
-                                            }
-                                        },
-                                        onSimulateShock: {
-                                            viewModel.applyCatalystShock(event)
-                                        },
-                                        onTapAsset: { asset in
-                                            viewModel.selectAsset(asset)
+                    let recent = viewModel.recentEvents
+                    if !recent.isEmpty {
+                        recentReleasesSection(events: recent)
+                    }
+
+                    let events = viewModel.filteredEvents
+                    if events.isEmpty {
+                        Text(l10n.noUpcomingEventsText)
+                            .font(.system(.subheadline, design: .default))
+                            .foregroundStyle(ObsidianTheme.textSecondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 28)
+                            .obsidianCard()
+                    } else if horizontalSizeClass == .regular {
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)],
+                            spacing: 14
+                        ) {
+                            ForEach(events) { event in
+                                MacroEventRowCard(
+                                    event: event,
+                                    timezone: activeTimezone,
+                                    isScheduled: viewModel.scheduledEventIDs.contains(event.id),
+                                    l10n: l10n,
+                                    onToggleReminder: {
+                                        Task {
+                                            await viewModel.toggleEventReminder(event)
                                         }
-                                    )
-                                }
+                                    },
+                                    onSimulateShock: {
+                                        viewModel.applyCatalystShock(event)
+                                    },
+                                    onTapAsset: { asset in
+                                        viewModel.selectAsset(asset)
+                                    }
+                                )
                             }
-                        } else {
-                            LazyVStack(spacing: 14) {
-                                ForEach(events) { event in
-                                    MacroEventRowCard(
-                                        event: event,
-                                        now: now,
-                                        timezone: activeTimezone,
-                                        isScheduled: viewModel.scheduledEventIDs.contains(event.id),
-                                        l10n: l10n,
-                                        onToggleReminder: {
-                                            Task {
-                                                await viewModel.toggleEventReminder(event)
-                                            }
-                                        },
-                                        onSimulateShock: {
-                                            viewModel.applyCatalystShock(event)
-                                        },
-                                        onTapAsset: { asset in
-                                            viewModel.selectAsset(asset)
+                        }
+                    } else {
+                        LazyVStack(spacing: 14) {
+                            ForEach(events) { event in
+                                MacroEventRowCard(
+                                    event: event,
+                                    timezone: activeTimezone,
+                                    isScheduled: viewModel.scheduledEventIDs.contains(event.id),
+                                    l10n: l10n,
+                                    onToggleReminder: {
+                                        Task {
+                                            await viewModel.toggleEventReminder(event)
                                         }
-                                    )
-                                }
+                                    },
+                                    onSimulateShock: {
+                                        viewModel.applyCatalystShock(event)
+                                    },
+                                    onTapAsset: { asset in
+                                        viewModel.selectAsset(asset)
+                                    }
+                                )
                             }
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 10)
-                    .padding(.bottom, 44)
-                    .frame(maxWidth: horizontalSizeClass == .regular ? 1020 : .infinity)
-                    .frame(maxWidth: .infinity)
                 }
-                .background(ObsidianTheme.bgDeep.ignoresSafeArea())
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 44)
+                .frame(maxWidth: horizontalSizeClass == .regular ? 1020 : .infinity)
+                .frame(maxWidth: .infinity)
             }
+            .background(ObsidianTheme.bgDeep.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
     }
@@ -159,7 +155,7 @@ public struct MacroCalendarView: View {
 
     // MARK: - Sculptural Next Catalyst Hero Countdown
 
-    private func nextCatalystHeroCard(event: MacroEvent, now: Date) -> some View {
+    private func nextCatalystHeroCard(event: MacroEvent) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 8) {
                 HStack(spacing: 5.5) {
@@ -191,14 +187,13 @@ public struct MacroCalendarView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .lastTextBaseline, spacing: 10) {
-                Text(MacroFormatting.countdownString(to: event.date, now: now, isChinese: l10n.isChinese))
-                    .font(.system(size: 35, weight: .light, design: .default))
-                    .tracking(-0.8)
-                    .monospacedDigit()
-                    .foregroundStyle(ObsidianTheme.champagne)
-                    .contentTransition(.numericText())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.68)
+                LiveCountdownText(
+                    targetDate: event.date,
+                    isChinese: l10n.isChinese,
+                    font: .system(size: 35, weight: .light, design: .default),
+                    tracking: -0.8,
+                    minimumScaleFactor: 0.68
+                )
 
                 Spacer(minLength: 6)
 
@@ -310,6 +305,10 @@ public struct MacroCalendarView: View {
                 }
             }
             Spacer()
+        }
+        .transaction {
+            $0.animation = nil
+            $0.disablesAnimations = true
         }
     }
 
@@ -448,15 +447,23 @@ public struct MacroCalendarView: View {
                                 .strokeBorder(selected ? ObsidianTheme.gold : ObsidianTheme.hairline, lineWidth: selected ? 0.8 : 0.5)
                         )
                 )
+                .transaction {
+                    $0.animation = nil
+                    $0.disablesAnimations = true
+                }
         }
         .buttonStyle(NoDimPillButtonStyle())
+        .transaction {
+            $0.animation = nil
+            $0.disablesAnimations = true
+        }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
     }
 
     // MARK: - Collapsible Recent Releases (7D / 168h) Post-Event Review Strip
 
-    private func recentReleasesSection(events: [MacroEvent], now: Date) -> some View {
+    private func recentReleasesSection(events: [MacroEvent]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Button {
                 HapticsManager.shared.playSelection()
@@ -506,7 +513,7 @@ public struct MacroCalendarView: View {
                         if idx > 0 {
                             HairlineDivider()
                         }
-                        recentEventRow(event: event, now: now)
+                        recentEventRow(event: event)
                     }
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
@@ -520,7 +527,7 @@ public struct MacroCalendarView: View {
         )
     }
 
-    private func recentEventRow(event: MacroEvent, now: Date) -> some View {
+    private func recentEventRow(event: MacroEvent) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(l10n.recentReleasesBadge)
@@ -540,11 +547,7 @@ public struct MacroCalendarView: View {
 
                 Spacer(minLength: 4)
 
-                Text(MacroFormatting.relativeAge(from: event.date, now: now, isChinese: l10n.isChinese))
-                    .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(ObsidianTheme.textMuted)
-                    .lineLimit(1)
+                LiveRelativeAgeText(date: event.date, isChinese: l10n.isChinese)
             }
 
             Text(event.title(isChinese: l10n.isChinese))
@@ -599,13 +602,17 @@ public struct MacroCalendarView: View {
 private struct VolatilityMeterBars: View {
     let intensity: Double
 
+    private var safeIntensity: Double {
+        intensity.isFinite ? intensity : 0.0
+    }
+
     private var activeCount: Int {
-        max(1, min(5, Int((intensity * 5.0).rounded())))
+        MacroFormatting.safeInt(safeIntensity * 5.0, min: 1, max: 5, fallback: 1)
     }
 
     private var barColor: Color {
-        if intensity >= 0.85 { return ObsidianTheme.crimson }
-        if intensity >= 0.65 { return ObsidianTheme.champagne }
+        if safeIntensity >= 0.85 { return ObsidianTheme.crimson }
+        if safeIntensity >= 0.65 { return ObsidianTheme.champagne }
         return ObsidianTheme.textSecondary
     }
 
@@ -627,7 +634,6 @@ private struct VolatilityMeterBars: View {
 @MainActor
 private struct MacroEventRowCard: View {
     let event: MacroEvent
-    let now: Date
     let timezone: CalendarTimezone
     let isScheduled: Bool
     let l10n: L10n
@@ -637,14 +643,19 @@ private struct MacroEventRowCard: View {
 
     @State private var isPrepExpanded: Bool = false
 
+    private var safeVolatilityIntensity: Double {
+        event.volatilityIntensity.isFinite ? event.volatilityIntensity : 0.0
+    }
+
     private var volAccent: Color {
-        if event.volatilityIntensity >= 0.85 { return ObsidianTheme.crimson }
-        if event.volatilityIntensity >= 0.65 { return ObsidianTheme.champagne }
+        if safeVolatilityIntensity >= 0.85 { return ObsidianTheme.crimson }
+        if safeVolatilityIntensity >= 0.65 { return ObsidianTheme.champagne }
         return ObsidianTheme.textSecondary
     }
 
     var body: some View {
         let tierColor = event.tier == .tier1 ? ObsidianTheme.champagne : ObsidianTheme.textSecondary
+        let volScore = MacroFormatting.safeInt(safeVolatilityIntensity * 100.0, min: 0, max: 100)
 
         VStack(alignment: .leading, spacing: 11) {
             // Top Editorial Metadata Strip (Zero Competing Pills)
@@ -676,14 +687,14 @@ private struct MacroEventRowCard: View {
 
                 Spacer(minLength: 4)
 
-                Text(MacroFormatting.countdownString(to: event.date, now: now, isChinese: l10n.isChinese))
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(ObsidianTheme.champagne)
-                    .contentTransition(.numericText())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-                    .fixedSize(horizontal: true, vertical: false)
+                LiveCountdownText(
+                    targetDate: event.date,
+                    isChinese: l10n.isChinese,
+                    font: .system(size: 11, weight: .semibold, design: .monospaced),
+                    tracking: 0,
+                    minimumScaleFactor: 0.82
+                )
+                .fixedSize(horizontal: true, vertical: false)
             }
 
             VStack(alignment: .leading, spacing: 5) {
@@ -727,8 +738,8 @@ private struct MacroEventRowCard: View {
                         .tracking(0.5)
                         .foregroundStyle(ObsidianTheme.textMuted)
                         .lineLimit(1)
-                    VolatilityMeterBars(intensity: event.volatilityIntensity)
-                    Text("\(Int((event.volatilityIntensity * 100.0).rounded()))")
+                    VolatilityMeterBars(intensity: safeVolatilityIntensity)
+                    Text("\(volScore)")
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(volAccent)
@@ -736,7 +747,7 @@ private struct MacroEventRowCard: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(l10n.volImpactMeterLabel)
-                .accessibilityValue("\(Int((event.volatilityIntensity * 100.0).rounded())) / 100")
+                .accessibilityValue("\(volScore) / 100")
 
                 Spacer(minLength: 4)
 
@@ -793,6 +804,7 @@ private struct MacroEventRowCard: View {
 
                         VStack(spacing: 6) {
                             ForEach(event.assetVolBenchmarks) { bar in
+                                let safeBarIntensity = bar.intensity.isFinite ? min(max(bar.intensity, 0.0), 1.0) : 0.0
                                 HStack(spacing: 8) {
                                     Text(bar.asset.shortTicker)
                                         .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
@@ -811,7 +823,7 @@ private struct MacroEventRowCard: View {
                                                         endPoint: .trailing
                                                     )
                                                 )
-                                                .frame(width: max(geo.size.width * CGFloat(bar.intensity), 6))
+                                                .frame(width: max(geo.size.width * CGFloat(safeBarIntensity), 6))
                                         }
                                     }
                                     .frame(height: 3)
@@ -853,6 +865,18 @@ private struct MacroEventRowCard: View {
                             }
                             .buttonStyle(.plain)
                         }
+                    }
+                    .padding(.trailing, 14)
+                }
+                .mask {
+                    HStack(spacing: 0) {
+                        Color.white
+                        LinearGradient(
+                            colors: [Color.white, Color.white.opacity(0)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 14)
                     }
                 }
 
@@ -908,5 +932,41 @@ private struct MacroEventRowCard: View {
             accentBorder: event.tier == .tier1 ? ObsidianTheme.champagneHairline : nil,
             background: ObsidianTheme.milledGraphite
         )
+    }
+}
+
+private struct LiveCountdownText: View {
+    let targetDate: Date
+    let isChinese: Bool
+    let font: Font
+    let tracking: CGFloat
+    let minimumScaleFactor: CGFloat
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1.0)) { context in
+            Text(MacroFormatting.countdownString(to: targetDate, now: context.date, isChinese: isChinese))
+                .font(font)
+                .tracking(tracking)
+                .monospacedDigit()
+                .foregroundStyle(ObsidianTheme.champagne)
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                .minimumScaleFactor(minimumScaleFactor)
+        }
+    }
+}
+
+private struct LiveRelativeAgeText: View {
+    let date: Date
+    let isChinese: Bool
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30.0)) { context in
+            Text(MacroFormatting.relativeAge(from: date, now: context.date, isChinese: isChinese))
+                .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(ObsidianTheme.textMuted)
+                .lineLimit(1)
+        }
     }
 }

@@ -30,6 +30,50 @@ public struct MacroBriefPDF: Transferable, Sendable {
     }
 }
 
+private enum MacroBriefPDFExportError: Error, Sendable {
+    case renderFailed
+}
+
+private struct LazyMacroBriefPDF: Transferable, Sendable {
+    let snapshot: MarketSnapshot
+    let assessment: RegimeAssessment
+    let nextEvent: MacroEvent?
+    let triggeredAlerts: [MacroAlertEvaluation]
+    let l10n: L10n
+    let theme: PosterTheme
+    let includeKzgSeal: Bool
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .pdf) { request in
+            let data = await MainActor.run {
+                BriefPosterView.renderExecutiveMonographPDF(
+                    snapshot: request.snapshot,
+                    assessment: request.assessment,
+                    nextEvent: request.nextEvent,
+                    l10n: request.l10n,
+                    theme: request.theme,
+                    includeKzgSeal: request.includeKzgSeal,
+                    triggeredAlerts: request.triggeredAlerts
+                )
+            }
+            guard let data, !data.isEmpty else {
+                throw MacroBriefPDFExportError.renderFailed
+            }
+            return data
+        }
+    }
+}
+
+private struct BriefPosterRenderKey: Hashable, Sendable {
+    let snapshotUpdatedAt: TimeInterval
+    let assessmentEvaluatedAt: TimeInterval
+    let posterThemeRaw: String
+    let languageRaw: String
+    let kzgSignatureEnabled: Bool
+    let alertRulesCount: Int
+    let enabledAlertRulesCount: Int
+}
+
 private enum WidgetPreviewMode: String, CaseIterable, Identifiable {
     case small
     case medium
@@ -47,9 +91,9 @@ public struct BriefPosterView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
 
-    @State private var renderedPNGData: Data? = nil
-    @State private var renderedPDFData: Data? = nil
-    @State private var renderedPreviewImage: UIImage? = nil
+    @State private var cachedRenderKey: BriefPosterRenderKey? = nil
+    @State private var cachedImages: [BriefPosterPage: UIImage] = [:]
+    @State private var cachedPNGData: [BriefPosterPage: Data] = [:]
     @State private var widgetPreviewMode: WidgetPreviewMode = .medium
 
     public init(viewModel: MacroPulseViewModel) {
@@ -60,6 +104,40 @@ public struct BriefPosterView: View {
 
     private func t(_ en: String, _ zh: String) -> String {
         l10n.isChinese ? zh : en
+    }
+
+    private var renderKey: BriefPosterRenderKey {
+        BriefPosterRenderKey(
+            snapshotUpdatedAt: viewModel.snapshot.updatedAt.timeIntervalSince1970,
+            assessmentEvaluatedAt: viewModel.assessment.evaluatedAt.timeIntervalSince1970,
+            posterThemeRaw: viewModel.posterTheme.rawValue,
+            languageRaw: viewModel.language.rawValue,
+            kzgSignatureEnabled: viewModel.kzgSignatureEnabled,
+            alertRulesCount: viewModel.alertRules.count,
+            enabledAlertRulesCount: viewModel.alertRules.reduce(0) { $0 + ($1.isEnabled ? 1 : 0) }
+        )
+    }
+
+    private var activePreviewImage: UIImage? {
+        guard cachedRenderKey == renderKey else { return nil }
+        return cachedImages[viewModel.briefPosterPage]
+    }
+
+    private var activePNGData: Data? {
+        guard cachedRenderKey == renderKey else { return nil }
+        return cachedPNGData[viewModel.briefPosterPage]
+    }
+
+    private var lazyPDFRequest: LazyMacroBriefPDF {
+        LazyMacroBriefPDF(
+            snapshot: viewModel.snapshot,
+            assessment: viewModel.assessment,
+            nextEvent: viewModel.nextMajorEvent,
+            triggeredAlerts: viewModel.triggeredAlerts,
+            l10n: l10n,
+            theme: viewModel.posterTheme,
+            includeKzgSeal: viewModel.kzgSignatureEnabled
+        )
     }
 
     fileprivate static func pageMasthead(for page: BriefPosterPage, l10n: L10n) -> String {
@@ -116,36 +194,29 @@ public struct BriefPosterView: View {
             .sheet(isPresented: $viewModel.showBriefPosterPreview) {
                 FullPosterPreviewSheet(
                     viewModel: viewModel,
-                    pngData: renderedPNGData,
-                    pdfData: renderedPDFData,
-                    previewImage: renderedPreviewImage
+                    pngData: activePNGData,
+                    previewImage: activePreviewImage
                 )
                 .environment(\.locale, viewModel.locale)
                 .presentationBackground(ObsidianTheme.bgDeep)
             }
-            .onAppear {
-                regeneratePoster()
+            .task(id: renderKey) {
+                let targetKey = renderKey
+                let activePage = viewModel.briefPosterPage
+                let shouldRenderImmediately = cachedImages[activePage] == nil
+                if !shouldRenderImmediately {
+                    try? await Task.sleep(for: .milliseconds(80))
+                    guard !Task.isCancelled else { return }
+                }
+                if cachedRenderKey != targetKey {
+                    cachedImages.removeAll(keepingCapacity: false)
+                    cachedPNGData.removeAll(keepingCapacity: false)
+                    cachedRenderKey = targetKey
+                }
+                ensurePageRendered(viewModel.briefPosterPage, for: targetKey)
             }
-            .onChange(of: viewModel.snapshot.updatedAt) { _, _ in
-                regeneratePoster()
-            }
-            .onChange(of: viewModel.assessment.evaluatedAt) { _, _ in
-                regeneratePoster()
-            }
-            .onChange(of: viewModel.language) { _, _ in
-                regeneratePoster()
-            }
-            .onChange(of: viewModel.posterTheme) { _, _ in
-                regeneratePoster()
-            }
-            .onChange(of: viewModel.kzgSignatureEnabled) { _, _ in
-                regeneratePoster()
-            }
-            .onChange(of: viewModel.briefPosterPage) { _, _ in
-                regeneratePoster()
-            }
-            .onChange(of: viewModel.alertRules) { _, _ in
-                regeneratePoster()
+            .onChange(of: viewModel.briefPosterPage) { _, newPage in
+                ensurePageRendered(newPage, for: renderKey)
             }
         }
     }
@@ -284,7 +355,7 @@ public struct BriefPosterView: View {
                 viewModel.showBriefPosterPreview = true
             } label: {
                 ResponsivePosterDisplay(
-                    previewImage: renderedPreviewImage,
+                    previewImage: activePreviewImage,
                     snapshot: viewModel.snapshot,
                     assessment: viewModel.assessment,
                     attribution: viewModel.regimeAttribution,
@@ -338,7 +409,7 @@ public struct BriefPosterView: View {
                 .buttonStyle(NoDimPillButtonStyle())
                 .accessibilityIdentifier("brief_preview_button")
 
-                if let pngData = renderedPNGData, let previewImg = renderedPreviewImage {
+                if let pngData = activePNGData, let previewImg = activePreviewImage {
                     ShareLink(
                         item: MacroBriefPNG(pngData: pngData),
                         preview: SharePreview(
@@ -380,52 +451,50 @@ public struct BriefPosterView: View {
                 }
             }
 
-            if let pdfData = renderedPDFData {
-                let pdfPreviewImage: Image = renderedPreviewImage.map { Image(uiImage: $0) }
-                    ?? Image(systemName: "doc.richtext")
-                let pdfTitle = Self.pdfDocumentTitle(l10n: l10n)
-                ShareLink(
-                    item: MacroBriefPDF(pdfData: pdfData),
-                    subject: Text(pdfTitle),
-                    preview: SharePreview(
-                        pdfTitle,
-                        image: pdfPreviewImage
-                    )
-                ) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "doc.richtext.fill")
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(ObsidianTheme.champagne)
-                        Text(t("Export 3-Page PDF", "导出 3页 PDF 研报"))
-                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(ObsidianTheme.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
-                        Spacer(minLength: 4)
-                        Text("3P · PDF")
-                            .font(.system(size: 9.2, weight: .bold, design: .monospaced))
-                            .monospacedDigit()
-                            .foregroundStyle(ObsidianTheme.champagne)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(ObsidianTheme.champagne.opacity(0.11), in: Capsule(style: .continuous))
-                            .overlay(
-                                Capsule(style: .continuous)
-                                    .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
-                            )
-                            .fixedSize()
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 11)
-                    .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.65)
-                    )
+            let pdfPreviewImage: Image = activePreviewImage.map { Image(uiImage: $0) }
+                ?? Image(systemName: "doc.richtext")
+            let pdfTitle = Self.pdfDocumentTitle(l10n: l10n)
+            ShareLink(
+                item: lazyPDFRequest,
+                subject: Text(pdfTitle),
+                preview: SharePreview(
+                    pdfTitle,
+                    image: pdfPreviewImage
+                )
+            ) {
+                HStack(spacing: 7) {
+                    Image(systemName: "doc.richtext.fill")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(ObsidianTheme.champagne)
+                    Text(t("Export 3-Page PDF", "导出 3页 PDF 研报"))
+                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(ObsidianTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                    Spacer(minLength: 4)
+                    Text("3P · PDF")
+                        .font(.system(size: 9.2, weight: .bold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(ObsidianTheme.champagne)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(ObsidianTheme.champagne.opacity(0.11), in: Capsule(style: .continuous))
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.5)
+                        )
+                        .fixedSize()
                 }
-                .accessibilityIdentifier("brief_export_pdf_button")
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(ObsidianTheme.anodizedSlate, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.65)
+                )
             }
+            .accessibilityIdentifier("brief_export_pdf_button")
         }
         .obsidianCard(padding: 16, cornerRadius: 22, background: ObsidianTheme.milledGraphite)
     }
@@ -551,66 +620,57 @@ public struct BriefPosterView: View {
     }
 
     @MainActor
-    private func regeneratePoster() {
-        let report = viewModel.regimeAttribution
-        let curve = viewModel.yieldCurve
-        let movers = TopMoversEngine.rank(snapshot: viewModel.snapshot, mode: .oneDay, limit: 4)
-        let page1Image = Self.renderPage1Image(
-            snapshot: viewModel.snapshot,
-            assessment: viewModel.assessment,
-            nextEvent: viewModel.nextMajorEvent,
-            l10n: l10n,
-            theme: viewModel.posterTheme,
-            includeKzgSeal: viewModel.kzgSignatureEnabled
-        )
-        let page2Image = Self.renderPage2Image(
-            snapshot: viewModel.snapshot,
-            assessment: viewModel.assessment,
-            attribution: report,
-            nextEvent: viewModel.nextMajorEvent,
-            triggeredAlerts: viewModel.triggeredAlerts,
-            l10n: l10n,
-            theme: viewModel.posterTheme,
-            includeKzgSeal: viewModel.kzgSignatureEnabled
-        )
-        let page3Image = Self.renderPage3Image(
-            snapshot: viewModel.snapshot,
-            yieldCurve: curve,
-            movers: movers,
-            l10n: l10n,
-            theme: viewModel.posterTheme,
-            includeKzgSeal: viewModel.kzgSignatureEnabled
-        )
+    private func ensurePageRendered(_ page: BriefPosterPage, for key: BriefPosterRenderKey) {
+        guard cachedRenderKey == key else { return }
+        guard cachedImages[page] == nil else { return }
 
-        let activeImage = Self.selectImage(
-            for: viewModel.briefPosterPage,
-            page1: page1Image,
-            page2: page2Image,
-            page3: page3Image
-        )
-        renderedPreviewImage = activeImage
-        renderedPNGData = activeImage?.pngData()
-        renderedPDFData = Self.assembleExecutiveMonographPDF(
-            page1Image: page1Image,
-            page2Image: page2Image,
-            page3Image: page3Image,
-            title: Self.pdfDocumentTitle(l10n: l10n)
-        )
+        let rendered: (image: UIImage?, pngData: Data?) = autoreleasepool {
+            let image = renderSinglePageImage(page)
+            let png = image?.pngData()
+            return (image, png)
+        }
+        guard cachedRenderKey == key else { return }
+        if let image = rendered.image {
+            cachedImages[page] = image
+        }
+        if let png = rendered.pngData {
+            cachedPNGData[page] = png
+        }
     }
 
-    private static func selectImage(
-        for page: BriefPosterPage,
-        page1: UIImage?,
-        page2: UIImage?,
-        page3: UIImage?
-    ) -> UIImage? {
+    @MainActor
+    private func renderSinglePageImage(_ page: BriefPosterPage) -> UIImage? {
         switch page {
         case .executivePulse:
-            return page1
+            return Self.renderPage1Image(
+                snapshot: viewModel.snapshot,
+                assessment: viewModel.assessment,
+                nextEvent: viewModel.nextMajorEvent,
+                l10n: l10n,
+                theme: viewModel.posterTheme,
+                includeKzgSeal: viewModel.kzgSignatureEnabled
+            )
         case .attributionScorecard:
-            return page2
+            return Self.renderPage2Image(
+                snapshot: viewModel.snapshot,
+                assessment: viewModel.assessment,
+                attribution: viewModel.regimeAttribution,
+                nextEvent: viewModel.nextMajorEvent,
+                triggeredAlerts: viewModel.triggeredAlerts,
+                l10n: l10n,
+                theme: viewModel.posterTheme,
+                includeKzgSeal: viewModel.kzgSignatureEnabled
+            )
         case .yieldAndMovers:
-            return page3
+            let movers = TopMoversEngine.rank(snapshot: viewModel.snapshot, mode: .oneDay, limit: 4)
+            return Self.renderPage3Image(
+                snapshot: viewModel.snapshot,
+                yieldCurve: viewModel.yieldCurve,
+                movers: movers,
+                l10n: l10n,
+                theme: viewModel.posterTheme,
+                includeKzgSeal: viewModel.kzgSignatureEnabled
+            )
         }
     }
 
@@ -632,15 +692,17 @@ public struct BriefPosterView: View {
     ) -> (image: UIImage?, pngData: Data?) {
         switch page {
         case .executivePulse:
-            let image = renderPage1Image(
-                snapshot: snapshot,
-                assessment: assessment,
-                nextEvent: nextEvent,
-                l10n: l10n,
-                theme: theme,
-                includeKzgSeal: includeKzgSeal
-            )
-            return (image, image?.pngData())
+            return autoreleasepool {
+                let image = renderPage1Image(
+                    snapshot: snapshot,
+                    assessment: assessment,
+                    nextEvent: nextEvent,
+                    l10n: l10n,
+                    theme: theme,
+                    includeKzgSeal: includeKzgSeal
+                )
+                return (image, image?.pngData())
+            }
 
         case .attributionScorecard:
             let report = attribution ?? RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
@@ -681,17 +743,19 @@ public struct BriefPosterView: View {
         theme: PosterTheme = .obsidianGold,
         includeKzgSeal: Bool = true
     ) -> (image: UIImage?, pngData: Data?) {
-        let image = renderPage2Image(
-            snapshot: snapshot,
-            assessment: assessment,
-            attribution: attribution,
-            nextEvent: nextEvent,
-            triggeredAlerts: triggeredAlerts,
-            l10n: l10n,
-            theme: theme,
-            includeKzgSeal: includeKzgSeal
-        )
-        return (image, image?.pngData())
+        autoreleasepool {
+            let image = renderPage2Image(
+                snapshot: snapshot,
+                assessment: assessment,
+                attribution: attribution,
+                nextEvent: nextEvent,
+                triggeredAlerts: triggeredAlerts,
+                l10n: l10n,
+                theme: theme,
+                includeKzgSeal: includeKzgSeal
+            )
+            return (image, image?.pngData())
+        }
     }
 
     /// Renders Page 3 (Yield Curve & Top Movers) at scale 3.0 -> exact 1080×1350 px PNG.
@@ -704,18 +768,21 @@ public struct BriefPosterView: View {
         theme: PosterTheme = .obsidianGold,
         includeKzgSeal: Bool = true
     ) -> (image: UIImage?, pngData: Data?) {
-        let image = renderPage3Image(
-            snapshot: snapshot,
-            yieldCurve: yieldCurve,
-            movers: movers,
-            l10n: l10n,
-            theme: theme,
-            includeKzgSeal: includeKzgSeal
-        )
-        return (image, image?.pngData())
+        autoreleasepool {
+            let image = renderPage3Image(
+                snapshot: snapshot,
+                yieldCurve: yieldCurve,
+                movers: movers,
+                l10n: l10n,
+                theme: theme,
+                includeKzgSeal: includeKzgSeal
+            )
+            return (image, image?.pngData())
+        }
     }
 
     /// Renders a crisp 3-page institutional PDF monograph (Page 1: Executive Pulse, Page 2: Attribution Scorecard, Page 3: Yield Curve & Top Movers).
+    /// Streams one page at a time inside nested `autoreleasepool` scopes to prevent Jetsam transient bitmap spikes.
     @MainActor
     public static func renderExecutiveMonographPDF(
         snapshot: MarketSnapshot,
@@ -729,41 +796,66 @@ public struct BriefPosterView: View {
         yieldCurve: YieldCurveSnapshot? = nil,
         movers: TopMoversSummary? = nil
     ) -> Data? {
-        let page1Image = renderPage1Image(
-            snapshot: snapshot,
-            assessment: assessment,
-            nextEvent: nextEvent,
-            l10n: l10n,
-            theme: theme,
-            includeKzgSeal: includeKzgSeal
-        )
-        let report = attribution ?? RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
-        let page2Image = renderPage2Image(
-            snapshot: snapshot,
-            assessment: assessment,
-            attribution: report,
-            nextEvent: nextEvent,
-            triggeredAlerts: triggeredAlerts,
-            l10n: l10n,
-            theme: theme,
-            includeKzgSeal: includeKzgSeal
-        )
-        let curve = yieldCurve ?? YieldCurveEngine.analyze(snapshot: snapshot)
-        let summary = movers ?? TopMoversEngine.rank(snapshot: snapshot, mode: .oneDay, limit: 4)
-        let page3Image = renderPage3Image(
-            snapshot: snapshot,
-            yieldCurve: curve,
-            movers: summary,
-            l10n: l10n,
-            theme: theme,
-            includeKzgSeal: includeKzgSeal
-        )
-        return assembleExecutiveMonographPDF(
-            page1Image: page1Image,
-            page2Image: page2Image,
-            page3Image: page3Image,
-            title: pdfDocumentTitle(l10n: l10n)
-        )
+        let pageBounds = CGRect(x: 0, y: 0, width: 360, height: 450)
+        let format = UIGraphicsPDFRendererFormat()
+        format.documentInfo = [
+            kCGPDFContextTitle as String: pdfDocumentTitle(l10n: l10n),
+            kCGPDFContextCreator as String: "MacroPulse"
+        ]
+        var renderedPageCount = 0
+        let data = autoreleasepool {
+            let renderer = UIGraphicsPDFRenderer(bounds: pageBounds, format: format)
+            return renderer.pdfData { context in
+                autoreleasepool {
+                    if let page1Image = renderPage1Image(
+                        snapshot: snapshot,
+                        assessment: assessment,
+                        nextEvent: nextEvent,
+                        l10n: l10n,
+                        theme: theme,
+                        includeKzgSeal: includeKzgSeal
+                    ) {
+                        context.beginPage()
+                        page1Image.draw(in: pageBounds)
+                        renderedPageCount += 1
+                    }
+                }
+                autoreleasepool {
+                    let report = attribution ?? RegimeAttributionEngine.analyze(snapshot: snapshot, assessment: assessment)
+                    if let page2Image = renderPage2Image(
+                        snapshot: snapshot,
+                        assessment: assessment,
+                        attribution: report,
+                        nextEvent: nextEvent,
+                        triggeredAlerts: triggeredAlerts,
+                        l10n: l10n,
+                        theme: theme,
+                        includeKzgSeal: includeKzgSeal
+                    ) {
+                        context.beginPage()
+                        page2Image.draw(in: pageBounds)
+                        renderedPageCount += 1
+                    }
+                }
+                autoreleasepool {
+                    let curve = yieldCurve ?? YieldCurveEngine.analyze(snapshot: snapshot)
+                    let summary = movers ?? TopMoversEngine.rank(snapshot: snapshot, mode: .oneDay, limit: 4)
+                    if let page3Image = renderPage3Image(
+                        snapshot: snapshot,
+                        yieldCurve: curve,
+                        movers: summary,
+                        l10n: l10n,
+                        theme: theme,
+                        includeKzgSeal: includeKzgSeal
+                    ) {
+                        context.beginPage()
+                        page3Image.draw(in: pageBounds)
+                        renderedPageCount += 1
+                    }
+                }
+            }
+        }
+        return (renderedPageCount == 3 && !data.isEmpty) ? data : nil
     }
 
     @MainActor
@@ -775,18 +867,20 @@ public struct BriefPosterView: View {
         theme: PosterTheme,
         includeKzgSeal: Bool
     ) -> UIImage? {
-        let content = MorningBriefPosterCanvas(
-            snapshot: snapshot,
-            assessment: assessment,
-            nextEvent: nextEvent,
-            l10n: l10n,
-            theme: theme,
-            includeKzgSeal: includeKzgSeal
-        )
-        let renderer = ImageRenderer(content: content)
-        renderer.scale = 3.0
-        renderer.proposedSize = ProposedViewSize(width: 360, height: 450)
-        return renderer.uiImage
+        autoreleasepool {
+            let content = MorningBriefPosterCanvas(
+                snapshot: snapshot,
+                assessment: assessment,
+                nextEvent: nextEvent,
+                l10n: l10n,
+                theme: theme,
+                includeKzgSeal: includeKzgSeal
+            )
+            let renderer = ImageRenderer(content: content)
+            renderer.scale = 3.0
+            renderer.proposedSize = ProposedViewSize(width: 360, height: 450)
+            return renderer.uiImage
+        }
     }
 
     @MainActor
@@ -800,20 +894,22 @@ public struct BriefPosterView: View {
         theme: PosterTheme,
         includeKzgSeal: Bool
     ) -> UIImage? {
-        let content = MacroBriefScorecardCanvas(
-            snapshot: snapshot,
-            assessment: assessment,
-            attribution: attribution,
-            nextEvent: nextEvent,
-            triggeredAlerts: triggeredAlerts,
-            l10n: l10n,
-            theme: theme,
-            includeKzgSeal: includeKzgSeal
-        )
-        let renderer = ImageRenderer(content: content)
-        renderer.scale = 3.0
-        renderer.proposedSize = ProposedViewSize(width: 360, height: 450)
-        return renderer.uiImage
+        autoreleasepool {
+            let content = MacroBriefScorecardCanvas(
+                snapshot: snapshot,
+                assessment: assessment,
+                attribution: attribution,
+                nextEvent: nextEvent,
+                triggeredAlerts: triggeredAlerts,
+                l10n: l10n,
+                theme: theme,
+                includeKzgSeal: includeKzgSeal
+            )
+            let renderer = ImageRenderer(content: content)
+            renderer.scale = 3.0
+            renderer.proposedSize = ProposedViewSize(width: 360, height: 450)
+            return renderer.uiImage
+        }
     }
 
     @MainActor
@@ -825,48 +921,20 @@ public struct BriefPosterView: View {
         theme: PosterTheme,
         includeKzgSeal: Bool
     ) -> UIImage? {
-        let content = MacroBriefYieldMoversCanvas(
-            snapshot: snapshot,
-            yieldCurve: yieldCurve,
-            movers: movers,
-            l10n: l10n,
-            theme: theme,
-            includeKzgSeal: includeKzgSeal
-        )
-        let renderer = ImageRenderer(content: content)
-        renderer.scale = 3.0
-        renderer.proposedSize = ProposedViewSize(width: 360, height: 450)
-        return renderer.uiImage
-    }
-
-    @MainActor
-    private static func assembleExecutiveMonographPDF(
-        page1Image: UIImage?,
-        page2Image: UIImage?,
-        page3Image: UIImage?,
-        title: String
-    ) -> Data? {
-        guard let page1Image, let page2Image, let page3Image else {
-            return nil
+        autoreleasepool {
+            let content = MacroBriefYieldMoversCanvas(
+                snapshot: snapshot,
+                yieldCurve: yieldCurve,
+                movers: movers,
+                l10n: l10n,
+                theme: theme,
+                includeKzgSeal: includeKzgSeal
+            )
+            let renderer = ImageRenderer(content: content)
+            renderer.scale = 3.0
+            renderer.proposedSize = ProposedViewSize(width: 360, height: 450)
+            return renderer.uiImage
         }
-        let pageBounds = CGRect(x: 0, y: 0, width: 360, height: 450)
-        let format = UIGraphicsPDFRendererFormat()
-        format.documentInfo = [
-            kCGPDFContextTitle as String: title,
-            kCGPDFContextCreator as String: "MacroPulse"
-        ]
-        let renderer = UIGraphicsPDFRenderer(bounds: pageBounds, format: format)
-        let data = renderer.pdfData { context in
-            context.beginPage()
-            page1Image.draw(in: pageBounds)
-
-            context.beginPage()
-            page2Image.draw(in: pageBounds)
-
-            context.beginPage()
-            page3Image.draw(in: pageBounds)
-        }
-        return data.isEmpty ? nil : data
     }
 }
 
@@ -1052,7 +1120,6 @@ private struct ResponsivePosterDisplay: View {
 private struct FullPosterPreviewSheet: View {
     @ObservedObject var viewModel: MacroPulseViewModel
     let pngData: Data?
-    let pdfData: Data?
     let previewImage: UIImage?
 
     @Environment(\.dismiss) private var dismiss
@@ -1070,6 +1137,18 @@ private struct FullPosterPreviewSheet: View {
         colorScheme == .light
             ? ObsidianTheme.textPrimary.opacity(0.16)
             : ObsidianTheme.darkCarbonObsidian.opacity(0.72)
+    }
+
+    private var lazyPDFRequest: LazyMacroBriefPDF {
+        LazyMacroBriefPDF(
+            snapshot: viewModel.snapshot,
+            assessment: viewModel.assessment,
+            nextEvent: viewModel.nextMajorEvent,
+            triggeredAlerts: viewModel.triggeredAlerts,
+            l10n: l10n,
+            theme: theme,
+            includeKzgSeal: viewModel.kzgSignatureEnabled
+        )
     }
 
     var body: some View {
@@ -1212,38 +1291,36 @@ private struct FullPosterPreviewSheet: View {
                             }
                         }
 
-                        if let pdfData {
-                            let pdfPreviewImage: Image = previewImage.map { Image(uiImage: $0) }
-                                ?? Image(systemName: "doc.richtext")
-                            let pdfTitle = BriefPosterView.pdfDocumentTitle(l10n: l10n)
-                            ShareLink(
-                                item: MacroBriefPDF(pdfData: pdfData),
-                                subject: Text(pdfTitle),
-                                preview: SharePreview(
-                                    pdfTitle,
-                                    image: pdfPreviewImage
-                                )
-                            ) {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "doc.richtext.fill")
-                                        .font(.system(size: 12.5, weight: .semibold))
-                                        .foregroundStyle(ObsidianTheme.champagne)
-                                    Text("\(t("Export 3-Page PDF", "导出 3页 PDF 研报")) · 3P")
-                                        .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
-                                        .foregroundStyle(ObsidianTheme.textPrimary)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.82)
-                                }
-                                .frame(maxWidth: 360)
-                                .padding(.vertical, 12.5)
-                                .background(ObsidianTheme.milledGraphite, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                        .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.75)
-                                )
+                        let pdfPreviewImage: Image = previewImage.map { Image(uiImage: $0) }
+                            ?? Image(systemName: "doc.richtext")
+                        let pdfTitle = BriefPosterView.pdfDocumentTitle(l10n: l10n)
+                        ShareLink(
+                            item: lazyPDFRequest,
+                            subject: Text(pdfTitle),
+                            preview: SharePreview(
+                                pdfTitle,
+                                image: pdfPreviewImage
+                            )
+                        ) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "doc.richtext.fill")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(ObsidianTheme.champagne)
+                                Text("\(t("Export 3-Page PDF", "导出 3页 PDF 研报")) · 3P")
+                                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(ObsidianTheme.textPrimary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.82)
                             }
-                            .accessibilityIdentifier("brief_export_pdf_button")
+                            .frame(maxWidth: 360)
+                            .padding(.vertical, 12.5)
+                            .background(ObsidianTheme.milledGraphite, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .strokeBorder(ObsidianTheme.champagneHairline, lineWidth: 0.75)
+                            )
                         }
+                        .accessibilityIdentifier("brief_export_pdf_button")
                     }
                 }
                 .padding(.horizontal, 20)
@@ -1459,7 +1536,7 @@ public struct MorningBriefPosterCanvas: View {
                         HStack(spacing: 10) {
                             posterTriadReadout(
                                 label: l10n.isChinese ? "流动" : "LIQ",
-                                value: "\(Int(assessment.liquidityScore.rounded()))",
+                                value: "\(MacroFormatting.safeInt(assessment.liquidityScore, min: 0, max: 100))",
                                 color: theme.primaryInk
                             )
                             Rectangle()
@@ -1467,7 +1544,7 @@ public struct MorningBriefPosterCanvas: View {
                                 .frame(width: 0.5, height: 9)
                             posterTriadReadout(
                                 label: l10n.isChinese ? "增长" : "GRW",
-                                value: String(format: "%+.0f", assessment.growthScore),
+                                value: assessment.growthScore.isFinite ? String(format: "%+.0f", assessment.growthScore) : "--",
                                 color: theme.primaryInk
                             )
                             Rectangle()
@@ -1475,7 +1552,7 @@ public struct MorningBriefPosterCanvas: View {
                                 .frame(width: 0.5, height: 9)
                             posterTriadReadout(
                                 label: l10n.isChinese ? "压力" : "STR",
-                                value: "\(Int(assessment.stressScore.rounded()))",
+                                value: "\(MacroFormatting.safeInt(assessment.stressScore, min: 0, max: 100))",
                                 color: regimeColor
                             )
                         }
@@ -1687,8 +1764,10 @@ public struct MorningBriefPosterCanvas: View {
 
             // 30D Trajectory Trail inside engraved mini dial
             let pts: [CGPoint] = assessment.trajectory.map { stop in
-                let nx = min(max(0.5 + stop.coordinate.x * 0.34, 0.16), 0.84)
-                let ny = min(max(0.5 - stop.coordinate.y * 0.34, 0.16), 0.84)
+                let rawX = stop.coordinate.x.isFinite ? stop.coordinate.x : 0.0
+                let rawY = stop.coordinate.y.isFinite ? stop.coordinate.y : 0.0
+                let nx = min(max(0.5 + rawX * 0.34, 0.16), 0.84)
+                let ny = min(max(0.5 - rawY * 0.34, 0.16), 0.84)
                 return CGPoint(
                     x: rect.minX + rect.width * CGFloat(nx),
                     y: rect.minY + rect.height * CGFloat(ny)
@@ -1719,8 +1798,10 @@ public struct MorningBriefPosterCanvas: View {
                 }
             }
 
-            let nx = min(max(0.5 + assessment.coordinate.x * 0.34, 0.16), 0.84)
-            let ny = min(max(0.5 - assessment.coordinate.y * 0.34, 0.16), 0.84)
+            let curX = assessment.coordinate.x.isFinite ? assessment.coordinate.x : 0.0
+            let curY = assessment.coordinate.y.isFinite ? assessment.coordinate.y : 0.0
+            let nx = min(max(0.5 + curX * 0.34, 0.16), 0.84)
+            let ny = min(max(0.5 - curY * 0.34, 0.16), 0.84)
             let px = rect.minX + rect.width * CGFloat(nx)
             let py = rect.minY + rect.height * CGFloat(ny)
 
@@ -1960,7 +2041,7 @@ public struct MacroBriefScorecardCanvas: View {
                 HStack(spacing: 6) {
                     scorecardTriadChip(
                         label: "L",
-                        value: "\(Int(assessment.liquidityScore.rounded()))",
+                        value: "\(MacroFormatting.safeInt(assessment.liquidityScore, min: 0, max: 100))",
                         color: theme.primaryInk
                     )
                     Rectangle()
@@ -1976,7 +2057,7 @@ public struct MacroBriefScorecardCanvas: View {
                         .frame(width: 0.5, height: 8.5)
                     scorecardTriadChip(
                         label: "S",
-                        value: "\(Int(assessment.stressScore.rounded()))",
+                        value: "\(MacroFormatting.safeInt(assessment.stressScore, min: 0, max: 100))",
                         color: regimeColor
                     )
                 }
@@ -2329,11 +2410,12 @@ public struct MacroBriefScorecardCanvas: View {
         maxMagnitude: Double,
         tint: Color
     ) -> some View {
-        let safeMax = max(maxMagnitude, 1.0)
-        let ratio = min(max(abs(points) / safeMax, 0.08), 1.0)
+        let safePoints = points.isFinite ? points : 0.0
+        let safeMax = (maxMagnitude.isFinite && maxMagnitude > 1.0) ? maxMagnitude : 1.0
+        let ratio = min(max(abs(safePoints) / safeMax, 0.08), 1.0)
         let halfWidth: CGFloat = 25.0
         let fillWidth = max(halfWidth * CGFloat(ratio), 2.5)
-        let isPositive = points >= 0.0
+        let isPositive = safePoints >= 0.0
 
         return ZStack(alignment: .center) {
             Capsule(style: .continuous)
@@ -2456,7 +2538,7 @@ public struct MacroBriefScorecardCanvas: View {
 
     private func formattedSignedInt(_ value: Double, suffix: String) -> String {
         guard value.isFinite else { return "--" }
-        let rounded = Int(value.rounded())
+        let rounded = MacroFormatting.safeInt(value)
         if rounded == 0 { return "0\(suffix)" }
         return rounded > 0 ? "+\(rounded)\(suffix)" : "\(rounded)\(suffix)"
     }
@@ -3167,7 +3249,7 @@ public struct MacroBriefYieldMoversCanvas: View {
 
     private func compactSignedBps(_ bps: Double) -> String {
         guard bps.isFinite else { return "--" }
-        let rounded = Int(bps.rounded())
+        let rounded = MacroFormatting.safeInt(bps)
         if rounded == 0 { return "0bp" }
         return rounded > 0 ? "+\(rounded)bp" : "\(rounded)bp"
     }
@@ -3199,6 +3281,8 @@ private struct LiveWidgetSmallPreview: View {
         let tnx = quote(.us10y)
         let vix = quote(.vix)
         let spx = quote(.spx)
+        let liqInt = MacroFormatting.safeInt(assessment.liquidityScore, min: 0, max: 100)
+        let strInt = MacroFormatting.safeInt(assessment.stressScore, min: 0, max: 100)
 
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
@@ -3227,8 +3311,8 @@ private struct LiveWidgetSmallPreview: View {
 
                     Text(
                         isChinese
-                            ? "流动 \(Int(assessment.liquidityScore.rounded())) · 压力 \(Int(assessment.stressScore.rounded()))"
-                            : "LIQ \(Int(assessment.liquidityScore.rounded())) · STR \(Int(assessment.stressScore.rounded()))"
+                            ? "流动 \(liqInt) · 压力 \(strInt)"
+                            : "LIQ \(liqInt) · STR \(strInt)"
                     )
                     .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                     .monospacedDigit()
@@ -3314,6 +3398,8 @@ private struct LiveWidgetMediumPreview: View {
     var body: some View {
         let benchmarks: [MacroAssetID] = [.us10y, .dxy, .vix, .spx]
         let curveSpreadBps = (quote(.us10y).price - quote(.us3m).price) * 100.0
+        let liqInt = MacroFormatting.safeInt(assessment.liquidityScore, min: 0, max: 100)
+        let grwText = assessment.growthScore.isFinite ? String(format: "%+.0f", assessment.growthScore) : "--"
 
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
@@ -3332,8 +3418,8 @@ private struct LiveWidgetMediumPreview: View {
                         .lineLimit(1)
                     Text(
                         isChinese
-                            ? "流动 \(Int(assessment.liquidityScore.rounded())) · 增长 \(String(format: "%+.0f", assessment.growthScore))"
-                            : "LIQ \(Int(assessment.liquidityScore.rounded())) · GRW \(String(format: "%+.0f", assessment.growthScore))"
+                            ? "流动 \(liqInt) · 增长 \(grwText)"
+                            : "LIQ \(liqInt) · GRW \(grwText)"
                     )
                     .font(.system(size: 8.4, weight: .medium, design: .monospaced))
                     .monospacedDigit()
@@ -3485,11 +3571,11 @@ private struct LiveWidgetLargePreview: View {
 
             // Middle 3-Column Triad + Curve/HYG Breadth Strip
             HStack(spacing: 0) {
-                largeTriadCell(label: isChinese ? "流动性" : "LIQUIDITY", value: "\(Int(assessment.liquidityScore.rounded()))", tint: ObsidianTheme.textPrimary)
+                largeTriadCell(label: isChinese ? "流动性" : "LIQUIDITY", value: "\(MacroFormatting.safeInt(assessment.liquidityScore, min: 0, max: 100))", tint: ObsidianTheme.textPrimary)
                 HairlineDivider(axis: .vertical).frame(height: 22)
-                largeTriadCell(label: isChinese ? "增长动能" : "GROWTH", value: String(format: "%+.0f", assessment.growthScore), tint: ObsidianTheme.textPrimary)
+                largeTriadCell(label: isChinese ? "增长动能" : "GROWTH", value: assessment.growthScore.isFinite ? String(format: "%+.0f", assessment.growthScore) : "--", tint: ObsidianTheme.textPrimary)
                 HairlineDivider(axis: .vertical).frame(height: 22)
-                largeTriadCell(label: isChinese ? "压力指数" : "STRESS", value: "\(Int(assessment.stressScore.rounded()))", tint: regimeColor)
+                largeTriadCell(label: isChinese ? "压力指数" : "STRESS", value: "\(MacroFormatting.safeInt(assessment.stressScore, min: 0, max: 100))", tint: regimeColor)
             }
 
             HStack(spacing: 6) {
@@ -3633,7 +3719,8 @@ private struct LiveWidgetLockCircularPreview: View {
     let isChinese: Bool
 
     var body: some View {
-        let stress = min(max(assessment.stressScore, 0.0), 100.0)
+        let rawStress = assessment.stressScore.isFinite ? assessment.stressScore : 0.0
+        let stress = min(max(rawStress, 0.0), 100.0)
         let qCode = String(assessment.regime.code.prefix(2))
         let regimeColor = ObsidianTheme.regimeColor(assessment.regime)
 
@@ -3649,7 +3736,7 @@ private struct LiveWidgetLockCircularPreview: View {
                     Text(qCode)
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(ObsidianTheme.champagne)
-                    Text("\(Int(stress.rounded()))")
+                    Text("\(MacroFormatting.safeInt(stress, min: 0, max: 100))")
                         .font(.system(size: 17, weight: .bold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(ObsidianTheme.textPrimary)
@@ -3688,7 +3775,10 @@ private struct LiveWidgetLockRectPreview: View {
         let vix = quote(.vix)
         let curveSpreadBps = (tnx.price - quote(.us3m).price) * 100.0
         let qCode = String(assessment.regime.code.prefix(2))
-        let conf = Int(assessment.confidence.rounded())
+        let conf = MacroFormatting.safeInt(assessment.confidence, min: 0, max: 100)
+        let liqInt = MacroFormatting.safeInt(assessment.liquidityScore, min: 0, max: 100)
+        let grwText = assessment.growthScore.isFinite ? String(format: "%+.0f", assessment.growthScore) : "--"
+        let strInt = MacroFormatting.safeInt(assessment.stressScore, min: 0, max: 100)
 
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
@@ -3710,8 +3800,8 @@ private struct LiveWidgetLockRectPreview: View {
 
             Text(
                 isChinese
-                    ? "流动 \(Int(assessment.liquidityScore.rounded())) · 增长 \(String(format: "%+.0f", assessment.growthScore)) · 压力 \(Int(assessment.stressScore.rounded()))"
-                    : "LIQ \(Int(assessment.liquidityScore.rounded())) · GRW \(String(format: "%+.0f", assessment.growthScore)) · STR \(Int(assessment.stressScore.rounded()))"
+                    ? "流动 \(liqInt) · 增长 \(grwText) · 压力 \(strInt)"
+                    : "LIQ \(liqInt) · GRW \(grwText) · STR \(strInt)"
             )
             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
             .monospacedDigit()

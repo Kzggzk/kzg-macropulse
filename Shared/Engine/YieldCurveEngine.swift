@@ -129,12 +129,14 @@ public struct YieldCurveSnapshot: Hashable, Sendable {
 /// Pure, deterministic analyzer for the 4-tenor US Treasury curve (`3M`, `5Y`, `10Y`, `30Y`).
 public enum YieldCurveEngine: Sendable {
     /// Analyzes the live or fallback US Treasury quotes in `snapshot`.
-    /// Missing quotes or non-finite values safely fall back to `0.0`.
+    /// Missing or non-finite tenor quotes in partial snapshots safely fall back to `asset.fallbackPrice`,
+    /// while an explicitly empty snapshot holds the neutral `0.0` baseline.
     public static func analyze(snapshot: MarketSnapshot) -> YieldCurveSnapshot {
-        let p3m = makeTenorPoint(label: "3M", years: 0.25, asset: .us3m, snapshot: snapshot)
-        let p5y = makeTenorPoint(label: "5Y", years: 5.0, asset: .us5y, snapshot: snapshot)
-        let p10y = makeTenorPoint(label: "10Y", years: 10.0, asset: .us10y, snapshot: snapshot)
-        let p30y = makeTenorPoint(label: "30Y", years: 30.0, asset: .us30y, snapshot: snapshot)
+        let useFallbackForMissing = !snapshot.quotes.isEmpty
+        let p3m = makeTenorPoint(label: "3M", years: 0.25, asset: .us3m, snapshot: snapshot, useFallbackForMissing: useFallbackForMissing)
+        let p5y = makeTenorPoint(label: "5Y", years: 5.0, asset: .us5y, snapshot: snapshot, useFallbackForMissing: useFallbackForMissing)
+        let p10y = makeTenorPoint(label: "10Y", years: 10.0, asset: .us10y, snapshot: snapshot, useFallbackForMissing: useFallbackForMissing)
+        let p30y = makeTenorPoint(label: "30Y", years: 30.0, asset: .us30y, snapshot: snapshot, useFallbackForMissing: useFallbackForMissing)
 
         let y3m = p3m.currentYield
         let y5 = p5y.currentYield
@@ -185,10 +187,16 @@ public enum YieldCurveEngine: Sendable {
         label: String,
         years: Double,
         asset: MacroAssetID,
-        snapshot: MarketSnapshot
+        snapshot: MarketSnapshot,
+        useFallbackForMissing: Bool
     ) -> YieldCurveTenorPoint {
         let quote = snapshot.quote(for: asset)
-        let currentYield = finite(quote?.price)
+        let currentYield: Double
+        if let price = quote?.price, price.isFinite {
+            currentYield = price
+        } else {
+            currentYield = useFallbackForMissing ? finite(asset.fallbackPrice) : 0.0
+        }
         let prior30DYield = quote?.history.first(where: { $0.close.isFinite })?.close ?? currentYield
         let change30DBps = finite((currentYield - prior30DYield) * 100.0)
 

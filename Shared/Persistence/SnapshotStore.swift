@@ -519,12 +519,24 @@ public enum SnapshotStore: Sendable {
         }
     }
 
-    /// Only accesses the App Group suite when the provisioning container actually exists on this build.
-    private static func provisionedSharedDefaults() -> UserDefaults? {
-        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) != nil else {
-            return nil
+    private final class SharedDefaultsBox: @unchecked Sendable {
+        let defaults: UserDefaults?
+
+        init(appGroupIdentifier: String) {
+            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) != nil {
+                self.defaults = UserDefaults(suiteName: appGroupIdentifier)
+            } else {
+                self.defaults = nil
+            }
         }
-        return UserDefaults(suiteName: appGroupIdentifier)
+    }
+
+    private static let cachedSharedDefaults = SharedDefaultsBox(appGroupIdentifier: appGroupIdentifier)
+
+    /// Only accesses the App Group suite when the provisioning container actually exists on this build.
+    /// Memoized once per process lifetime so containerURL lookup runs at most once.
+    private static func provisionedSharedDefaults() -> UserDefaults? {
+        cachedSharedDefaults.defaults
     }
 }
 

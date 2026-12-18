@@ -278,10 +278,10 @@ def verify_project_yml(report: VerificationReport) -> None:
 
     mv = extract_marketing_version(text)
     bn = extract_build_number(text)
-    if mv != "1.06":
-        report.fail(f'project.yml MARKETING_VERSION must be "1.06", got {mv!r}')
-    if bn < 28:
-        report.fail(f"project.yml CURRENT_PROJECT_VERSION must be >= 28 (allows Checkpoint #2 bump to 29), got {bn}")
+    if mv != "1.07":
+        report.fail(f'project.yml MARKETING_VERSION must be "1.07", got {mv!r}')
+    if bn < 31:
+        report.fail(f"project.yml CURRENT_PROJECT_VERSION must be >= 31, got {bn}")
 
     # Verify every path referenced in project.yml exists
     paths = re.findall(r"^\s*-?\s*path:\s*([^\s#]+)", text, flags=re.MULTILINE)
@@ -295,7 +295,7 @@ def verify_project_yml(report: VerificationReport) -> None:
     if "PrivacyInfo.xcprivacy" not in widget_block.split("excludes:")[1].split("- path:")[0]:
         report.fail("project.yml MacroPulseWidget should exclude PrivacyInfo.xcprivacy from Widget folder glob")
     else:
-        report.ok(f"project.yml: MARKETING_VERSION={mv} (Build {bn} >= 28), all paths valid, signing & concurrency settings exact, zero duplicate resources")
+        report.ok(f"project.yml: MARKETING_VERSION={mv} (Build {bn} >= 31), all paths valid, signing & concurrency settings exact, zero duplicate resources")
 
 
 def collect_swift_files() -> Dict[str, List[Path]]:
@@ -1022,7 +1022,7 @@ def verify_live_yahoo_schema(report: VerificationReport) -> None:
     def probe_crypto(url: str) -> Tuple[str, bool]:
         for _ in range(2):
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": "MacroPulse/1.06", "Accept": "application/json"})
+                req = urllib.request.Request(url, headers={"User-Agent": "MacroPulse/1.07", "Accept": "application/json"})
                 with urllib.request.urlopen(req, timeout=7) as resp:
                     payload = json.loads(resp.read().decode("utf-8"))
                 if "data" in payload or ("result" in payload and not payload.get("error")):
@@ -2046,12 +2046,11 @@ def verify_v106_mega_universe_invariants(groups: Dict[str, List[Path]], report: 
             doc_leaks.append(f"{rel_dp}: binance.com")
 
     checks = [
-        (mv == "1.06" and bn >= 28
-         and 'currentVersion: String = "1.06"' in changelog_src
+        (marketing_version_at_least(proj_src, "1.06") and bn >= 28
          and 'id: "release_1_06"' in changelog_src
          and 'releaseDate: "2026-12-15"' in changelog_src
          and len(re.findall(r'id:\s*"v106_\w+"', changelog_src)) >= 6,
-         f'v1.06: expected MARKETING_VERSION=="1.06" (got {mv}), CURRENT_PROJECT_VERSION>=28 (got {bn}), and MacroPulseChangelog currentVersion=="1.06" + release_1_06 with 6 v106_* highlights'),
+         f'v1.06: expected MARKETING_VERSION>="1.06" (got {mv}), CURRENT_PROJECT_VERSION>=28 (got {bn}), and MacroPulseChangelog release_1_06 with 6 v106_* highlights'),
         (len(asset_cases) == 36,
          f"v1.06: expected exactly 36 MacroAssetID cases, found {len(asset_cases)}"),
         (len(cat_cases) == 8 and "megaCap" in cat_cases,
@@ -2115,7 +2114,7 @@ def verify_v106_mega_universe_invariants(groups: Dict[str, List[Path]], report: 
         ("MacroCalendarView.swift", cal_view_src, ("calendar_tz_", "formattedDateTime(in:")),
         ("BriefPosterView.swift", brief_view_src, ("yieldAndMovers", "UIGraphicsPDFRenderer")),
         ("SettingsView.swift", settings_view_src, ("settings_haptics_toggle", "settings_default_tab_picker", "settings_reset_all_button")),
-        ("Widget/MacroPulseWidget.swift", widget_src, ("YieldCurveEngine", "TopMoversEngine", "MacroArcadeStore", "macropulse://")),
+        ("Widget/MacroPulseWidget.swift", widget_src, ("YieldCurveEngine", "RankedMover", "MacroArcadeStore", "macropulse://")),
     ]
     for label, blob, req_tokens in token_groups:
         missing = [tok for tok in req_tokens if tok not in blob]
@@ -2134,10 +2133,161 @@ def verify_v106_mega_universe_invariants(groups: Dict[str, List[Path]], report: 
 
     if not failed_any:
         report.ok(
-            f"v1.06 Mega-Universe invariants verified: MARKETING_VERSION 1.06 (Build {bn} >= 28), "
+            f"v1.06 Mega-Universe invariants preserved: MARKETING_VERSION {mv} (>=1.06, Build {bn} >= 28), "
             f"36 assets / 8 classes / 39 alerts / 8 desks / 20 multi-currency / 6 crypto fallbacks, "
             f"Shared/ import isolation, 15 new Wave-A files (12 quiz questions), Wave-B wiring, "
             f"UITests 26-32, docs R1-R59 redaction clean, and {len(test_methods)} unit tests (>=300)"
+        )
+
+
+def _extract_brace_block(code: str, anchor_pattern: str) -> Optional[str]:
+    """Extracts the brace-delimited body following the first match of anchor_pattern."""
+    m = re.search(anchor_pattern, code)
+    if not m:
+        return None
+    brace_start = code.find("{", m.end() - 1)
+    if brace_start == -1:
+        return None
+    depth = 0
+    for idx in range(brace_start, len(code)):
+        ch = code[idx]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return code[brace_start : idx + 1]
+    return None
+
+
+def verify_v107_crash_hotfix_invariants(groups: Dict[str, List[Path]], report: VerificationReport) -> None:
+    """Verifies MacroPulse v1.07 (Build >=31) P0 Crash-Prevention Guards: CoreHaptics isolation, zero duplicate-key traps, memoized SnapshotStore, MacroFormatting.safeInt, Canvas Radar sparklines, lazy autoreleasepool PDF, and >=335 unit tests."""
+    proj_src = (ROOT / "project.yml").read_text(encoding="utf-8")
+    changelog_src = (ROOT / "Shared/Models/MacroPulseChangelog.swift").read_text(encoding="utf-8")
+    haptics_src = (ROOT / "Sources/Services/HapticsManager.swift").read_text(encoding="utf-8")
+    vm_src = (ROOT / "Sources/ViewModels/MacroPulseViewModel.swift").read_text(encoding="utf-8")
+    content_src = (ROOT / "Sources/Views/ContentView.swift").read_text(encoding="utf-8")
+    asset_src = (ROOT / "Shared/Models/MacroAsset.swift").read_text(encoding="utf-8")
+    stress_engine_src = (ROOT / "Sources/Engine/StressEngine.swift").read_text(encoding="utf-8")
+    comparison_src = (ROOT / "Sources/Engine/ScenarioComparisonEngine.swift").read_text(encoding="utf-8")
+    snapshot_store_src = (ROOT / "Shared/Persistence/SnapshotStore.swift").read_text(encoding="utf-8")
+    fmt_src = (ROOT / "Shared/Utilities/MacroFormatting.swift").read_text(encoding="utf-8")
+    data_src = (ROOT / "Shared/Services/MacroDataService.swift").read_text(encoding="utf-8")
+    radar_src = (ROOT / "Sources/Views/RadarView.swift").read_text(encoding="utf-8")
+    brief_src = (ROOT / "Sources/Views/BriefPosterView.swift").read_text(encoding="utf-8")
+    widget_src = (ROOT / "Widget/MacroPulseWidget.swift").read_text(encoding="utf-8")
+    roadmap_src = (ROOT / "ROADMAP.md").read_text(encoding="utf-8")
+    evolution_src = (ROOT / "EVOLUTION_LOG.md").read_text(encoding="utf-8")
+    tests_src = "\n".join(f.read_text(encoding="utf-8") for f in sorted((ROOT / "Tests/MacroPulseTests").rglob("*.swift")))
+
+    haptics_code, _ = strip_swift_comments_and_strings(haptics_src)
+    vm_code, _ = strip_swift_comments_and_strings(vm_src)
+    asset_code, _ = strip_swift_comments_and_strings(asset_src)
+    stress_code, _ = strip_swift_comments_and_strings(stress_engine_src)
+    comparison_code, _ = strip_swift_comments_and_strings(comparison_src)
+    radar_code, _ = strip_swift_comments_and_strings(radar_src)
+
+    haptics_init_body = _extract_brace_block(haptics_code, r"\bprivate\s+init\s*\(") or ""
+    vm_init_body = _extract_brace_block(vm_code, r"\bpublic\s+init\s*\(") or ""
+    asset_tile_body = _extract_brace_block(radar_code, r"\bstruct\s+AssetPulseTile\s*:\s*View\b") or ""
+
+    mv = extract_marketing_version(proj_src)
+    bn = extract_build_number(proj_src)
+
+    dup_key_leaks = [
+        rel
+        for rel, code in (
+            ("Shared/Models/MacroAsset.swift", asset_code),
+            ("Sources/Engine/StressEngine.swift", stress_code),
+            ("Sources/Engine/ScenarioComparisonEngine.swift", comparison_code),
+        )
+        if "Dictionary(uniqueKeysWithValues:" in code
+    ]
+
+    checks = [
+        (mv == "1.07" and bn >= 31
+         and "com.apple.security.application-groups" not in proj_src
+         and ".entitlements" not in proj_src,
+         f'v1.07: project.yml must set MARKETING_VERSION=="1.07" (got {mv}), CURRENT_PROJECT_VERSION>=31 (got {bn}), and add zero unentitled App Groups/entitlements'),
+        ('currentVersion: String = "1.07"' in changelog_src
+         and 'id: "release_1_07"' in changelog_src
+         and 'releaseDate: "2026-12-18"' in changelog_src
+         and len(re.findall(r'id:\s*"v107_\w+"', changelog_src)) >= 4,
+         'v1.07: MacroPulseChangelog.swift must set currentVersion=="1.07" and include release_1_07 (2026-12-18) with 4 v107_* highlights'),
+        (bool(re.search(r"\bnonisolated\b[^\n]*\bfunc\s+makeStoppedHandler\b", haptics_code))
+         and bool(re.search(r"\bnonisolated\b[^\n]*\bfunc\s+makeResetHandler\b", haptics_code))
+         and bool(haptics_init_body)
+         and "prepareEngineIfNeeded" not in haptics_init_body
+         and "canRunCoreHaptics" in haptics_code
+         and "isLowPowerModeEnabled" in haptics_code,
+         "v1.07 CRASH GUARD: HapticsManager.swift must define nonisolated makeStoppedHandler/makeResetHandler, guard canRunCoreHaptics (background + Low Power Mode), and NOT call prepareEngineIfNeeded() in init()"),
+        (bool(vm_init_body)
+         and "SnapshotStore.loadHapticsEnabled()" in vm_init_body
+         and "HapticsManager.shared" not in vm_init_body
+         and "func cachedRollingCorrelation(row:" in vm_src
+         and "func openAssetFromSheet(" in vm_src
+         and "hasAnyActiveModal" in vm_src
+         and "clearAllActiveModals" in vm_src,
+         "v1.07 CRASH GUARD: MacroPulseViewModel.swift must read SnapshotStore.loadHapticsEnabled() in init() (without HapticsManager.shared), expose cachedRollingCorrelation(row:col:) & openAssetFromSheet(_:), and clear all active modals safely"),
+        (bool(re.search(r"\bnonisolated\b[^\n]*\bfunc\s+makeAdaptiveTabBarColors\b", content_src)),
+         "v1.07 CRASH GUARD: ContentView.swift must isolate dynamic tab bar UIColor closures in a nonisolated helper"),
+        (not dup_key_leaks and "uniquingKeysWith:" in asset_code,
+         f"v1.07 CRASH GUARD: Dictionary(uniqueKeysWithValues:) forbidden in MacroAsset/StressEngine/ScenarioComparisonEngine (leaks: {dup_key_leaks}) and quoteMap must use uniquingKeysWith:"),
+        ("private static let cachedSharedDefaults" in snapshot_store_src,
+         "v1.07 CRASH GUARD: SnapshotStore.swift must memoize cachedSharedDefaults once per process lifetime"),
+        ("public static func safeInt(" in fmt_src,
+         "v1.07 CRASH GUARD: Shared/Utilities/MacroFormatting.swift must define public static func safeInt(...)"),
+        (bool(asset_tile_body) and "Canvas" in asset_tile_body and "Chart(" not in asset_tile_body
+         and "MacroFormatting.safeInt(" in radar_src,
+         "v1.07 CRASH GUARD: RadarView AssetPulseTile must use pure SwiftUI Canvas sparkline (0 Swift Charts Chart() calls) and MacroFormatting.safeInt"),
+        ("autoreleasepool" in brief_src
+         and "LazyMacroBriefPDF" in brief_src
+         and "BriefPosterRenderKey" in brief_src
+         and "struct MacroBriefPDF: Transferable, Sendable" in brief_src
+         and '"brief_export_pdf_button"' in brief_src
+         and "renderExecutiveMonographPDF" in brief_src,
+         "v1.07 CRASH GUARD: BriefPosterView.swift must use autoreleasepool, coalesced BriefPosterRenderKey, and LazyMacroBriefPDF while keeping MacroBriefPDF & brief_export_pdf_button intact"),
+        ("maxConcurrentSnapshotFetches = 4" in data_src
+         and "private static let sharedSession" in data_src
+         and "maxConcurrent: Int" in data_src,
+         "v1.07 CRASH GUARD: MacroDataService.swift must cap maxConcurrentSnapshotFetches = 4, reuse sharedSession, and expose maxConcurrent: Int"),
+        ("MacroFormatting.safeInt(" in widget_src
+         and "maxConcurrent: 3" in widget_src
+         and "< 600" in widget_src,
+         "v1.07 CRASH GUARD: Widget/MacroPulseWidget.swift must use MacroFormatting.safeInt, maxConcurrent: 3, and 10m cache skip"),
+        ("v1.07" in roadmap_src and "Build `#31`" in roadmap_src
+         and "## `v1.07` (Build `#31`" in evolution_src,
+         "v1.07: ROADMAP.md and EVOLUTION_LOG.md must document the v1.07 (Build #31) urgent P0 crash hotfix"),
+        (all(tn in tests_src for tn in (
+            "testV107MarketSnapshotQuoteMapHandlesDuplicateAssetIDsWithoutCrashing",
+            "testV107MacroFormattingSafeIntHandlesNaNInfExtremesAndBounds",
+            "testV107RegimeEngineAndAttributionSurviveNaNInfAndExtremeQuotes",
+            "testV107StressEngineSimulateAndAnalogsSurviveNaNInfAndExtremeShocks",
+            "testV107RawV104TwentyFourAssetSnapshotYieldCurveUsesFallbackNotZero",
+            "testV107AssetDuelCrossCalendarLivePairsProduceStrictlyMonotonicTimestamps",
+            "testV107ViewModelOpenAssetFromSheetClearsAllRadarModalsAndHandoffs",
+            "testV107ChangelogCurrentVersionAndFourBilingualHighlights",
+        )),
+         "v1.07: MacroPulseTests.swift missing required v1.07 P0 crash-regression unit tests"),
+    ]
+
+    failed_any = False
+    for ok_flag, err_msg in checks:
+        if not ok_flag:
+            report.fail(err_msg)
+            failed_any = True
+
+    test_methods = re.findall(r"\bfunc\s+test[A-Za-z0-9_]*\s*\(", tests_src)
+    if len(test_methods) < 335:
+        report.fail(f"Expected >=335 deterministic unit tests in Tests/MacroPulseTests/ for v1.07, found {len(test_methods)}")
+        failed_any = True
+
+    if not failed_any:
+        report.ok(
+            f"v1.07 Urgent Crash Hotfix guards verified: MARKETING_VERSION 1.07 (Build {bn} >= 31), "
+            f"nonisolated HapticsManager (lazy init), 0 duplicate-key dict traps, memoized SnapshotStore, "
+            f"MacroFormatting.safeInt, pure-Canvas AssetPulseTile sparklines, lazy autoreleasepool 3-page PDF, "
+            f"and {len(test_methods)} deterministic unit tests (>=335)"
         )
 
 
@@ -2177,6 +2327,7 @@ def main() -> int:
     verify_v104_megawave_invariants(groups, report)
     verify_v105_desk_currency_pdf_invariants(groups, report)
     verify_v106_mega_universe_invariants(groups, report)
+    verify_v107_crash_hotfix_invariants(groups, report)
     if args.skip_network and not args.live:
         report.ok("Live market feeds probe skipped (--skip-network)")
     else:

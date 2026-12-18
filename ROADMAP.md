@@ -93,10 +93,25 @@
 
 ---
 
+## Urgent P0 Crash & Performance Hotfix — `v1.07` (Build `#31` · 2026-12-18)
+
+### Theme: **Real-Device Launch Stability, Pure-Canvas 36-Asset Radar Speed, Lazy Memory-Safe 3-Page PDF & Exhaustive NaN / Modal Hardening**
+
+Triggered by real-device crash reports immediately after `v1.06` (`Build #29`) went live on the App Store, a 6-agent forensic audit pinpointed the exact Simulator-invisible root causes and a 7-builder + 1-auditor hotfix wave healed all 6 surfaces cleanly:
+
+1. **CoreHaptics Cold-Launch & Strict-Concurrency Isolation (`HapticsManager` + `MacroPulseViewModel` + `ContentView` + `SnapshotStore`)**: Removed synchronous `prepareEngineIfNeeded()` from `HapticsManager.init()` and `HapticsManager.shared` access from `MacroPulseViewModel.init()`; routed `stoppedHandler`/`resetHandler` through `nonisolated static` factories hopping via `Task { @MainActor }`; guarded all CoreHaptics paths against `.background` and Low Power Mode; made `ContentView` tab-bar dynamic `UIColor` setup `nonisolated`; memoized `SnapshotStore.cachedSharedDefaults` to eliminate repeated unentitled App Group IPC calls on launch.
+2. **Pure-Canvas 36-Asset Radar Sparklines & Memoized Analytics (`RadarView` + `MacroPulseViewModel` + `StressLabView`)**: Replaced 36 per-tile Swift Charts `Chart(points)` graphs on Radar with a pure SwiftUI `Canvas` sparkline (filtering finite quotes & guarding `yLow < yHigh`), removed `withAnimation` bulk swap on cold-launch live refresh, memoized `yieldCurve`, `topMovers`, `marketSessions`, `triggeredAlerts`, `sessionDelta`, `filteredOrderedAssets`, `simulation`, and `cachedRollingCorrelation(row:col:)`.
+3. **Lazy `autoreleasepool` 3-Page PDF Monograph (`BriefPosterView`)**: Coalesced 8 synchronous preview triggers into one debounced `.task(id: renderKey)`, cached per-page `UIImage` renders inside `autoreleasepool` blocks, and switched 3-page `UIGraphicsPDFRenderer` generation to lazy on-export demand to eliminate 120–210+ MB transient Jetsam OOM spikes.
+4. **Universal `safeInt` & NaN / Duplicate-Key Quantitative Hardening (`MacroFormatting` + `MacroAsset` + `RegimeModels` + `RegimeHistoryLedger` + `RegimeEngine` + `RegimeAttributionEngine` + `YieldCurveEngine` + `SpreadRatioEngine` + `AssetDuelEngine` + `TechnicalIndicators` + `MorningRitualEngine` + `StressEngine` + `ScenarioComparisonEngine` + `MacroEvent` + `ObsidianTheme`)**: Added bounded `MacroFormatting.safeInt`, replaced all `Dictionary(uniqueKeysWithValues:)` traps with `uniquingKeysWith:`, fixed NaN-propagating `clamp`/`rangePosition30D`/`.sorted(by:)` strict-weak-ordering cycles, used `asset.fallbackPrice` on partial `v1.04` 24-asset yield curves, and enforced strictly monotonic cross-calendar `AssetDuelEngine` timestamps.
+5. **Sheet Focus, Single-Owner Modal Transitions, Live-Feed & Calendar Hardening (`MarketSearchSheet` + `YieldCurveSheet` + `SpreadRatioSheet` + `AssetDuelSheet` + `MacroArcadeSheet` + `MacroAlertsSheet` + `AssetDetailSheet` + `MacroCalendarView` + `MacroDataService`)**: Deferred `@FocusState` activation out of `.onAppear`, eliminated competing double-`dismiss()` and `250ms` modal races, gated stale `loadedHistory` by `loadedHistoryAsset`, cleared `.chartXSelection` before `.id(...)` flips, scoped `MacroCalendarView` 1 Hz `TimelineView` to countdown text leaves, reused a shared `URLSession` at `maxConcurrentSnapshotFetches = 4` with `Task.isCancelled` checks, and applied Run `#29` micro-transition polish (`MacroArcadeSheet` `.transition(.opacity)`, `MacroCalendarView` `tierFilterRow` & `AssetDetailSheet` currency pill non-animated flips).
+6. **WidgetKit 30 MB Jetsam & Defensive Safety (`MacroPulseWidget`)**: Replaced `TopMoversEngine.rank` in `strongestNonYieldMover` with direct O(36) 1D scan, capped widget live fetch concurrency to `3` with 10-minute cache skip, and guarded all 15 widget `Int(...)` conversions via `MacroFormatting.safeInt` while preserving strict `Shared/`-only target isolation.
+
+---
+
 ## Queued Evolution Waves (Next 72-Hour Cycles)
 
-### `v1.07` (T+72h after `v1.06`)
-- **Micro-Transition & Scroll Polish (from Run `#29` 43/43 audit)**: Switch `MacroArcadeSheet` `quizRevealPanel` transition from `.move(edge: .top)` to pure `.opacity` (eliminates transient mid-slide overlap frame on throttled devices); apply `.transaction { $0.animation = nil; $0.disablesAnimations = true }` to `MacroCalendarView` `tierFilterRow` pills and inner `AssetDetailSheet` `currencySelectorPills` buttons; add trailing alpha fade on `MacroCalendarView` `event.impactAssets` strip; auto-scroll active A/B preset pills into view in `StressLabView`.
+### `v1.08` (T+72h after `v1.07`)
 - **Opt-In Background Threshold Breach Notifications**: Quiet `BGAppRefreshTask` evaluating Macro Threshold Watch rules on-device and delivering local notifications strictly when user-armed thresholds breach.
 - **Ledger & Journal Data Export**: On-device CSV/JSON export for the 90-day Regime History Ledger and Macro Arena directional journal.
 - **Custom Desk Reordering & Optional Private iCloud Sync**: Drag-to-reorder personal Watchlist Desks and zero-tracking opt-in CloudKit sync for desks and thesis notes across iPhone and iPad.
+- **Stress Lab A/B Active Pill Auto-Scroll**: Automatically scroll active A/B preset pills into view in `StressLabView` on compact viewports.

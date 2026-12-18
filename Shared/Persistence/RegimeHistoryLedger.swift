@@ -167,9 +167,9 @@ public enum RegimeHistoryStore: Sendable {
             return nil
         }
 
-        let liqDelta = Int(current.liquidityScore.rounded()) - Int(previous.liquidityScore.rounded())
-        let groDelta = Int(current.growthScore.rounded()) - Int(previous.growthScore.rounded())
-        let strDelta = Int(current.stressScore.rounded()) - Int(previous.stressScore.rounded())
+        let liqDelta = MacroFormatting.safeInt(current.liquidityScore) - MacroFormatting.safeInt(previous.liquidityScore)
+        let groDelta = MacroFormatting.safeInt(current.growthScore) - MacroFormatting.safeInt(previous.growthScore)
+        let strDelta = MacroFormatting.safeInt(current.stressScore) - MacroFormatting.safeInt(previous.stressScore)
         let days = computeDaysBetween(earlierKey: previous.dayKey, laterKey: currentKey, fallbackEarlier: previous.recordedAt, fallbackLater: current.evaluatedAt)
 
         return SessionDeltaSummary(
@@ -223,7 +223,7 @@ public enum RegimeHistoryStore: Sendable {
 
             let lookbackFraction = min(max(1.0 - (Double(point.daysAgo) / 28.0), 0.0), 1.0)
             let coordDist = hypot(point.coordinate.x, point.coordinate.y)
-            let estimatedConfidence = min(max(52.0 + coordDist * 38.0, 52.0), 96.0)
+            let estimatedConfidence = coordDist.isFinite ? min(max(52.0 + coordDist * 38.0, 52.0), 96.0) : 52.0
 
             seeded.append(
                 RegimeLedgerEntry(
@@ -258,9 +258,10 @@ public enum RegimeHistoryStore: Sendable {
         guard !series.isEmpty else {
             return snapshot.quote(for: asset)?.price ?? asset.fallbackPrice
         }
-        let clamped = min(max(fraction, 0.0), 1.0)
+        let safeFraction = fraction.isFinite ? fraction : 0.0
+        let clamped = min(max(safeFraction, 0.0), 1.0)
         let scaled = clamped * Double(series.count - 1)
-        let lowerIndex = Int(floor(scaled))
+        let lowerIndex = MacroFormatting.safeInt(floor(scaled), min: 0, max: series.count - 1, fallback: 0)
         let upperIndex = min(lowerIndex + 1, series.count - 1)
         let weight = scaled - Double(lowerIndex)
         let value = series[lowerIndex] + (series[upperIndex] - series[lowerIndex]) * weight
@@ -296,7 +297,10 @@ public enum RegimeHistoryStore: Sendable {
             let dayDelta = utcCalendar().dateComponents([.day], from: earlierDate, to: laterDate).day ?? 1
             return max(1, abs(dayDelta))
         }
-        let intervalDays = Int((abs(fallbackLater.timeIntervalSince(fallbackEarlier)) / secondsPerDay).rounded())
+        let rawDelta = fallbackLater.timeIntervalSince(fallbackEarlier)
+        guard rawDelta.isFinite else { return 1 }
+        let clampedSeconds = Swift.min(Swift.max(abs(rawDelta), 0.0), 31_536_000_000.0)
+        let intervalDays = MacroFormatting.safeInt(clampedSeconds / secondsPerDay, min: 1, max: 365_000, fallback: 1)
         return max(1, intervalDays)
     }
 }

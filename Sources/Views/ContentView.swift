@@ -179,44 +179,56 @@ public struct ContentView: View {
         }
     }
 
-    private static func configureAdaptiveTabBarAppearanceIfNeeded() {
-        guard !didConfigureAppearance else { return }
-        didConfigureAppearance = true
-
-        let appearance = UITabBarAppearance()
-        appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = UIColor { traits in
+    nonisolated private static func makeAdaptiveTabBarColors() -> (
+        background: UIColor,
+        shadow: UIColor,
+        normal: UIColor,
+        selected: UIColor
+    ) {
+        let background = UIColor { traits in
             traits.userInterfaceStyle == .light
                 ? UIColor(red: 0.976, green: 0.965, blue: 0.941, alpha: 0.98)
                 : UIColor(red: 0.035, green: 0.035, blue: 0.043, alpha: 0.98)
         }
-        appearance.shadowColor = UIColor { traits in
+        let shadow = UIColor { traits in
             traits.userInterfaceStyle == .light
                 ? UIColor(red: 0.078, green: 0.082, blue: 0.102, alpha: 0.10)
                 : UIColor(white: 1.0, alpha: 0.07)
         }
-
-        let normalColor = UIColor { traits in
+        let normal = UIColor { traits in
             traits.userInterfaceStyle == .light
                 ? UIColor(red: 0.522, green: 0.533, blue: 0.580, alpha: 1.0)
                 : UIColor(red: 0.388, green: 0.388, blue: 0.431, alpha: 1.0)
         }
-        let selectedColor = UIColor { traits in
+        let selected = UIColor { traits in
             traits.userInterfaceStyle == .light
                 ? UIColor(red: 0.604, green: 0.447, blue: 0.157, alpha: 1.0)
                 : UIColor(red: 0.875, green: 0.714, blue: 0.416, alpha: 1.0)
         }
-        let normalAttrs: [NSAttributedString.Key: Any] = [.foregroundColor: normalColor]
-        let selectedAttrs: [NSAttributedString.Key: Any] = [.foregroundColor: selectedColor]
+        return (background, shadow, normal, selected)
+    }
+
+    private static func configureAdaptiveTabBarAppearanceIfNeeded() {
+        guard !didConfigureAppearance else { return }
+        didConfigureAppearance = true
+
+        let colors = Self.makeAdaptiveTabBarColors()
+        let appearance = UITabBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = colors.background
+        appearance.shadowColor = colors.shadow
+
+        let normalAttrs: [NSAttributedString.Key: Any] = [.foregroundColor: colors.normal]
+        let selectedAttrs: [NSAttributedString.Key: Any] = [.foregroundColor: colors.selected]
 
         for itemAppearance in [
             appearance.stackedLayoutAppearance,
             appearance.inlineLayoutAppearance,
             appearance.compactInlineLayoutAppearance
         ] {
-            itemAppearance.normal.iconColor = normalColor
+            itemAppearance.normal.iconColor = colors.normal
             itemAppearance.normal.titleTextAttributes = normalAttrs
-            itemAppearance.selected.iconColor = selectedColor
+            itemAppearance.selected.iconColor = colors.selected
             itemAppearance.selected.titleTextAttributes = selectedAttrs
         }
 
