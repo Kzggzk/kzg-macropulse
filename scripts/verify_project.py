@@ -2094,7 +2094,7 @@ def verify_v106_mega_universe_invariants(groups: Dict[str, List[Path]], report: 
         ("StressEngine.swift", stress_engine_src, ("rollingCorrelation30D", "rollingCorrelationInsight", "EducationalMixTemplate", "mixTemplates", "diversificationScore")),
         ("MacroEvent.swift", event_src, ("enum CalendarTimezone", "func shortTag(isChinese:", "func formattedDateTime(in")),
         ("SnapshotStore.swift", snapshot_store_src, ("saveHapticsEnabled", "saveDefaultTabRaw", "saveCalendarTimezoneRaw", "saveArcadeData", "saveCustomDesksData", "saveAssetNotesData", "resetAllPreferences")),
-        ("ObsidianTheme.swift", theme_src, ("case .megaCap", "EDITION 1.06", "celebrationSpring")),
+        ("ObsidianTheme.swift", theme_src, ("case .megaCap", "EDITION 1.07", "celebrationSpring")),
         ("HapticsManager.swift", haptics_src, ("isEnabled", "playCelebrationChime")),
         ("MacroPulseViewModel.swift", vm_src, (
             "enum ActiveV106Sheet", "case yieldAndMovers", "activeV106Sheet",

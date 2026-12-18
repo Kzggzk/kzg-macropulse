@@ -5622,7 +5622,7 @@ final class MacroPulseTests: XCTestCase {
         XCTAssertNil(MacroDataService.coinbaseSpotURL(for: .nvda))
         XCTAssertNil(MacroDataService.krakenTickerURL(for: .dax))
         XCTAssertNil(MacroDataService.coinbaseSpotURL(for: .us5y))
-        XCTAssertEqual(MacroDataService.maxConcurrentSnapshotFetches, 6)
+        XCTAssertEqual(MacroDataService.maxConcurrentSnapshotFetches, 4)
 
         let baselineSOL = SnapshotStore.baselineQuote(for: .sol)
         let cbJSON = Data("{\"data\":{\"base\":\"SOL\",\"currency\":\"USD\",\"amount\":\"61.25\"}}".utf8)

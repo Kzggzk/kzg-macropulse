@@ -3196,7 +3196,7 @@ public struct MacroBriefYieldMoversCanvas: View {
 
                 Spacer(minLength: 6)
 
-                Text(includeKzgSeal ? "KZG · EDITION 1.06" : "MACROPULSE · EDITION 1.06")
+                Text(includeKzgSeal ? "KZG · EDITION 1.07" : "MACROPULSE · EDITION 1.07")
                     .font(.system(size: 6.7, weight: .semibold, design: .monospaced))
                     .tracking(0.55)
                     .foregroundStyle(theme.brandAccent)

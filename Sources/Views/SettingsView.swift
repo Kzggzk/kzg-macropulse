@@ -18,7 +18,7 @@ public struct SettingsView: View {
 
     private var appVersionDisplay: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? MacroPulseChangelog.currentVersion
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "31"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "32"
         return "v\(short) (\(build))"
     }
 

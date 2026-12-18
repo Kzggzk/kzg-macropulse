@@ -434,7 +434,7 @@ public struct KZGMonographSeal: View {
                         .minimumScaleFactor(0.85)
                 }
 
-                Text(isChinese ? "独立宏观量化研究 · 瑞士精工版式" : "SWISS MONOGRAPH TELEMETRY · EDITION 1.06")
+                Text(isChinese ? "独立宏观量化研究 · 瑞士精工版式" : "SWISS MONOGRAPH TELEMETRY · EDITION 1.07")
                     .font(.system(size: 7.5, weight: .medium, design: .monospaced))
                     .tracking(isChinese ? 0.3 : 0.7)
                     .foregroundStyle(secondaryInk)

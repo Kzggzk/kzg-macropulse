@@ -1458,7 +1458,7 @@ public struct MarketSnapshot: Codable, Hashable, Sendable {
     }
 
     public func quote(for id: MacroAssetID) -> AssetQuote? {
-        quotes.first { $0.asset == id }
+        quotes.last { $0.asset == id }
     }
 
     public var quoteMap: [MacroAssetID: AssetQuote] {
