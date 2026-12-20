@@ -6,22 +6,31 @@ public enum PrecisionFaderMath: Sendable {
     /// Clamps `value` into `range`, snaps to the nearest multiple of `step` (anchored cleanly at `0`
     /// when `0` lies within `range`, otherwise `range.lowerBound`), and normalizes `-0.0` to `0.0`.
     public static func snap(_ value: Double, in range: ClosedRange<Double>, step: Double) -> Double {
+        let anchor = (range.lowerBound <= 0.0 && range.upperBound >= 0.0) ? 0.0 : range.lowerBound
+        guard value.isFinite, range.lowerBound.isFinite, range.upperBound.isFinite else {
+            return abs(anchor) < 1e-9 ? 0.0 : anchor
+        }
         let clamped = min(max(value, range.lowerBound), range.upperBound)
         guard step > 0, step.isFinite else {
             return abs(clamped) < 1e-9 ? 0.0 : clamped
         }
-        let anchor = (range.lowerBound <= 0.0 && range.upperBound >= 0.0) ? 0.0 : range.lowerBound
-        let steps = ((clamped - anchor) / step).rounded()
-        let snapped = min(max(anchor + steps * step, range.lowerBound), range.upperBound)
+        let rawSteps = (clamped - anchor) / step
+        guard rawSteps.isFinite else { return abs(anchor) < 1e-9 ? 0.0 : anchor }
+        let steps = rawSteps.rounded()
+        let candidate = anchor + steps * step
+        guard candidate.isFinite else { return abs(anchor) < 1e-9 ? 0.0 : anchor }
+        let snapped = min(max(candidate, range.lowerBound), range.upperBound)
         return abs(snapped) < 1e-9 ? 0.0 : snapped
     }
 
     /// Maps `value` inside `range` to a clamped normalized `[0.0, 1.0]` track position.
     public static func normalizedPosition(for value: Double, in range: ClosedRange<Double>) -> Double {
+        guard value.isFinite, range.lowerBound.isFinite, range.upperBound.isFinite else { return 0.0 }
         let span = range.upperBound - range.lowerBound
-        guard span > 0 else { return 0.0 }
+        guard span > 0, span.isFinite else { return 0.0 }
         let clamped = min(max(value, range.lowerBound), range.upperBound)
-        return (clamped - range.lowerBound) / span
+        let ratio = (clamped - range.lowerBound) / span
+        return ratio.isFinite ? min(max(ratio, 0.0), 1.0) : 0.0
     }
 
     /// Converts horizontal drag coordinate `x` along `trackWidth` into a stepped value inside `range`.
@@ -31,7 +40,7 @@ public enum PrecisionFaderMath: Sendable {
         range: ClosedRange<Double>,
         step: Double
     ) -> Double {
-        guard trackWidth > 0 else {
+        guard x.isFinite, trackWidth.isFinite, trackWidth > 0 else {
             return snap(range.lowerBound, in: range, step: step)
         }
         let fraction = min(max(x / trackWidth, 0.0), 1.0)
@@ -55,7 +64,8 @@ public enum PrecisionFaderMath: Sendable {
 
     /// Returns true whenever stepping from `previous` to `next` crosses or settles onto the `0` baseline.
     public static func didCrossZero(from previous: Double, to next: Double, in range: ClosedRange<Double>) -> Bool {
-        guard range.lowerBound < 0.0 && range.upperBound > 0.0 else { return false }
+        guard previous.isFinite, next.isFinite,
+              range.lowerBound < 0.0 && range.upperBound > 0.0 else { return false }
         let prevZero = abs(previous) < 1e-9
         let nextZero = abs(next) < 1e-9
         if !prevZero && nextZero { return true }
@@ -81,7 +91,9 @@ public enum PrecisionFaderMath: Sendable {
         in range: ClosedRange<Double>,
         step: Double
     ) -> Double {
-        let delta = Double(direction) * max(step, 1e-6)
+        guard value.isFinite else { return snap(range.lowerBound, in: range, step: step) }
+        let safeStep = (step.isFinite && step > 0) ? step : 1e-6
+        let delta = Double(direction) * max(safeStep, 1e-6)
         return snap(value + delta, in: range, step: step)
     }
 }

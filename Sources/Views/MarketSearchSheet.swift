@@ -11,6 +11,7 @@ public struct MarketSearchSheet: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var query: String = ""
+    @State private var hasUserInteracted: Bool = false
     @FocusState private var isSearchFocused: Bool
 
     private static let suggestionChips: [String] = ["NVDA", "GOLD", "10Y", "BTC", "NIKKEI", "SOL"]
@@ -87,6 +88,8 @@ public struct MarketSearchSheet: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(t("Done", "完成")) {
+                        hasUserInteracted = true
+                        isSearchFocused = false
                         dismiss()
                     }
                     .font(.system(.subheadline, design: .default).weight(.semibold))
@@ -98,10 +101,15 @@ public struct MarketSearchSheet: View {
             .toolbarBackground(.visible, for: .navigationBar)
         }
         .presentationBackground(ObsidianTheme.bgDeep)
-        .onAppear {
-            if !ProcessInfo.processInfo.arguments.contains("-UITestMode") {
-                isSearchFocused = true
-            }
+        .onDisappear {
+            hasUserInteracted = true
+            isSearchFocused = false
+        }
+        .task {
+            guard !ProcessInfo.processInfo.arguments.contains("-UITestMode") else { return }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, !hasUserInteracted else { return }
+            isSearchFocused = true
         }
     }
 
@@ -217,6 +225,7 @@ public struct MarketSearchSheet: View {
         let quote = quoteForSuggestion(chip)
 
         return Button {
+            hasUserInteracted = true
             HapticsManager.shared.playSelection()
             withAnimation(ObsidianMotion.horologySnap) {
                 query = chip
@@ -307,10 +316,10 @@ public struct MarketSearchSheet: View {
 
     private func resultRow(_ result: MacroSearchResult) -> some View {
         Button {
+            hasUserInteracted = true
             HapticsManager.shared.playSelection()
-            let handler = onSelectResult
-            dismiss()
-            handler(result)
+            isSearchFocused = false
+            onSelectResult(result)
         } label: {
             HStack(spacing: 12) {
                 leadingBadge(for: result)

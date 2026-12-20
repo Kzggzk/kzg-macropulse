@@ -689,7 +689,7 @@ public enum MacroArcadeEngine: Sendable {
 
         let seed: Int
         if let date = utcDate(from: dayKey) {
-            seed = Int(floor(date.timeIntervalSince1970 / secondsPerDay))
+            seed = MacroFormatting.safeInt(floor(date.timeIntervalSince1970 / secondsPerDay), fallback: 0, min: -10_000_000, max: 10_000_000)
         } else {
             var hash: UInt64 = 14_695_981_039_346_656_037
             for byte in dayKey.utf8 {
@@ -883,6 +883,20 @@ public enum MacroArcadeEngine: Sendable {
         return updated
     }
 
+    /// Increments the Stress Lab simulation counter toward the `Stress Architect` mastery medal.
+    public static func recordStressRun(state: MacroArcadeState) -> MacroArcadeState {
+        var updated = state
+        updated.stressRunsLogged = min(max(updated.stressRunsLogged, 0) + 1, 9999)
+        return updated
+    }
+
+    /// Increments the PDF monograph export counter toward the `Briefing Publisher` mastery medal.
+    public static func recordPDFExport(state: MacroArcadeState) -> MacroArcadeState {
+        var updated = state
+        updated.pdfExportsLogged = min(max(updated.pdfExportsLogged, 0) + 1, 9999)
+        return updated
+    }
+
     /// Maps cumulative XP to one of 8 institutional desk ranks (`Desk Observer` -> `Sovereign Desk`).
     public static func rank(for xp: Int) -> MasteryRank {
         let safeXP = max(0, xp)
@@ -992,7 +1006,7 @@ public enum MacroArcadeEngine: Sendable {
         }
         guard graded > 0 else { return nil }
         let pct = (Double(hits) / Double(graded)) * 100.0
-        return min(max(Int(pct.rounded()), 0), 100)
+        return MacroFormatting.safeInt(pct.rounded(), fallback: 0, min: 0, max: 100)
     }
 
     /// Rounded percentage accuracy (`0...100`) across recorded quiz attempts, or `nil` if unattempted.
@@ -1000,7 +1014,7 @@ public enum MacroArcadeEngine: Sendable {
         guard state.quizAttempts > 0 else { return nil }
         let clampedCorrect = min(max(state.quizCorrect, 0), state.quizAttempts)
         let pct = (Double(clampedCorrect) / Double(state.quizAttempts)) * 100.0
-        return min(max(Int(pct.rounded()), 0), 100)
+        return MacroFormatting.safeInt(pct.rounded(), fallback: 0, min: 0, max: 100)
     }
 
     // MARK: - Private Helpers

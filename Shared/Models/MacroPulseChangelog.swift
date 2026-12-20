@@ -70,9 +70,54 @@ public struct ChangelogRelease: Codable, Identifiable, Hashable, Sendable {
 }
 
 public enum MacroPulseChangelog: Sendable {
-    public static let currentVersion: String = "1.06"
+    public static let currentVersion: String = "1.07"
 
     public static let releases: [ChangelogRelease] = [
+        ChangelogRelease(
+            id: "release_1_07",
+            version: "1.07",
+            releaseDate: "2026-12-20",
+            summaryEN: "Stability & Reliability Update: Resolves real-device crash, hang, and memory issues reported after v1.06 across launch, tactile feedback, 36-asset Radar & iPad charts, 3-page PDF export, Widgets, modal transitions, and localized inputs while preserving the complete 36-benchmark terminal.",
+            summaryZH: "全面稳定性与可靠性更新：针对 v1.06 上线后真机反馈的闪退、卡死与高内存问题进行全链路修复，涵盖冷启动与触感反馈、36 项雷达与 iPad 图表、三页 PDF 导出、小组件内存预算、弹窗转场与多地区数字输入，同时完整保留 36 大宏观基准终端功能。",
+            highlights: [
+                ChangelogBullet(
+                    id: "v107_haptics_concurrency",
+                    tagEN: "STABILITY",
+                    tagZH: "启动稳定",
+                    titleEN: "Reliable Launch, Tactile Feedback & Unified Modal Navigation",
+                    titleZH: "稳健冷启动、触感反馈与统一弹窗路由",
+                    detailEN: "Replaces custom audio-haptic session startup with lightweight native tactile feedback that pauses automatically when inactive or in Low Power Mode, removes launch-time disk writes, and routes every sheet through a single modal coordinator to eliminate double-tap and cross-sheet transition crashes.",
+                    detailZH: "以轻量原生触感反馈替代复杂触感引擎，在切后台及低电量模式下自动静默，移除启动期同步落盘，并将全应用所有弹窗收口至单一路由调度，彻底消除快速点击与跨弹窗切换引发的闪退。"
+                ),
+                ChangelogBullet(
+                    id: "v107_canvas_radar_cache",
+                    tagEN: "PERFORMANCE",
+                    tagZH: "流畅渲染",
+                    titleEN: "Lightweight 36-Asset Radar & iPad Charts with Smart Caching",
+                    titleZH: "36 项雷达与 iPad 轻量图表及高频测算缓存",
+                    detailEN: "Renders all 36 Radar mini-charts and the iPad quick inspector sparkline with lightweight vector drawing, caches yield curve, top movers, trading sessions, rolling 30D correlations, and stress telemetry, and improves iPad tab-bar layout compatibility.",
+                    detailZH: "将雷达页 36 项资产及 iPad 快捷预览迷你走势升级为极简矢量绘制，缓存美债曲线、异动榜、交易时段、30 日滚动相关性与压力推演计算，并优化 iPad 顶部标签栏与大屏适配。"
+                ),
+                ChangelogBullet(
+                    id: "v107_lazy_pdf_memory",
+                    tagEN: "MEMORY",
+                    tagZH: "导出与小组件",
+                    titleEN: "Responsive 3-Page PDF Export & Low-Memory Widgets",
+                    titleZH: "零卡死三页 PDF 导出与低内存小组件",
+                    detailEN: "Generates the 3-page executive PDF monograph asynchronously on demand with page-by-page memory cleanup to eliminate export freezes and memory spikes, and focuses Widget refreshes on core indicators with a 15-minute cache window to stay comfortably within system memory limits.",
+                    detailZH: "将三页高管级 PDF 专著改为点击导出时异步按页生成并逐页释放内存，消除导出卡死与峰值内存溢出；小组件刷新聚焦核心指标并延长缓存窗口至 15 分钟，持续满足系统低内存限制。"
+                ),
+                ChangelogBullet(
+                    id: "v107_data_modal_hardening",
+                    tagEN: "HARDENING",
+                    tagZH: "数据与交互加固",
+                    titleEN: "Offline Resilience, Input Safety & Regional Compatibility",
+                    titleZH: "弱网容错、数值防护与多地区兼容",
+                    detailEN: "Sanitizes cached and live market histories against missing or duplicate values, fails fast when offline instead of stalling, supports comma-decimal alert thresholds, fixes non-Gregorian calendar reminders, and restores full unlock tracking for Stress Architect and Monograph Author medals.",
+                    detailZH: "对本地缓存与实时行情实施缺失值与重复时间戳清洗，弱网或离线时快速降级不再久等，支持欧式逗号小数预警阈值，修复非公历设备日历提醒偏差，并打通压力架构师与专著作者勋章解锁。"
+                )
+            ]
+        ),
         ChangelogRelease(
             id: "release_1_06",
             version: "1.06",

@@ -479,10 +479,10 @@ public enum MorningRitualEngine: Sendable {
         let bodyEN: String
         let bodyZH: String
         if hasEvent {
-            bodyEN = "Next on the verified macro docket: \(titleEN). Inside \(assessment.regime.titleEN), log today's briefing check-in for +25 XP and optionally record an educational directional thesis in Macro Arcade."
+            bodyEN = "Next on the verified macro docket: \(titleEN). Inside \(assessment.regime.titleEN), log today's briefing check-in for +25 XP and optionally record an educational directional thesis in Macro Arena."
             bodyZH = "下一项重点宏观日程为 \(titleZH)。在当前「\(assessment.regime.titleZH)」象限下，完成今日晨间打卡可获 +25 XP，并可前往宏观竞技场记录一条学习型方向预判。"
         } else {
-            bodyEN = "No scheduled tier-one macro release is queued right now. Inside \(assessment.regime.titleEN), complete today's check-in for +25 XP to keep your study streak active and review Macro Arcade."
+            bodyEN = "No scheduled tier-one macro release is queued right now. Inside \(assessment.regime.titleEN), complete today's check-in for +25 XP to keep your study streak active and review Macro Arena."
             bodyZH = "当前暂无即将公布的一线宏观日程。在「\(assessment.regime.titleZH)」象限下，完成今日打卡可获 +25 XP 以延续学习节律，也可前往宏观竞技场复习历史周期。"
         }
 
@@ -526,9 +526,7 @@ public enum MorningRitualEngine: Sendable {
     }
 
     private static func clampedInt(_ value: Double, min lower: Int, max upper: Int) -> Int {
-        guard value.isFinite else { return lower }
-        let rounded = Int(value.rounded())
-        return Swift.min(Swift.max(rounded, lower), upper)
+        MacroFormatting.safeInt(value, min: lower, max: upper, fallback: lower)
     }
 
     private static func assetDeltaChip(asset: MacroAssetID, snapshot: MarketSnapshot) -> String {

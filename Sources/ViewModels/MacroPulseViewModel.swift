@@ -54,6 +54,35 @@ public enum ActiveV106Sheet: Identifiable, Hashable, Sendable {
     }
 }
 
+public enum ActiveAppSheet: Identifiable, Hashable, Sendable {
+    case assetDetail
+    case v106(ActiveV106Sheet)
+    case alerts
+    case encyclopedia(MacroRegime)
+    case regimeLedger
+    case briefPosterPreview
+    case changelog
+
+    public var id: String {
+        switch self {
+        case .assetDetail:
+            return "assetDetail"
+        case .v106(let sheet):
+            return "v106_\(sheet.id)"
+        case .alerts:
+            return "alerts"
+        case .encyclopedia(let regime):
+            return "encyclopedia_\(regime.rawValue)"
+        case .regimeLedger:
+            return "regimeLedger"
+        case .briefPosterPreview:
+            return "briefPosterPreview"
+        case .changelog:
+            return "changelog"
+        }
+    }
+}
+
 public enum BriefPosterPage: String, CaseIterable, Identifiable, Hashable, Sendable {
     case executivePulse
     case attributionScorecard
@@ -77,32 +106,88 @@ public enum BriefPosterPage: String, CaseIterable, Identifiable, Hashable, Senda
 @MainActor
 public final class MacroPulseViewModel: ObservableObject {
     @Published public var selectedTab: AppTab = .radar
-    @Published public var snapshot: MarketSnapshot
-    @Published public var assessment: RegimeAssessment
-    @Published public var isRefreshing: Bool = false
-    @Published public var selectedAsset: MacroAssetID? = nil {
+    @Published public var snapshot: MarketSnapshot {
         didSet {
-            if selectedAsset == nil && !assetNavigationStack.isEmpty {
+            snapshotGeneration &+= 1
+        }
+    }
+    @Published public var assessment: RegimeAssessment {
+        didSet {
+            assessmentGeneration &+= 1
+        }
+    }
+    @Published public var isRefreshing: Bool = false
+
+    /// Single canonical modal router bound to ContentView's sole `.sheet(item:)` modifier.
+    /// Eliminates sibling `.sheet` collisions across tabs and nested views.
+    @Published public var activeSheet: ActiveAppSheet? = nil {
+        didSet {
+            guard !isSyncingSheetState else { return }
+            if activeSheet != .assetDetail && selectedAsset != nil {
+                isSyncingSheetState = true
+                selectedAsset = nil
                 assetNavigationStack.removeAll()
+                isSyncingSheetState = false
             }
         }
     }
+
+    @Published public var selectedAsset: MacroAssetID? = nil {
+        didSet {
+            if let asset = selectedAsset {
+                lastPresentedAsset = asset
+            }
+            if selectedAsset == nil && !assetNavigationStack.isEmpty {
+                assetNavigationStack.removeAll()
+            }
+            guard !isSyncingSheetState else { return }
+            isSyncingSheetState = true
+            if selectedAsset != nil {
+                if activeSheet != .assetDetail {
+                    activeSheet = .assetDetail
+                }
+            } else if activeSheet == .assetDetail {
+                activeSheet = nil
+            }
+            isSyncingSheetState = false
+        }
+    }
+    public private(set) var lastPresentedAsset: MacroAssetID = .us10y
     @Published public var assetNavigationStack: [MacroAssetID] = []
-    @Published public var selectedEncyclopediaRegime: MacroRegime? = nil
+
+    public var selectedEncyclopediaRegime: MacroRegime? {
+        get {
+            if case .encyclopedia(let regime) = activeSheet {
+                return regime
+            }
+            return nil
+        }
+        set {
+            if let regime = newValue {
+                setActiveSheetDirectly(.encyclopedia(regime))
+            } else if case .encyclopedia = activeSheet {
+                setActiveSheetDirectly(nil)
+            }
+        }
+    }
+
     @Published public var language: AppLanguage {
         didSet {
+            guard !isBatchResetting else { return }
             persistLanguage(language)
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
     @Published public var themeMode: AppThemeMode {
         didSet {
+            guard !isBatchResetting else { return }
             SnapshotStore.saveThemeModeRaw(themeMode.rawValue)
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
     @Published public var kzgSignatureEnabled: Bool {
         didSet {
+            guard !isBatchResetting else { return }
             SnapshotStore.saveKzgSignatureEnabled(kzgSignatureEnabled)
             WidgetCenter.shared.reloadAllTimelines()
         }
@@ -112,23 +197,42 @@ public final class MacroPulseViewModel: ObservableObject {
     @Published public var radarDisplayMode: RadarDisplayMode = .grid
     @Published public var radarMetricPeriod: RadarMetricPeriod = .oneDay
     @Published public var radarCategoryFilter: AssetCategory? = nil
-    @Published public var pinnedAssets: [MacroAssetID] = []
+    @Published public var pinnedAssets: [MacroAssetID] = [] {
+        didSet {
+            pinnedAssetsGeneration &+= 1
+        }
+    }
     @Published public var selectedAttributionDimension: RegimeScoreDimension = .liquidity
     @Published public var isAttributionExpanded: Bool = false
     @Published public var selectedTrajectoryIndex: Int? = nil
 
     // v1.03 Macro Threshold Alerts
-    @Published public var alertRules: [MacroAlertRule] = []
-    @Published public var showAlertsSheet: Bool = false
+    @Published public var alertRules: [MacroAlertRule] = [] {
+        didSet {
+            alertRulesGeneration &+= 1
+        }
+    }
+    public var showAlertsSheet: Bool {
+        get { activeSheet == .alerts }
+        set {
+            if newValue {
+                setActiveSheetDirectly(.alerts)
+            } else if activeSheet == .alerts {
+                setActiveSheetDirectly(nil)
+            }
+        }
+    }
 
     // v1.05 Watchlist Desks, Multi-Currency Overlay, Risk Budget & Regime History Tape
     @Published public var activeWatchlistDesk: MacroWatchlistDesk {
         didSet {
+            guard !isBatchResetting else { return }
             SnapshotStore.saveActiveDeskRaw(activeWatchlistDesk.rawValue)
         }
     }
     @Published public var preferredCurrency: DisplayCurrency {
         didSet {
+            guard !isBatchResetting else { return }
             SnapshotStore.savePreferredCurrencyRaw(preferredCurrency.rawValue)
         }
     }
@@ -140,11 +244,25 @@ public final class MacroPulseViewModel: ObservableObject {
             if clamped != maxDrawdownBudgetPercent {
                 maxDrawdownBudgetPercent = clamped
             }
+            guard !isBatchResetting else { return }
             SnapshotStore.saveRiskBudgetPercent(clamped)
         }
     }
-    @Published public var regimeLedger: [RegimeLedgerEntry] = []
-    @Published public var showRegimeLedgerSheet: Bool = false
+    @Published public var regimeLedger: [RegimeLedgerEntry] = [] {
+        didSet {
+            regimeLedgerGeneration &+= 1
+        }
+    }
+    public var showRegimeLedgerSheet: Bool {
+        get { activeSheet == .regimeLedger }
+        set {
+            if newValue {
+                setActiveSheetDirectly(.regimeLedger)
+            } else if activeSheet == .regimeLedger {
+                setActiveSheetDirectly(nil)
+            }
+        }
+    }
 
     // Stress Lab v2 state (4-factor + Custom Scenarios + Educational Mix + Catalyst Simulation + v1.03 Compare A vs B)
     @Published public var shocks: ShockParameters = .neutral
@@ -167,19 +285,56 @@ public final class MacroPulseViewModel: ObservableObject {
     @Published public var notificationBanner: String? = nil
 
     // Brief Poster Studio v2, v1.03 2-Page Edition & Evolution Log
-    @Published public var showBriefPosterPreview: Bool = false
-    @Published public var showChangelogSheet: Bool = false
+    public var showBriefPosterPreview: Bool {
+        get { activeSheet == .briefPosterPreview }
+        set {
+            if newValue {
+                setActiveSheetDirectly(.briefPosterPreview)
+            } else if activeSheet == .briefPosterPreview {
+                setActiveSheetDirectly(nil)
+            }
+        }
+    }
+    public var showChangelogSheet: Bool {
+        get { activeSheet == .changelog }
+        set {
+            if newValue {
+                setActiveSheetDirectly(.changelog)
+            } else if activeSheet == .changelog {
+                setActiveSheetDirectly(nil)
+            }
+        }
+    }
     @Published public var posterTheme: PosterTheme = .obsidianGold
     @Published public var briefPosterPage: BriefPosterPage = .executivePulse
 
-    // v1.06 Unified Sheet Router, Macro Arcade, Personal Desks, Notes & Preferences
-    @Published public var activeV106Sheet: ActiveV106Sheet? = nil
+    // v1.06 Unified Sheet Router, Macro Arena, Personal Desks, Notes & Preferences
+    public var activeV106Sheet: ActiveV106Sheet? {
+        get {
+            if case .v106(let sheet) = activeSheet {
+                return sheet
+            }
+            return nil
+        }
+        set {
+            if let sheet = newValue {
+                setActiveSheetDirectly(.v106(sheet))
+            } else if case .v106 = activeSheet {
+                setActiveSheetDirectly(nil)
+            }
+        }
+    }
     @Published public var arcadeState: MacroArcadeState = .empty
-    @Published public var customDesks: [CustomWatchlistDesk] = []
+    @Published public var customDesks: [CustomWatchlistDesk] = [] {
+        didSet {
+            customDesksGeneration &+= 1
+        }
+    }
     @Published public var activeCustomDeskID: String? = nil
     @Published public var assetNotes: [String: String] = [:]
     @Published public var hapticsEnabled: Bool {
         didSet {
+            guard !isBatchResetting else { return }
             if HapticsManager.shared.isEnabled != hapticsEnabled {
                 HapticsManager.shared.isEnabled = hapticsEnabled
             }
@@ -188,22 +343,93 @@ public final class MacroPulseViewModel: ObservableObject {
     }
     @Published public var defaultLandingTab: AppTab {
         didSet {
+            guard !isBatchResetting else { return }
             SnapshotStore.saveDefaultTabRaw(defaultLandingTab.rawValue)
         }
     }
     @Published public var calendarTimezone: CalendarTimezone {
         didSet {
+            guard !isBatchResetting else { return }
             SnapshotStore.saveCalendarTimezoneRaw(calendarTimezone.rawValue)
         }
     }
     @Published public var isRollingCorrelationMode: Bool = false
     @Published public var moverSortMode: MoverSortMode = .oneDay
 
+    private struct YieldCurveCacheKey: Equatable, Sendable {
+        let snapshotGen: UInt64
+        let updatedAt: Date
+        let quoteCount: Int
+    }
+
+    private struct TopMoversCacheKey: Equatable, Sendable {
+        let snapshotGen: UInt64
+        let updatedAt: Date
+        let quoteCount: Int
+        let sortMode: MoverSortMode
+    }
+
+    private struct TriggeredAlertsCacheKey: Equatable, Sendable {
+        let snapshotGen: UInt64
+        let assessmentGen: UInt64
+        let alertRulesGen: UInt64
+    }
+
+    private struct SessionDeltaCacheKey: Equatable, Sendable {
+        let assessmentGen: UInt64
+        let regimeLedgerGen: UInt64
+    }
+
+    private struct FilteredAssetsCacheKey: Equatable, Sendable {
+        let activeWatchlistDesk: MacroWatchlistDesk
+        let activeCustomDeskID: String?
+        let customDesksGen: UInt64
+        let radarCategoryFilter: AssetCategory?
+        let pinnedAssetsGen: UInt64
+    }
+
+    private struct SimulationCacheKey: Equatable, Sendable {
+        let snapshotGen: UInt64
+        let updatedAt: Date
+        let quoteCount: Int
+        let shocks: ShockParameters
+    }
+
+    private struct CorrelationPairKey: Hashable, Sendable {
+        let row: MacroAssetID
+        let col: MacroAssetID
+    }
+
+    private struct RollingCorrelationCacheKey: Equatable, Sendable {
+        let snapshotGen: UInt64
+        let updatedAt: Date
+        let quoteCount: Int
+    }
+
     private let dataService: MacroDataService
     private let isUITestMode: Bool
     private var hasPerformedInitialLoad = false
+    private var isSyncingSheetState = false
+    private var isBatchResetting = false
+    private var isAwaitingSheetDismissal = false
+    private var pendingSheetTransition: (@MainActor () -> Void)? = nil
     private var bannerDismissTask: Task<Void, Never>?
     private var sheetTransitionTask: Task<Void, Never>?
+
+    private var snapshotGeneration: UInt64 = 0
+    private var assessmentGeneration: UInt64 = 0
+    private var alertRulesGeneration: UInt64 = 0
+    private var regimeLedgerGeneration: UInt64 = 0
+    private var customDesksGeneration: UInt64 = 0
+    private var pinnedAssetsGeneration: UInt64 = 0
+    private var cachedYieldCurve: (key: YieldCurveCacheKey, value: YieldCurveSnapshot)?
+    private var cachedTopMovers: (key: TopMoversCacheKey, value: TopMoversSummary)?
+    private var cachedMarketSessions: (minuteBucket: Int, value: [MarketSessionSnapshot])?
+    private var cachedTriggeredAlerts: (key: TriggeredAlertsCacheKey, value: [MacroAlertEvaluation])?
+    private var cachedSessionDelta: (key: SessionDeltaCacheKey, value: SessionDeltaSummary?)?
+    private var cachedFilteredOrderedAssets: (key: FilteredAssetsCacheKey, value: [MacroAssetID])?
+    private var cachedSimulation: (key: SimulationCacheKey, value: StressSimulationResult)?
+    private var cachedRollingCorrelations: (key: RollingCorrelationCacheKey, matrix: [CorrelationPairKey: Double])?
 
     public init(
         dataService: MacroDataService = MacroDataService(),
@@ -251,7 +477,7 @@ public final class MacroPulseViewModel: ObservableObject {
         self.arcadeState = MacroArcadeStore.load()
         self.customDesks = PersonalDeskStore.loadDesks()
         self.assetNotes = PersonalDeskStore.loadNotes()
-        self.hapticsEnabled = HapticsManager.shared.isEnabled
+        self.hapticsEnabled = SnapshotStore.loadHapticsEnabled()
 
         let storedDefaultTabRaw = SnapshotStore.loadDefaultTabRaw()
         let resolvedDefaultTab = storedDefaultTabRaw.flatMap(AppTab.init(rawValue:)) ?? .radar
@@ -264,10 +490,13 @@ public final class MacroPulseViewModel: ObservableObject {
             self.selectedTab = resolvedDefaultTab
         }
 
+        // Seed regime ledger in memory without blocking cold launch on a synchronous UserDefaults write;
+        // persisted cleanly once the app finishes appearing.
         self.regimeLedger = RegimeHistoryStore.record(
             snapshot: startSnapshot,
             assessment: evaluated,
-            now: startSnapshot.updatedAt
+            now: startSnapshot.updatedAt,
+            persist: false
         )
     }
 
@@ -357,15 +586,46 @@ public final class MacroPulseViewModel: ObservableObject {
     }
 
     public var yieldCurve: YieldCurveSnapshot {
-        YieldCurveEngine.analyze(snapshot: snapshot)
+        let key = YieldCurveCacheKey(
+            snapshotGen: snapshotGeneration,
+            updatedAt: snapshot.updatedAt,
+            quoteCount: snapshot.quotes.count
+        )
+        if let cached = cachedYieldCurve, cached.key == key {
+            return cached.value
+        }
+        let computed = YieldCurveEngine.analyze(snapshot: snapshot)
+        cachedYieldCurve = (key, computed)
+        return computed
     }
 
     public var marketSessions: [MarketSessionSnapshot] {
-        MarketSessionEngine.evaluateAll()
+        let now = Date()
+        let rawBucket = now.timeIntervalSince1970 / 60.0
+        let bucket = rawBucket.isFinite
+            ? Int(min(max(rawBucket, -1_000_000_000_000.0), 1_000_000_000_000.0))
+            : 0
+        if let cached = cachedMarketSessions, cached.minuteBucket == bucket {
+            return cached.value
+        }
+        let computed = MarketSessionEngine.evaluateAll(at: now)
+        cachedMarketSessions = (bucket, computed)
+        return computed
     }
 
     public var topMovers: TopMoversSummary {
-        TopMoversEngine.rank(snapshot: snapshot, mode: moverSortMode, limit: 5)
+        let key = TopMoversCacheKey(
+            snapshotGen: snapshotGeneration,
+            updatedAt: snapshot.updatedAt,
+            quoteCount: snapshot.quotes.count,
+            sortMode: moverSortMode
+        )
+        if let cached = cachedTopMovers, cached.key == key {
+            return cached.value
+        }
+        let computed = TopMoversEngine.rank(snapshot: snapshot, mode: moverSortMode, limit: 5)
+        cachedTopMovers = (key, computed)
+        return computed
     }
 
     public var hasCheckedInToday: Bool {
@@ -393,6 +653,17 @@ public final class MacroPulseViewModel: ObservableObject {
     }
 
     public var filteredOrderedAssets: [MacroAssetID] {
+        let key = FilteredAssetsCacheKey(
+            activeWatchlistDesk: activeWatchlistDesk,
+            activeCustomDeskID: activeCustomDeskID,
+            customDesksGen: customDesksGeneration,
+            radarCategoryFilter: radarCategoryFilter,
+            pinnedAssetsGen: pinnedAssetsGeneration
+        )
+        if let cached = cachedFilteredOrderedAssets, cached.key == key {
+            return cached.value
+        }
+
         let deskAssets: [MacroAssetID]
         if let custom = activeCustomDesk {
             let pinnedSet = Set(pinnedAssets)
@@ -405,10 +676,14 @@ public final class MacroPulseViewModel: ObservableObject {
                 ? orderedAssets
                 : activeWatchlistDesk.assets(pinned: pinnedAssets)
         }
-        guard let filter = radarCategoryFilter else {
-            return deskAssets
+        let result: [MacroAssetID]
+        if let filter = radarCategoryFilter {
+            result = deskAssets.filter { $0.category == filter }
+        } else {
+            result = deskAssets
         }
-        return deskAssets.filter { $0.category == filter }
+        cachedFilteredOrderedAssets = (key, result)
+        return result
     }
 
     public var inspectedTrajectoryPoint: RegimeTrajectoryPoint? {
@@ -456,7 +731,16 @@ public final class MacroPulseViewModel: ObservableObject {
     }
 
     public var sessionDelta: SessionDeltaSummary? {
-        RegimeHistoryStore.sessionDelta(current: assessment, entries: regimeLedger)
+        let key = SessionDeltaCacheKey(
+            assessmentGen: assessmentGeneration,
+            regimeLedgerGen: regimeLedgerGeneration
+        )
+        if let cached = cachedSessionDelta, cached.key == key {
+            return cached.value
+        }
+        let computed = RegimeHistoryStore.sessionDelta(current: assessment, entries: regimeLedger)
+        cachedSessionDelta = (key, computed)
+        return computed
     }
 
     public var alertEvaluations: [MacroAlertEvaluation] {
@@ -464,11 +748,70 @@ public final class MacroPulseViewModel: ObservableObject {
     }
 
     public var triggeredAlerts: [MacroAlertEvaluation] {
-        MacroAlertEngine.triggeredAlerts(rules: alertRules, snapshot: snapshot, assessment: assessment)
+        let key = TriggeredAlertsCacheKey(
+            snapshotGen: snapshotGeneration,
+            assessmentGen: assessmentGeneration,
+            alertRulesGen: alertRulesGeneration
+        )
+        if let cached = cachedTriggeredAlerts, cached.key == key {
+            return cached.value
+        }
+        let computed = MacroAlertEngine.triggeredAlerts(rules: alertRules, snapshot: snapshot, assessment: assessment)
+        cachedTriggeredAlerts = (key, computed)
+        return computed
     }
 
     public var simulation: StressSimulationResult {
-        StressEngine.simulate(snapshot: snapshot, shocks: shocks)
+        let key = SimulationCacheKey(
+            snapshotGen: snapshotGeneration,
+            updatedAt: snapshot.updatedAt,
+            quoteCount: snapshot.quotes.count,
+            shocks: shocks
+        )
+        if let cached = cachedSimulation, cached.key == key {
+            return cached.value
+        }
+        let computed = StressEngine.simulate(snapshot: snapshot, shocks: shocks)
+        cachedSimulation = (key, computed)
+        return computed
+    }
+
+    /// Returns memoized 30D realized rolling correlation for the `coreEight × coreEight` matrix
+    /// keyed by `snapshot.updatedAt`, computing each pair at most once per snapshot update.
+    public func cachedRollingCorrelation(row: MacroAssetID, col: MacroAssetID) -> Double {
+        if row == col { return 1.0 }
+        let snapshotKey = RollingCorrelationCacheKey(
+            snapshotGen: snapshotGeneration,
+            updatedAt: snapshot.updatedAt,
+            quoteCount: snapshot.quotes.count
+        )
+        if cachedRollingCorrelations?.key != snapshotKey {
+            let core = MacroAssetID.coreEight
+            var matrix: [CorrelationPairKey: Double] = [:]
+            matrix.reserveCapacity(core.count * core.count)
+            for i in 0..<core.count {
+                let assetA = core[i]
+                matrix[CorrelationPairKey(row: assetA, col: assetA)] = 1.0
+                guard i + 1 < core.count else { continue }
+                for j in (i + 1)..<core.count {
+                    let assetB = core[j]
+                    let corr = StressEngine.rollingCorrelation30D(between: assetA, and: assetB, snapshot: snapshot)
+                    let safeCorr = corr.isFinite ? corr : 0.0
+                    matrix[CorrelationPairKey(row: assetA, col: assetB)] = safeCorr
+                    matrix[CorrelationPairKey(row: assetB, col: assetA)] = safeCorr
+                }
+            }
+            cachedRollingCorrelations = (snapshotKey, matrix)
+        }
+        let pairKey = CorrelationPairKey(row: row, col: col)
+        if let cached = cachedRollingCorrelations?.matrix[pairKey] {
+            return cached
+        }
+        let computed = StressEngine.rollingCorrelation30D(between: row, and: col, snapshot: snapshot)
+        let safeComputed = computed.isFinite ? computed : 0.0
+        cachedRollingCorrelations?.matrix[pairKey] = safeComputed
+        cachedRollingCorrelations?.matrix[CorrelationPairKey(row: col, col: row)] = safeComputed
+        return safeComputed
     }
 
     public var educationalMixResult: EducationalMixSensitivityResult {
@@ -544,6 +887,13 @@ public final class MacroPulseViewModel: ObservableObject {
     }
 
     public func onAppAppear() async {
+        if HapticsManager.shared.isEnabled != hapticsEnabled {
+            HapticsManager.shared.isEnabled = hapticsEnabled
+        }
+        HapticsManager.shared.warmUpIfSupported()
+        if !regimeLedger.isEmpty {
+            RegimeHistoryStore.save(regimeLedger)
+        }
         await syncPendingNotifications()
         guard !hasPerformedInitialLoad else { return }
         hasPerformedInitialLoad = true
@@ -553,7 +903,14 @@ public final class MacroPulseViewModel: ObservableObject {
         gradePendingArcadeCallsIfNeeded(using: snapshot)
     }
 
-    /// Automatically refreshes stale quotes (>3 min old) and warms CoreHaptics upon foreground return.
+    /// Cancels in-flight market network requests when the app transitions to background.
+    public func cancelInFlightFetches() {
+        Task {
+            await dataService.cancelInFlightFetches()
+        }
+    }
+
+    /// Automatically refreshes stale quotes (>3 min old) and warms tactile generators upon foreground return.
     public func handleScenePhaseActive() async {
         HapticsManager.shared.warmUpIfSupported()
         await syncPendingNotifications()
@@ -577,13 +934,11 @@ public final class MacroPulseViewModel: ObservableObject {
             now: updated.updatedAt,
             existing: regimeLedger
         )
-        withAnimation(.easeInOut(duration: 0.3)) {
-            self.snapshot = updated
-            self.assessment = evaluated
-            self.regimeLedger = updatedLedger
-            if let idx = self.selectedTrajectoryIndex, idx >= evaluated.trajectory.count {
-                self.selectedTrajectoryIndex = nil
-            }
+        self.snapshot = updated
+        self.assessment = evaluated
+        self.regimeLedger = updatedLedger
+        if let idx = self.selectedTrajectoryIndex, idx >= evaluated.trajectory.count {
+            self.selectedTrajectoryIndex = nil
         }
         gradePendingArcadeCallsIfNeeded(using: updated)
 
@@ -615,6 +970,10 @@ public final class MacroPulseViewModel: ObservableObject {
     }
 
     public func selectAsset(_ asset: MacroAssetID) {
+        if hasAnyModalOtherThanSelectedAsset {
+            openAssetFromSheet(asset)
+            return
+        }
         HapticsManager.shared.playSelection()
         assetNavigationStack.removeAll()
         selectedAsset = asset
@@ -658,6 +1017,20 @@ public final class MacroPulseViewModel: ObservableObject {
         }
     }
 
+    public func recordStressSimulationRun() {
+        let updated = MacroArcadeEngine.recordStressRun(state: arcadeState)
+        guard updated != arcadeState else { return }
+        arcadeState = updated
+        MacroArcadeStore.save(updated)
+    }
+
+    public func recordPDFExport() {
+        let updated = MacroArcadeEngine.recordPDFExport(state: arcadeState)
+        guard updated != arcadeState else { return }
+        arcadeState = updated
+        MacroArcadeStore.save(updated)
+    }
+
     public func applyCatalystShock(_ event: MacroEvent) {
         HapticsManager.shared.playPresetSnap()
         let profile = event.shockProfile
@@ -670,6 +1043,7 @@ public final class MacroPulseViewModel: ObservableObject {
             isCompareModeEnabled = false
             selectedTab = .stress
         }
+        recordStressSimulationRun()
     }
 
     public func applyAssetDriverStress(_ asset: MacroAssetID) {
@@ -685,6 +1059,7 @@ public final class MacroPulseViewModel: ObservableObject {
             isCompareModeEnabled = false
             selectedTab = .stress
         }
+        recordStressSimulationRun()
     }
 
     public func applyFactorSensitivityShock(_ sensitivity: MacroFactorSensitivity, for asset: MacroAssetID) {
@@ -700,6 +1075,7 @@ public final class MacroPulseViewModel: ObservableObject {
             isCompareModeEnabled = false
             selectedTab = .stress
         }
+        recordStressSimulationRun()
     }
 
     public func applyFlipTriggerShock(_ trigger: RegimeFlipTrigger) {
@@ -718,6 +1094,7 @@ public final class MacroPulseViewModel: ObservableObject {
             isCompareModeEnabled = false
             selectedTab = .stress
         }
+        recordStressSimulationRun()
     }
 
     public func applyPreset(_ preset: StressScenarioPreset) {
@@ -729,6 +1106,7 @@ public final class MacroPulseViewModel: ObservableObject {
             activeCatalystTitle = nil
             activeCatalystRationale = nil
         }
+        recordStressSimulationRun()
     }
 
     public func applyHistoricalAnalog(_ analog: HistoricalAnalogMatch) {
@@ -741,6 +1119,7 @@ public final class MacroPulseViewModel: ObservableObject {
             activeCatalystRationale = analog.lesson(isChinese: l10n.isChinese)
             isCompareModeEnabled = false
         }
+        recordStressSimulationRun()
     }
 
     public func applySavedScenario(_ scenario: SavedStressScenario) {
@@ -752,6 +1131,7 @@ public final class MacroPulseViewModel: ObservableObject {
             activeCatalystTitle = nil
             activeCatalystRationale = nil
         }
+        recordStressSimulationRun()
     }
 
     public func saveCurrentScenario(named rawName: String) {
@@ -1084,40 +1464,170 @@ public final class MacroPulseViewModel: ObservableObject {
         )
     }
 
-    // MARK: - v1.06 Sheet Presentation & Safe Handoff
+    // MARK: - Unified Sheet Router & Safe onDismiss Handoff
 
-    private func presentV106Sheet(_ sheet: ActiveV106Sheet) {
+    private func setActiveSheetDirectly(_ sheet: ActiveAppSheet?) {
+        isSyncingSheetState = true
+        if sheet != .assetDetail {
+            selectedAsset = nil
+            assetNavigationStack.removeAll()
+        }
+        activeSheet = sheet
+        isSyncingSheetState = false
+    }
+
+    private var hasAnyActiveModal: Bool {
+        activeSheet != nil || selectedAsset != nil || isAwaitingSheetDismissal
+    }
+
+    private var hasAnyModalOtherThanV106Sheet: Bool {
+        if isAwaitingSheetDismissal { return true }
+        guard let sheet = activeSheet else { return selectedAsset != nil }
+        if case .v106 = sheet {
+            return false
+        }
+        return true
+    }
+
+    private var hasAnyModalOtherThanSelectedAsset: Bool {
+        if isAwaitingSheetDismissal { return true }
+        guard let sheet = activeSheet else { return false }
+        return sheet != .assetDetail
+    }
+
+    private func clearAllActiveModals() {
+        isSyncingSheetState = true
+        selectedAsset = nil
+        assetNavigationStack.removeAll()
+        activeSheet = nil
+        isSyncingSheetState = false
+    }
+
+    /// Invoked by ContentView's single `.sheet(item:onDismiss:)` modifier when UIKit completes dismissal.
+    /// Executes any queued modal transition deterministically after dismissal finishes instead of racing timers.
+    public func handleActiveSheetDismissed() {
         sheetTransitionTask?.cancel()
         sheetTransitionTask = nil
-        if selectedAsset != nil {
+        isAwaitingSheetDismissal = false
+
+        if activeSheet != .assetDetail && selectedAsset != nil {
+            isSyncingSheetState = true
             selectedAsset = nil
+            assetNavigationStack.removeAll()
+            isSyncingSheetState = false
         }
-        activeV106Sheet = sheet
+
+        guard let pending = pendingSheetTransition else { return }
+        pendingSheetTransition = nil
+        Task { @MainActor [weak self] in
+            await Task.yield()
+            guard self != nil else { return }
+            pending()
+        }
+    }
+
+    private func invalidateDerivedCaches() {
+        cachedYieldCurve = nil
+        cachedTopMovers = nil
+        cachedMarketSessions = nil
+        cachedTriggeredAlerts = nil
+        cachedSessionDelta = nil
+        cachedFilteredOrderedAssets = nil
+        cachedSimulation = nil
+        cachedRollingCorrelations = nil
+    }
+
+    private func presentAppSheet(_ target: ActiveAppSheet) {
+        if activeSheet == target && !isAwaitingSheetDismissal {
+            return
+        }
+        if hasAnyActiveModal {
+            scheduleSheetTransition { [weak self] in
+                self?.setActiveSheetDirectly(target)
+            }
+            return
+        }
+        sheetTransitionTask?.cancel()
+        sheetTransitionTask = nil
+        pendingSheetTransition = nil
+        setActiveSheetDirectly(target)
+    }
+
+    private func presentV106Sheet(_ sheet: ActiveV106Sheet) {
+        if hasAnyModalOtherThanV106Sheet {
+            scheduleSheetTransition { [weak self] in
+                self?.setActiveSheetDirectly(.v106(sheet))
+            }
+            return
+        }
+        sheetTransitionTask?.cancel()
+        sheetTransitionTask = nil
+        pendingSheetTransition = nil
+        setActiveSheetDirectly(.v106(sheet))
     }
 
     private func scheduleSheetTransition(
-        dismissV106Sheet: Bool = true,
-        dismissAssetDetail: Bool = false,
         _ action: @escaping @MainActor () -> Void
     ) {
         sheetTransitionTask?.cancel()
-        if dismissV106Sheet && activeV106Sheet != nil {
-            activeV106Sheet = nil
+        sheetTransitionTask = nil
+
+        let hadActiveModal = hasAnyActiveModal
+        if activeSheet != nil || selectedAsset != nil {
+            clearAllActiveModals()
         }
-        if dismissAssetDetail && selectedAsset != nil {
-            selectedAsset = nil
+
+        guard hadActiveModal else {
+            isAwaitingSheetDismissal = false
+            pendingSheetTransition = nil
+            action()
+            return
         }
+
+        isAwaitingSheetDismissal = true
+        pendingSheetTransition = action
+
+        // Safety fallback for headless unit tests where SwiftUI's `.sheet(onDismiss:)` is not mounted.
+        // On real devices, `handleActiveSheetDismissed()` cancels this task and fires cleanly on UIKit completion.
         sheetTransitionTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(340))
+            try? await Task.sleep(for: .milliseconds(420))
             guard !Task.isCancelled, let self else { return }
             self.sheetTransitionTask = nil
-            action()
+            self.isAwaitingSheetDismissal = false
+            let pending = self.pendingSheetTransition
+            self.pendingSheetTransition = nil
+            pending?()
         }
     }
 
     private static func defaultDuelOpponent(for asset: MacroAssetID) -> MacroAssetID {
         asset.correlatedPeers.first(where: { $0 != asset })
             ?? (asset == .gold ? .btc : .gold)
+    }
+
+    public func openAlerts() {
+        HapticsManager.shared.playSelection()
+        presentAppSheet(.alerts)
+    }
+
+    public func openRegimeLedger() {
+        HapticsManager.shared.playSelection()
+        presentAppSheet(.regimeLedger)
+    }
+
+    public func openEncyclopedia(_ regime: MacroRegime) {
+        HapticsManager.shared.playSelection()
+        presentAppSheet(.encyclopedia(regime))
+    }
+
+    public func openBriefPosterPreview() {
+        HapticsManager.shared.playSelection()
+        presentAppSheet(.briefPosterPreview)
+    }
+
+    public func openChangelog() {
+        HapticsManager.shared.playSelection()
+        presentAppSheet(.changelog)
     }
 
     public func openYieldCurve() {
@@ -1164,16 +1674,19 @@ public final class MacroPulseViewModel: ObservableObject {
     }
 
     public func openAssetFromSheet(_ asset: MacroAssetID) {
-        scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
-            self?.selectAsset(asset)
+        HapticsManager.shared.playSelection()
+        scheduleSheetTransition { [weak self] in
+            guard let self else { return }
+            self.assetNavigationStack.removeAll()
+            self.selectedAsset = asset
         }
     }
 
     public func openDuelFromAssetDetail(_ asset: MacroAssetID) {
         HapticsManager.shared.playSelection()
         let opponent = Self.defaultDuelOpponent(for: asset)
-        scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
-            self?.activeV106Sheet = .duel(assetA: asset, assetB: opponent)
+        scheduleSheetTransition { [weak self] in
+            self?.setActiveSheetDirectly(.v106(.duel(assetA: asset, assetB: opponent)))
         }
     }
 
@@ -1199,8 +1712,9 @@ public final class MacroPulseViewModel: ObservableObject {
         activeCatalystTitle = crisisTitle
         activeCatalystRationale = question.explanation(isChinese: isChinese)
         isCompareModeEnabled = false
+        recordStressSimulationRun()
 
-        scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
+        scheduleSheetTransition { [weak self] in
             guard let self else { return }
             withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
                 self.selectedTab = .stress
@@ -1214,40 +1728,38 @@ public final class MacroPulseViewModel: ObservableObject {
             if let asset = result.assetID {
                 openAssetFromSheet(asset)
             } else {
-                activeV106Sheet = nil
+                clearAllActiveModals()
             }
         case .ratio:
             if let breadthID = result.ratioBreadthID {
-                scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
+                scheduleSheetTransition { [weak self] in
                     self?.openSpreadRatio(breadthID: breadthID)
                 }
             } else {
-                activeV106Sheet = nil
+                clearAllActiveModals()
             }
         case .quadrant:
             if let regime = result.regime {
-                scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
+                scheduleSheetTransition { [weak self] in
                     guard let self else { return }
                     self.selectedTab = .radar
-                    self.showAlertsSheet = false
-                    self.showRegimeLedgerSheet = false
-                    self.selectedEncyclopediaRegime = regime
+                    self.setActiveSheetDirectly(.encyclopedia(regime))
                 }
             } else {
-                activeV106Sheet = nil
+                clearAllActiveModals()
             }
         case .tool:
             if let path = result.deepLinkPath {
-                scheduleSheetTransition(dismissV106Sheet: true, dismissAssetDetail: true) { [weak self] in
+                scheduleSheetTransition { [weak self] in
                     self?.handleDeepLinkPath(path)
                 }
             } else {
-                activeV106Sheet = nil
+                clearAllActiveModals()
             }
         }
     }
 
-    // MARK: - v1.06 Macro Arcade & Morning Ritual
+    // MARK: - v1.06 Macro Arena & Morning Ritual
 
     public func submitArcadeCall(
         asset: MacroAssetID,
@@ -1365,42 +1877,54 @@ public final class MacroPulseViewModel: ObservableObject {
     public func resetAllLocalPreferences() {
         sheetTransitionTask?.cancel()
         sheetTransitionTask = nil
-        SnapshotStore.resetAllPreferences()
+        pendingSheetTransition = nil
+        isAwaitingSheetDismissal = false
+
         let args = ProcessInfo.processInfo.arguments
-        withAnimation(ObsidianMotion.horologySnap) {
-            arcadeState = .empty
-            customDesks = []
-            activeCustomDeskID = nil
-            assetNotes = [:]
-            hapticsEnabled = true
-            defaultLandingTab = .radar
-            calendarTimezone = .local
-            isRollingCorrelationMode = false
-            moverSortMode = .oneDay
-            alertRules = MacroAlertEngine.defaultRules
-            regimeLedger = []
-            pinnedAssets = []
-            activeWatchlistDesk = .all24
-            radarCategoryFilter = nil
-            preferredCurrency = .usd
-            maxDrawdownBudgetPercent = 8.0
-            educationalMix = .balancedDefault
-            kzgSignatureEnabled = true
-            themeMode = Self.resolveInitialThemeMode(arguments: args, storedRaw: nil)
-            language = Self.resolveInitialLanguage(arguments: args, storedRaw: nil)
-            shocks = .neutral
-            activePresetID = nil
-            activeCustomScenarioID = nil
-            activeCatalystTitle = nil
-            activeCatalystRationale = nil
-            isCompareModeEnabled = false
-            selectedTrajectoryIndex = nil
-            activeV106Sheet = nil
-        }
+        let defaultPair = ScenarioComparisonEngine.defaultPairIDs()
+
+        isBatchResetting = true
+        defer { isBatchResetting = false }
+
+        SnapshotStore.resetAllPreferences()
+        arcadeState = .empty
+        customDesks = []
+        activeCustomDeskID = nil
+        assetNotes = [:]
+        savedScenarios = []
+        compareScenarioAID = defaultPair.0
+        compareScenarioBID = defaultPair.1
+        posterTheme = .obsidianGold
+        briefPosterPage = .executivePulse
+        hapticsEnabled = true
+        defaultLandingTab = .radar
+        calendarTimezone = .local
+        isRollingCorrelationMode = false
+        moverSortMode = .oneDay
+        alertRules = MacroAlertEngine.defaultRules
+        regimeLedger = []
+        pinnedAssets = []
+        activeWatchlistDesk = .all24
+        radarCategoryFilter = nil
+        preferredCurrency = .usd
+        maxDrawdownBudgetPercent = 8.0
+        educationalMix = .balancedDefault
+        kzgSignatureEnabled = true
+        themeMode = Self.resolveInitialThemeMode(arguments: args, storedRaw: nil)
+        language = Self.resolveInitialLanguage(arguments: args, storedRaw: nil)
+        shocks = .neutral
+        activePresetID = nil
+        activeCustomScenarioID = nil
+        activeCatalystTitle = nil
+        activeCatalystRationale = nil
+        isCompareModeEnabled = false
+        selectedTrajectoryIndex = nil
+        clearAllActiveModals()
+
+        invalidateDerivedCaches()
         if !HapticsManager.shared.isEnabled {
             HapticsManager.shared.isEnabled = true
         }
-        // Clear any default values rewritten by property didSet observers so UserDefaults stays clean.
         SnapshotStore.resetAllPreferences()
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -1429,21 +1953,52 @@ public final class MacroPulseViewModel: ObservableObject {
         routeDeepLink(host: host, pathSegments: Array(parts.dropFirst()))
     }
 
+    private func presentAssetFromDeepLink(_ asset: MacroAssetID) {
+        if hasAnyModalOtherThanSelectedAsset {
+            scheduleSheetTransition { [weak self] in
+                guard let self else { return }
+                self.assetNavigationStack.removeAll()
+                self.selectedAsset = asset
+            }
+            return
+        }
+        assetNavigationStack.removeAll()
+        selectedAsset = asset
+    }
+
     private func routeDeepLink(host: String, pathSegments: [String]) {
         sheetTransitionTask?.cancel()
         sheetTransitionTask = nil
+        pendingSheetTransition = nil
         let firstSegmentRaw = pathSegments.first ?? ""
         let firstSegment = firstSegmentRaw.lowercased()
 
         switch host {
         case "radar":
+            clearAllActiveModals()
             selectedTab = .radar
         case "alerts":
-            selectedTab = .radar
-            showAlertsSheet = true
+            if hasAnyActiveModal && activeSheet != .alerts {
+                scheduleSheetTransition { [weak self] in
+                    guard let self else { return }
+                    self.selectedTab = .radar
+                    self.setActiveSheetDirectly(.alerts)
+                }
+            } else {
+                selectedTab = .radar
+                setActiveSheetDirectly(.alerts)
+            }
         case "ledger":
-            selectedTab = .radar
-            showRegimeLedgerSheet = true
+            if hasAnyActiveModal && activeSheet != .regimeLedger {
+                scheduleSheetTransition { [weak self] in
+                    guard let self else { return }
+                    self.selectedTab = .radar
+                    self.setActiveSheetDirectly(.regimeLedger)
+                }
+            } else {
+                selectedTab = .radar
+                setActiveSheetDirectly(.regimeLedger)
+            }
         case "search":
             openSearch()
         case "curve", "yield-curve", "yieldcurve":
@@ -1471,6 +2026,7 @@ public final class MacroPulseViewModel: ObservableObject {
                 openDuel(assetA: .gold, assetB: .btc)
             }
         case "stress":
+            clearAllActiveModals()
             selectedTab = .stress
             if firstSegment == "compare" {
                 isCompareModeEnabled = true
@@ -1485,8 +2041,10 @@ public final class MacroPulseViewModel: ObservableObject {
                 }
             }
         case "calendar":
+            clearAllActiveModals()
             selectedTab = .calendar
         case "brief", "settings":
+            clearAllActiveModals()
             selectedTab = .brief
             if host == "brief" {
                 if firstSegment == "scorecard" {
@@ -1505,17 +2063,14 @@ public final class MacroPulseViewModel: ObservableObject {
             selectedTab = .radar
             let joinedComponent = pathSegments.joined()
             if let matched = Self.resolveAssetID(firstSegmentRaw, joined: joinedComponent) {
-                activeV106Sheet = nil
-                assetNavigationStack.removeAll()
-                selectedAsset = matched
+                presentAssetFromDeepLink(matched)
             }
         default:
             if let matched = Self.resolveAssetID(host) {
                 selectedTab = .radar
-                activeV106Sheet = nil
-                assetNavigationStack.removeAll()
-                selectedAsset = matched
+                presentAssetFromDeepLink(matched)
             } else {
+                clearAllActiveModals()
                 selectedTab = .radar
             }
         }

@@ -107,26 +107,58 @@ public actor MacroDataService {
     private var inFlightTimeframeTasks: [String: Task<TimeframeFetchResult, Never>] = [:]
 
     public static let primaryHost = "query1.finance.yahoo.com"
-    public static let maxConcurrentSnapshotFetches = 6
+    public static let maxConcurrentSnapshotFetches = 4
     private static let secondaryHost = "query2.finance.yahoo.com"
     private static let primaryUserAgent = "Mozilla/5.0"
     private static let safariUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
+    private static let appUserAgent = "MacroPulse/1.07"
+    private static let minValidMarketTimestamp: TimeInterval = 946_684_800
+    private static let maxValidMarketTimestamp: TimeInterval = 4_102_444_800
+
+    private static let snapshotDeadlineSeconds: TimeInterval = 25.0
+
+    private static let sharedSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 7
+        config.timeoutIntervalForResource = 14
+        config.waitsForConnectivity = false
+        config.httpMaximumConnectionsPerHost = maxConcurrentSnapshotFetches
+        config.httpAdditionalHeaders = ["User-Agent": appUserAgent]
+        return URLSession(configuration: config)
+    }()
 
     public init(session: URLSession? = nil) {
-        if let session {
-            self.session = session
-        } else {
-            let config = URLSessionConfiguration.ephemeral
-            config.timeoutIntervalForRequest = 10
-            config.timeoutIntervalForResource = 24
-            config.waitsForConnectivity = false
-            config.httpMaximumConnectionsPerHost = Self.maxConcurrentSnapshotFetches
-            self.session = URLSession(configuration: config)
-        }
+        self.session = session ?? Self.sharedSession
     }
 
     public func clearCache() {
         timeframeCache.removeAll()
+    }
+
+    /// Cancels all active snapshot and timeframe network tasks (e.g. when entering background).
+    public func cancelInFlightFetches() {
+        inFlightSnapshotTask?.cancel()
+        inFlightSnapshotTask = nil
+        for (_, task) in inFlightTimeframeTasks {
+            task.cancel()
+        }
+        inFlightTimeframeTasks.removeAll()
+    }
+
+    /// Identifies transport errors that indicate offline or unreachable DNS state where immediate retries waste time.
+    public static func isOfflineOrDNSError(_ error: Error) -> Bool {
+        guard let urlError = error as? URLError else { return false }
+        switch urlError.code {
+        case .notConnectedToInternet,
+             .dataNotAllowed,
+             .cannotFindHost,
+             .dnsLookupFailed,
+             .internationalRoamingOff,
+             .networkConnectionLost:
+            return true
+        default:
+            return false
+        }
     }
 
     /// Fetches multi-timeframe (`1W`, `1M`, `3M`, `1Y`) chart series from Yahoo Finance v8
@@ -188,9 +220,15 @@ public actor MacroDataService {
         ]
 
         for (index, attempt) in attempts.enumerated() {
+            if Task.isCancelled { break }
             if index > 0 {
-                try? await Task.sleep(nanoseconds: 180_000_000)
+                do {
+                    try await Task.sleep(nanoseconds: 160_000_000)
+                } catch {
+                    if Task.isCancelled { break }
+                }
             }
+            if Task.isCancelled { break }
             guard let url = Self.yahooChartURL(symbol: asset.yahooSymbol, timeframe: timeframe, host: attempt.0) else {
                 continue
             }
@@ -210,6 +248,7 @@ public actor MacroDataService {
                     return TimeframeFetchResult(points: parsed, isLive: true)
                 }
             } catch {
+                if Task.isCancelled || Self.isOfflineOrDNSError(error) { break }
                 continue
             }
         }
@@ -227,13 +266,31 @@ public actor MacroDataService {
         assets: [MacroAssetID] = MacroAssetID.allCases,
         fallbackSnapshot: MarketSnapshot? = nil
     ) async -> MarketSnapshot {
-        let isFullSnapshot = assets == MacroAssetID.allCases
+        await fetchLiveSnapshot(
+            assets: assets,
+            fallbackSnapshot: fallbackSnapshot,
+            maxConcurrent: Self.maxConcurrentSnapshotFetches
+        )
+    }
+
+    public func fetchLiveSnapshot(
+        assets: [MacroAssetID] = MacroAssetID.allCases,
+        fallbackSnapshot: MarketSnapshot? = nil,
+        maxConcurrent: Int
+    ) async -> MarketSnapshot {
+        let uniqueAssets = Self.deduplicatedAssets(assets)
+        let clampedConcurrency = Swift.max(1, Swift.min(maxConcurrent, Self.maxConcurrentSnapshotFetches))
+        let isFullSnapshot = uniqueAssets == MacroAssetID.allCases
         if isFullSnapshot, let active = inFlightSnapshotTask {
             return await active.value
         }
 
         let task = Task<MarketSnapshot, Never> {
-            await self.performLiveSnapshotFetch(assets: assets, fallbackSnapshot: fallbackSnapshot)
+            await self.performLiveSnapshotFetch(
+                assets: uniqueAssets,
+                fallbackSnapshot: fallbackSnapshot,
+                maxConcurrent: clampedConcurrency
+            )
         }
         if isFullSnapshot {
             inFlightSnapshotTask = task
@@ -246,41 +303,90 @@ public actor MacroDataService {
         return await task.value
     }
 
+    private static func deduplicatedAssets(_ assets: [MacroAssetID]) -> [MacroAssetID] {
+        var seen: Set<MacroAssetID> = []
+        seen.reserveCapacity(assets.count)
+        var ordered: [MacroAssetID] = []
+        ordered.reserveCapacity(assets.count)
+        for asset in assets where seen.insert(asset).inserted {
+            ordered.append(asset)
+        }
+        return ordered
+    }
+
+    private static func sanitizeTimestamp(_ raw: TimeInterval?, fallback: Date) -> TimeInterval {
+        let fallbackTS = fallback.timeIntervalSince1970
+        let safeFallback = fallbackTS.isFinite
+            ? Swift.min(Swift.max(fallbackTS, minValidMarketTimestamp), maxValidMarketTimestamp)
+            : 1_767_225_600.0
+        guard let raw, raw.isFinite else { return safeFallback }
+        if raw < minValidMarketTimestamp || raw > maxValidMarketTimestamp {
+            return safeFallback
+        }
+        return raw
+    }
+
     private func performLiveSnapshotFetch(
         assets: [MacroAssetID],
-        fallbackSnapshot: MarketSnapshot?
+        fallbackSnapshot: MarketSnapshot?,
+        maxConcurrent: Int
     ) async -> MarketSnapshot {
         let now = Date()
         let fallback = fallbackSnapshot ?? SnapshotStore.loadInitialSnapshot(now: now)
         let fallbackMap = fallback.quoteMap
 
+        guard !assets.isEmpty else {
+            let hasCachedOrigin = fallback.freshness == .cached || fallback.quotes.contains { $0.source == .cached || $0.source.isLive }
+            return MarketSnapshot(
+                quotes: [],
+                updatedAt: now,
+                freshness: hasCachedOrigin ? .cached : .baseline,
+                liveCount: 0,
+                totalCount: 0
+            )
+        }
+
+        let deadline = ProcessInfo.processInfo.systemUptime + Self.snapshotDeadlineSeconds
+
         let fetchedQuotes: [MacroAssetID: AssetQuote] = await withTaskGroup(
-            of: (MacroAssetID, AssetQuote?).self
+            of: (MacroAssetID, AssetQuote?, Bool).self
         ) { group in
-            let maxConcurrency = min(Self.maxConcurrentSnapshotFetches, max(assets.count, 1))
+            let maxConcurrency = Swift.max(1, Swift.min(maxConcurrent, Swift.max(assets.count, 1)))
             var iterator = assets.makeIterator()
             var launched = 0
 
             while launched < maxConcurrency, let asset = iterator.next() {
                 let existingFallback = fallbackMap[asset] ?? SnapshotStore.baselineQuote(for: asset, now: now)
                 group.addTask {
-                    let quote = await self.fetchAsset(asset, fallback: existingFallback, now: now)
-                    return (asset, quote)
+                    let outcome = await self.fetchAsset(asset, fallback: existingFallback, now: now)
+                    return (asset, outcome.quote, outcome.offlineAbort)
                 }
                 launched += 1
             }
 
             var results: [MacroAssetID: AssetQuote] = [:]
             results.reserveCapacity(assets.count)
-            for await (asset, quote) in group {
+            var offlineErrors = 0
+            var stopDispatching = false
+
+            for await (asset, quote, offlineAbort) in group {
                 if let quote {
                     results[asset] = quote
+                    offlineErrors = 0
+                } else if offlineAbort {
+                    offlineErrors += 1
+                    if offlineErrors >= 3 {
+                        stopDispatching = true
+                    }
                 }
-                if let nextAsset = iterator.next() {
+                if ProcessInfo.processInfo.systemUptime >= deadline {
+                    stopDispatching = true
+                }
+                if !Task.isCancelled, !stopDispatching, let nextAsset = iterator.next() {
                     let existingFallback = fallbackMap[nextAsset] ?? SnapshotStore.baselineQuote(for: nextAsset, now: now)
                     group.addTask {
-                        let quote = await self.fetchAsset(nextAsset, fallback: existingFallback, now: now)
-                        return (nextAsset, quote)
+                        let outcome = await self.fetchAsset(nextAsset, fallback: existingFallback, now: now)
+                        return (nextAsset, outcome.quote, outcome.offlineAbort)
                     }
                 }
             }
@@ -288,6 +394,7 @@ public actor MacroDataService {
         }
 
         var mergedQuotes: [AssetQuote] = []
+        mergedQuotes.reserveCapacity(assets.count)
         var liveCount = 0
 
         for asset in assets {
@@ -297,31 +404,33 @@ public actor MacroDataService {
                     liveCount += 1
                 }
             } else if let existing = fallbackMap[asset] {
-                let preservedSource: QuoteSource = existing.source == .embeddedBaseline ? .embeddedBaseline : .cached
+                let sanitized = SnapshotStore.sanitizeQuote(existing, now: now)
+                let preservedSource: QuoteSource = sanitized.source == .embeddedBaseline ? .embeddedBaseline : .cached
                 mergedQuotes.append(AssetQuote(
-                    asset: existing.asset,
-                    price: existing.price,
-                    previousClose: existing.previousClose,
-                    change1D: existing.change1D,
-                    change1DPercent: existing.change1DPercent,
-                    change30DPercent: existing.change30DPercent,
-                    high30D: existing.high30D,
-                    low30D: existing.low30D,
-                    history: existing.history,
+                    asset: sanitized.asset,
+                    price: sanitized.price,
+                    previousClose: sanitized.previousClose,
+                    change1D: sanitized.change1D,
+                    change1DPercent: sanitized.change1DPercent,
+                    change30DPercent: sanitized.change30DPercent,
+                    high30D: sanitized.high30D,
+                    low30D: sanitized.low30D,
+                    history: sanitized.history,
                     source: preservedSource,
-                    marketTimestamp: existing.marketTimestamp
+                    marketTimestamp: sanitized.marketTimestamp
                 ))
             } else {
                 mergedQuotes.append(SnapshotStore.baselineQuote(for: asset, now: now))
             }
         }
 
+        let hasCachedOrigin = fallback.freshness == .cached || fallback.quotes.contains { $0.source == .cached || $0.source.isLive }
         let freshness: DataFreshness
-        if liveCount == assets.count || (assets.count >= 8 && liveCount >= assets.count - 2) {
+        if liveCount > 0 && (liveCount == assets.count || (assets.count >= 8 && liveCount >= assets.count - 2)) {
             freshness = .live
         } else if liveCount > 0 {
             freshness = .partialLive
-        } else if SnapshotStore.loadCached() != nil {
+        } else if hasCachedOrigin {
             freshness = .cached
         } else {
             freshness = .baseline
@@ -341,36 +450,48 @@ public actor MacroDataService {
         return snapshot
     }
 
-    private func fetchAsset(_ asset: MacroAssetID, fallback: AssetQuote, now: Date) async -> AssetQuote? {
+    private func fetchAsset(_ asset: MacroAssetID, fallback: AssetQuote, now: Date) async -> (quote: AssetQuote?, offlineAbort: Bool) {
+        if Task.isCancelled { return (nil, false) }
         // Primary: Yahoo Finance v8 (query1 -> query2 fallback with dual UA resilience)
-        if let yahooQuote = await fetchYahooQuote(for: asset, now: now) {
-            return yahooQuote
+        let yahooResult = await fetchYahooQuote(for: asset, now: now)
+        if let yahooQuote = yahooResult.quote {
+            return (yahooQuote, false)
+        }
+        if yahooResult.offlineAbort {
+            return (nil, true)
         }
 
+        if Task.isCancelled { return (nil, false) }
         // Secondary US-safe live fallbacks for BTC, ETH & SOL: Coinbase -> Kraken
         if asset == .btc || asset == .eth || asset == .sol {
             if let coinbaseQuote = await fetchCoinbaseCrypto(asset: asset, fallback: fallback, now: now) {
-                return coinbaseQuote
+                return (coinbaseQuote, false)
             }
+            if Task.isCancelled { return (nil, false) }
             if let krakenQuote = await fetchKrakenCrypto(asset: asset, fallback: fallback, now: now) {
-                return krakenQuote
+                return (krakenQuote, false)
             }
         }
 
-        return nil
+        return (nil, false)
     }
 
-    private func fetchYahooQuote(for asset: MacroAssetID, now: Date) async -> AssetQuote? {
+    private func fetchYahooQuote(for asset: MacroAssetID, now: Date) async -> (quote: AssetQuote?, offlineAbort: Bool) {
         let attempts: [(String, String)] = [
             (Self.primaryHost, Self.primaryUserAgent),
-            (Self.secondaryHost, Self.safariUserAgent),
-            (Self.secondaryHost, Self.primaryUserAgent)
+            (Self.secondaryHost, Self.safariUserAgent)
         ]
 
         for (index, attempt) in attempts.enumerated() {
+            if Task.isCancelled { return (nil, false) }
             if index > 0 {
-                try? await Task.sleep(nanoseconds: UInt64(220_000_000 * index))
+                do {
+                    try await Task.sleep(nanoseconds: 160_000_000)
+                } catch {
+                    if Task.isCancelled { return (nil, false) }
+                }
             }
+            if Task.isCancelled { return (nil, false) }
             guard let url = Self.yahooChartURL(symbol: asset.yahooSymbol, host: attempt.0) else {
                 continue
             }
@@ -385,19 +506,22 @@ public actor MacroDataService {
                 guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                     continue
                 }
-                return try Self.parseYahooChart(data: data, asset: asset, now: now)
+                return (try Self.parseYahooChart(data: data, asset: asset, now: now), false)
             } catch {
+                if Task.isCancelled { return (nil, false) }
+                if Self.isOfflineOrDNSError(error) { return (nil, true) }
                 continue
             }
         }
-        return nil
+        return (nil, false)
     }
 
     private func fetchCoinbaseCrypto(asset: MacroAssetID, fallback: AssetQuote, now: Date) async -> AssetQuote? {
+        if Task.isCancelled { return nil }
         guard let url = Self.coinbaseSpotURL(for: asset) else { return nil }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("MacroPulse/1.06", forHTTPHeaderField: "User-Agent")
+        request.setValue(Self.appUserAgent, forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await session.data(for: request)
@@ -409,10 +533,11 @@ public actor MacroDataService {
     }
 
     private func fetchKrakenCrypto(asset: MacroAssetID, fallback: AssetQuote, now: Date) async -> AssetQuote? {
+        if Task.isCancelled { return nil }
         guard let url = Self.krakenTickerURL(for: asset) else { return nil }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("MacroPulse/1.06", forHTTPHeaderField: "User-Agent")
+        request.setValue(Self.appUserAgent, forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await session.data(for: request)
@@ -486,18 +611,21 @@ public actor MacroDataService {
         for (index, optionalClose) in rawCloses.enumerated() {
             guard let close = optionalClose, close.isFinite, close > 0 else { continue }
             let timestamp: TimeInterval
-            if index < rawTimestamps.count {
+            if index < rawTimestamps.count,
+               rawTimestamps[index].isFinite,
+               rawTimestamps[index] >= Self.minValidMarketTimestamp,
+               rawTimestamps[index] <= Self.maxValidMarketTimestamp {
                 timestamp = rawTimestamps[index]
             } else {
                 let offset = Double(rawCloses.count - 1 - index) * 86_400
-                timestamp = now.addingTimeInterval(-offset).timeIntervalSince1970
+                timestamp = Self.sanitizeTimestamp(now.addingTimeInterval(-offset).timeIntervalSince1970, fallback: now)
             }
             dedupByTimestamp[timestamp] = PricePoint(timestamp: timestamp, close: close)
         }
 
         var points = dedupByTimestamp.values.sorted { $0.timestamp < $1.timestamp }
         if let metaPrice = result.meta.regularMarketPrice, metaPrice.isFinite, metaPrice > 0 {
-            let marketTime = result.meta.regularMarketTime ?? now.timeIntervalSince1970
+            let marketTime = Self.sanitizeTimestamp(result.meta.regularMarketTime, fallback: now)
             if let last = points.last {
                 if marketTime - last.timestamp < 3_600 {
                     points[points.count - 1] = PricePoint(timestamp: last.timestamp, close: metaPrice)
@@ -529,7 +657,9 @@ public actor MacroDataService {
             return baseHistory
         }
 
-        let endPrice = max(anchorQuote.price, 1e-4)
+        let endPrice = (anchorQuote.price.isFinite && anchorQuote.price > 1e-4)
+            ? anchorQuote.price
+            : max(asset.fallbackPrice, 1e-4)
         let seedPhase: Double = {
             switch asset {
             case .us10y: return 0.4
@@ -633,7 +763,7 @@ public actor MacroDataService {
             trendFactor = (anchorQuote.change30DPercent * 2.4) / 100.0
         }
 
-        let clampedTrend = min(max(trendFactor, -0.35), 0.45)
+        let clampedTrend = trendFactor.isFinite ? min(max(trendFactor, -0.35), 0.45) : 0.0
         let startPrice = max(endPrice / (1.0 + clampedTrend), endPrice * 0.45)
         let ampScale: Double = {
             switch timeframe {
@@ -687,11 +817,14 @@ public actor MacroDataService {
         for (index, optionalClose) in rawCloses.enumerated() {
             guard let close = optionalClose, close.isFinite, close > 0 else { continue }
             let timestamp: TimeInterval
-            if index < rawTimestamps.count {
+            if index < rawTimestamps.count,
+               rawTimestamps[index].isFinite,
+               rawTimestamps[index] >= Self.minValidMarketTimestamp,
+               rawTimestamps[index] <= Self.maxValidMarketTimestamp {
                 timestamp = rawTimestamps[index]
             } else {
                 let offset = Double(rawCloses.count - 1 - index) * 86_400
-                timestamp = now.addingTimeInterval(-offset).timeIntervalSince1970
+                timestamp = Self.sanitizeTimestamp(now.addingTimeInterval(-offset).timeIntervalSince1970, fallback: now)
             }
             dedupByTimestamp[timestamp] = PricePoint(timestamp: timestamp, close: close)
         }
@@ -703,7 +836,7 @@ public actor MacroDataService {
             throw MacroDataError.invalidPrice
         }
 
-        let marketTime = result.meta.regularMarketTime ?? now.timeIntervalSince1970
+        let marketTime = Self.sanitizeTimestamp(result.meta.regularMarketTime, fallback: now)
         let trailingIsCurrentSession: Bool = {
             guard let lastPoint = validPoints.last else { return false }
             let relativeDiff = abs(lastPoint.close - currentPrice) / max(abs(currentPrice), 1e-9)
@@ -742,9 +875,12 @@ public actor MacroDataService {
 
         // 30D momentum strictly from first valid close vs currentPrice
         let firstValidClose = validPoints.first?.close ?? result.meta.chartPreviousClose ?? previousClose
-        let change1D = currentPrice - previousClose
-        let change1DPct = previousClose > 0 ? (change1D / previousClose) * 100.0 : 0.0
-        let change30DPct = firstValidClose > 0 ? ((currentPrice - firstValidClose) / firstValidClose) * 100.0 : 0.0
+        let rawChange1D = currentPrice - previousClose
+        let change1D = rawChange1D.isFinite ? rawChange1D : 0.0
+        let rawChange1DPct = (previousClose.isFinite && previousClose > 0) ? (change1D / previousClose) * 100.0 : 0.0
+        let change1DPct = rawChange1DPct.isFinite ? rawChange1DPct : 0.0
+        let rawChange30DPct = (firstValidClose.isFinite && firstValidClose > 0) ? ((currentPrice - firstValidClose) / firstValidClose) * 100.0 : 0.0
+        let change30DPct = rawChange30DPct.isFinite ? rawChange30DPct : 0.0
 
         // Guard against occasional rogue zero/spike ticks in futures or index intraday bars
         let validHighs = (quoteSeries?.high ?? []).compactMap { $0 }.filter {
@@ -775,6 +911,15 @@ public actor MacroDataService {
         )
     }
 
+    private static func deduplicatedSortedHistory(_ history: [PricePoint]) -> [PricePoint] {
+        var byTimestamp: [TimeInterval: PricePoint] = [:]
+        byTimestamp.reserveCapacity(history.count)
+        for point in history where point.timestamp.isFinite && point.close.isFinite && point.close > 0 {
+            byTimestamp[point.timestamp] = point
+        }
+        return byTimestamp.values.sorted { $0.timestamp < $1.timestamp }
+    }
+
     public static func parseCoinbaseSpot(data: Data, fallback: AssetQuote, now: Date = Date()) throws -> AssetQuote {
         let decoded = try JSONDecoder().decode(CoinbaseSpotResponse.self, from: data)
         guard let spot = Double(decoded.data.amount), spot.isFinite, spot > 0 else {
@@ -782,18 +927,32 @@ public actor MacroDataService {
         }
 
         let resolvedAsset = fallback.asset
-        var updatedHistory = fallback.history
-        if !updatedHistory.isEmpty {
-            updatedHistory[updatedHistory.count - 1] = PricePoint(date: now, close: spot)
+        var updatedHistory = deduplicatedSortedHistory(fallback.history)
+        let nowTS = Self.sanitizeTimestamp(now.timeIntervalSince1970, fallback: now)
+        if updatedHistory.count >= 2 {
+            let prevPoint = updatedHistory[updatedHistory.count - 2]
+            let tailTS = prevPoint.timestamp.isFinite
+                ? Swift.max(nowTS, prevPoint.timestamp + 60.0)
+                : nowTS
+            updatedHistory[updatedHistory.count - 1] = PricePoint(timestamp: tailTS, close: spot)
+        } else if !updatedHistory.isEmpty {
+            updatedHistory[updatedHistory.count - 1] = PricePoint(timestamp: nowTS, close: spot)
         } else {
-            updatedHistory = [PricePoint(date: now, close: spot)]
+            updatedHistory = [PricePoint(timestamp: nowTS, close: spot)]
         }
 
-        let prevClose = fallback.previousClose > 0 ? fallback.previousClose : resolvedAsset.fallbackPreviousClose
+        let prevClose = (fallback.previousClose.isFinite && fallback.previousClose > 0)
+            ? fallback.previousClose
+            : resolvedAsset.fallbackPreviousClose
         let firstClose = updatedHistory.first?.close ?? prevClose
-        let change1D = spot - prevClose
-        let change1DPct = prevClose > 0 ? (change1D / prevClose) * 100.0 : 0.0
-        let change30DPct = firstClose > 0 ? ((spot - firstClose) / firstClose) * 100.0 : 0.0
+        let rawChange1D = spot - prevClose
+        let change1D = rawChange1D.isFinite ? rawChange1D : 0.0
+        let rawChange1DPct = prevClose > 0 ? (change1D / prevClose) * 100.0 : 0.0
+        let change1DPct = rawChange1DPct.isFinite ? rawChange1DPct : 0.0
+        let rawChange30DPct = (firstClose.isFinite && firstClose > 0) ? ((spot - firstClose) / firstClose) * 100.0 : 0.0
+        let change30DPct = rawChange30DPct.isFinite ? rawChange30DPct : 0.0
+        let safeHigh30D = fallback.high30D.isFinite ? max(fallback.high30D, spot) : spot
+        let safeLow30D = (fallback.low30D.isFinite && fallback.low30D > 0) ? min(fallback.low30D, spot) : spot
 
         return AssetQuote(
             asset: resolvedAsset,
@@ -802,8 +961,8 @@ public actor MacroDataService {
             change1D: change1D,
             change1DPercent: change1DPct,
             change30DPercent: change30DPct,
-            high30D: max(fallback.high30D, spot),
-            low30D: min(fallback.low30D, spot),
+            high30D: safeHigh30D,
+            low30D: safeLow30D,
             history: updatedHistory,
             source: .coinbase,
             marketTimestamp: now
@@ -822,19 +981,34 @@ public actor MacroDataService {
 
         let resolvedAsset = fallback.asset
         let openPrice = pair.o.flatMap(Double.init).flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }
-        let prevClose = openPrice ?? fallback.previousClose
+        let fallbackPrev = (fallback.previousClose.isFinite && fallback.previousClose > 0)
+            ? fallback.previousClose
+            : resolvedAsset.fallbackPreviousClose
+        let prevClose = openPrice ?? fallbackPrev
 
-        var updatedHistory = fallback.history
-        if !updatedHistory.isEmpty {
-            updatedHistory[updatedHistory.count - 1] = PricePoint(date: now, close: spot)
+        var updatedHistory = deduplicatedSortedHistory(fallback.history)
+        let nowTS = Self.sanitizeTimestamp(now.timeIntervalSince1970, fallback: now)
+        if updatedHistory.count >= 2 {
+            let prevPoint = updatedHistory[updatedHistory.count - 2]
+            let tailTS = prevPoint.timestamp.isFinite
+                ? Swift.max(nowTS, prevPoint.timestamp + 60.0)
+                : nowTS
+            updatedHistory[updatedHistory.count - 1] = PricePoint(timestamp: tailTS, close: spot)
+        } else if !updatedHistory.isEmpty {
+            updatedHistory[updatedHistory.count - 1] = PricePoint(timestamp: nowTS, close: spot)
         } else {
-            updatedHistory = [PricePoint(date: now, close: spot)]
+            updatedHistory = [PricePoint(timestamp: nowTS, close: spot)]
         }
 
         let firstClose = updatedHistory.first?.close ?? prevClose
-        let change1D = spot - prevClose
-        let change1DPct = prevClose > 0 ? (change1D / prevClose) * 100.0 : 0.0
-        let change30DPct = firstClose > 0 ? ((spot - firstClose) / firstClose) * 100.0 : 0.0
+        let rawChange1D = spot - prevClose
+        let change1D = rawChange1D.isFinite ? rawChange1D : 0.0
+        let rawChange1DPct = prevClose > 0 ? (change1D / prevClose) * 100.0 : 0.0
+        let change1DPct = rawChange1DPct.isFinite ? rawChange1DPct : 0.0
+        let rawChange30DPct = (firstClose.isFinite && firstClose > 0) ? ((spot - firstClose) / firstClose) * 100.0 : 0.0
+        let change30DPct = rawChange30DPct.isFinite ? rawChange30DPct : 0.0
+        let safeHigh30D = fallback.high30D.isFinite ? max(fallback.high30D, spot) : spot
+        let safeLow30D = (fallback.low30D.isFinite && fallback.low30D > 0) ? min(fallback.low30D, spot) : spot
 
         return AssetQuote(
             asset: resolvedAsset,
@@ -843,8 +1017,8 @@ public actor MacroDataService {
             change1D: change1D,
             change1DPercent: change1DPct,
             change30DPercent: change30DPct,
-            high30D: max(fallback.high30D, spot),
-            low30D: min(fallback.low30D, spot),
+            high30D: safeHigh30D,
+            low30D: safeLow30D,
             history: updatedHistory,
             source: .kraken,
             marketTimestamp: now

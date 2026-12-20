@@ -19,6 +19,7 @@ public struct AssetDuelSheet: View {
 
     @State private var assetA: MacroAssetID
     @State private var assetB: MacroAssetID
+    @State private var cachedResult: AssetDuelResult
     @State private var chartMode: DuelChartMode = .indexed100
     @State private var selectedDate: Date? = nil
     @State private var lastSnappedPointID: Int? = nil
@@ -35,6 +36,9 @@ public struct AssetDuelSheet: View {
         self.onSelectAsset = onSelectAsset
         self._assetA = State(initialValue: initialAssetA)
         self._assetB = State(initialValue: initialAssetB)
+        self._cachedResult = State(
+            initialValue: AssetDuelEngine.compare(assetA: initialAssetA, assetB: initialAssetB, snapshot: snapshot)
+        )
     }
 
     private func t(_ en: String, _ zh: String) -> String {
@@ -53,40 +57,50 @@ public struct AssetDuelSheet: View {
         ObsidianTheme.cyan
     }
 
-    private var result: AssetDuelResult {
-        AssetDuelEngine.compare(assetA: assetA, assetB: assetB, snapshot: snapshot)
-    }
-
     private var featuredPairs: [(MacroAssetID, MacroAssetID)] {
         AssetDuelEngine.featuredPairs
     }
 
-    private var inspectedPoint: AssetDuelPoint? {
+    private func inspectedPoint(in result: AssetDuelResult) -> AssetDuelPoint? {
         guard let selectedDate, !result.points.isEmpty else { return nil }
         return result.points.min { lhs, rhs in
             abs(lhs.date.timeIntervalSince(selectedDate)) < abs(rhs.date.timeIntervalSince(selectedDate))
         }
     }
 
-    private var indexedYDomain: ClosedRange<Double> {
-        let values = result.points.flatMap { [$0.normA, $0.normB] }.filter(\.isFinite) + [100.0]
+    private func indexedYDomain(for points: [AssetDuelPoint]) -> ClosedRange<Double> {
+        let values = points.flatMap { [$0.normA, $0.normB] }.filter(\.isFinite) + [100.0]
         let minV = values.min() ?? 95.0
         let maxV = values.max() ?? 105.0
-        let span = max(maxV - minV, 2.0)
-        return (minV - span * 0.16)...(maxV + span * 0.16)
+        let rawSpan = maxV - minV
+        let span = rawSpan.isFinite ? max(rawSpan, 2.0) : 2.0
+        let lower = minV - span * 0.16
+        let upper = maxV + span * 0.16
+        guard lower.isFinite && upper.isFinite && lower < upper else {
+            return 90.0...110.0
+        }
+        return lower...upper
     }
 
-    private var ratioYDomain: ClosedRange<Double> {
-        let values = result.points.map(\.ratioAB).filter(\.isFinite)
-        let minV = values.min() ?? 0.9
-        let maxV = values.max() ?? 1.1
-        let span = max(maxV - minV, max(abs(minV) * 0.02, 0.0001))
-        return (minV - span * 0.16)...(maxV + span * 0.16)
+    private func ratioYDomain(for points: [AssetDuelPoint]) -> ClosedRange<Double> {
+        let values = points.map(\.ratioAB).filter(\.isFinite)
+        guard let minV = values.min(), let maxV = values.max() else {
+            return 0.9...1.1
+        }
+        let rawSpan = maxV - minV
+        let minFloor = max(abs(minV) * 0.02, 0.0001)
+        let span = rawSpan.isFinite ? max(rawSpan, minFloor) : minFloor
+        let lower = minV - span * 0.16
+        let upper = maxV + span * 0.16
+        guard lower.isFinite && upper.isFinite && lower < upper else {
+            return 0.9...1.1
+        }
+        return lower...upper
     }
 
     private var xAxisFormat: Date.FormatStyle {
         let locale = Locale(identifier: isChinese ? "zh_Hans" : "en_US")
-        return Date.FormatStyle(locale: locale).month(.abbreviated).day()
+        return Date.FormatStyle(locale: locale, calendar: Calendar(identifier: .gregorian)).month(.abbreviated).day()
     }
 
     /// Returns 3 well-spaced strictly interior tick dates (or 2 for tiny series) so centered
@@ -129,15 +143,18 @@ public struct AssetDuelSheet: View {
     }
 
     public var body: some View {
+        let currentResult = cachedResult
+        let currentInspected = inspectedPoint(in: currentResult)
+
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    sheetHeader
+                    sheetHeader(result: currentResult)
                     featuredPairsRibbon
                     dualPickerBar
-                    comparisonChartCard
-                    scoreboardCard
-                    summaryCard
+                    comparisonChartCard(result: currentResult, inspected: currentInspected)
+                    scoreboardCard(result: currentResult)
+                    summaryCard(result: currentResult)
                     educationalFootnote
                 }
                 .padding(.horizontal, 20)
@@ -167,12 +184,21 @@ public struct AssetDuelSheet: View {
             .toolbarBackground(.visible, for: .navigationBar)
         }
         .presentationBackground(ObsidianTheme.bgDeep)
+        .onChange(of: assetA) { _, newA in
+            cachedResult = AssetDuelEngine.compare(assetA: newA, assetB: assetB, snapshot: snapshot)
+        }
+        .onChange(of: assetB) { _, newB in
+            cachedResult = AssetDuelEngine.compare(assetA: assetA, assetB: newB, snapshot: snapshot)
+        }
+        .onChange(of: snapshot.updatedAt) { _, _ in
+            cachedResult = AssetDuelEngine.compare(assetA: assetA, assetB: assetB, snapshot: snapshot)
+        }
         .onChange(of: selectedDate) { _, newDate in
             guard let newDate else {
                 lastSnappedPointID = nil
                 return
             }
-            if let nearest = result.points.min(by: {
+            if let nearest = currentResult.points.min(by: {
                 abs($0.date.timeIntervalSince(newDate)) < abs($1.date.timeIntervalSince(newDate))
             }), nearest.id != lastSnappedPointID {
                 lastSnappedPointID = nearest.id
@@ -183,7 +209,7 @@ public struct AssetDuelSheet: View {
 
     // MARK: - Header
 
-    private var sheetHeader: some View {
+    private func sheetHeader(result: AssetDuelResult) -> some View {
         let winnerTint = result.winnerAsset == assetA ? colorA : colorB
         let isSameAsset = assetA == assetB
 
@@ -243,12 +269,10 @@ public struct AssetDuelSheet: View {
 
                     Button {
                         HapticsManager.shared.playSelection()
-                        withAnimation(ObsidianMotion.horologySnap) {
-                            assetA = pair.0
-                            assetB = pair.1
-                            selectedDate = nil
-                            lastSnappedPointID = nil
-                        }
+                        selectedDate = nil
+                        lastSnappedPointID = nil
+                        assetA = pair.0
+                        assetB = pair.1
                     } label: {
                         Text("\(pair.0.shortTicker) vs \(pair.1.shortTicker)")
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
@@ -280,7 +304,7 @@ public struct AssetDuelSheet: View {
             }
             .padding(.vertical, 2)
         }
-        .scrollClipDisabled()
+        .scrollClipDisabled(horizontalSizeClass != .regular)
     }
 
     // MARK: - Dual Asset Menu Pickers
@@ -291,13 +315,11 @@ public struct AssetDuelSheet: View {
 
             Button {
                 HapticsManager.shared.playSelection()
-                withAnimation(ObsidianMotion.horologySnap) {
-                    let previousA = assetA
-                    assetA = assetB
-                    assetB = previousA
-                    selectedDate = nil
-                    lastSnappedPointID = nil
-                }
+                selectedDate = nil
+                lastSnappedPointID = nil
+                let previousA = assetA
+                assetA = assetB
+                assetB = previousA
             } label: {
                 Image(systemName: "arrow.left.arrow.right")
                     .font(.system(size: 12, weight: .semibold))
@@ -397,21 +419,19 @@ public struct AssetDuelSheet: View {
 
     private func applySelection(_ candidate: MacroAssetID, for slot: AssetDuelSlot) {
         HapticsManager.shared.playSelection()
-        withAnimation(ObsidianMotion.horologySnap) {
-            switch slot {
-            case .primaryA:
-                if candidate == assetB {
-                    assetB = assetA
-                }
-                assetA = candidate
-            case .secondaryB:
-                if candidate == assetA {
-                    assetA = assetB
-                }
-                assetB = candidate
+        selectedDate = nil
+        lastSnappedPointID = nil
+        switch slot {
+        case .primaryA:
+            if candidate == assetB {
+                assetB = assetA
             }
-            selectedDate = nil
-            lastSnappedPointID = nil
+            assetA = candidate
+        case .secondaryB:
+            if candidate == assetA {
+                assetA = assetB
+            }
+            assetB = candidate
         }
     }
 
@@ -421,8 +441,12 @@ public struct AssetDuelSheet: View {
 
     // MARK: - Chart Card
 
-    private var comparisonChartCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+    private func comparisonChartCard(result: AssetDuelResult, inspected: AssetDuelPoint?) -> some View {
+        let validPoints = result.points.filter {
+            $0.normA.isFinite && $0.normB.isFinite && $0.ratioAB.isFinite
+        }
+
+        return VStack(alignment: .leading, spacing: 12) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
                     modeTogglePill
@@ -435,15 +459,15 @@ public struct AssetDuelSheet: View {
                 }
             }
 
-            scrubReadoutRow
+            scrubReadoutRow(result: result, inspected: inspected)
 
-            if result.points.count >= 2 {
+            if validPoints.count >= 2 {
                 Group {
                     switch chartMode {
                     case .indexed100:
-                        indexedComparisonChart
+                        indexedComparisonChart(points: validPoints, inspected: inspected)
                     case .ratioAB:
-                        ratioComparisonChart
+                        ratioComparisonChart(result: result, points: validPoints, inspected: inspected)
                     }
                 }
                 .frame(height: horizontalSizeClass == .regular ? 280 : 236)
@@ -472,11 +496,9 @@ public struct AssetDuelSheet: View {
                 Button {
                     guard chartMode != mode else { return }
                     HapticsManager.shared.playSelection()
-                    withAnimation(ObsidianMotion.horologySnap) {
-                        chartMode = mode
-                        selectedDate = nil
-                        lastSnappedPointID = nil
-                    }
+                    selectedDate = nil
+                    lastSnappedPointID = nil
+                    chartMode = mode
                 } label: {
                     Text(mode.label(isChinese: isChinese))
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
@@ -530,9 +552,9 @@ public struct AssetDuelSheet: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
-    private var scrubReadoutRow: some View {
+    private func scrubReadoutRow(result: AssetDuelResult, inspected: AssetDuelPoint?) -> some View {
         HStack(spacing: 8) {
-            if let point = inspectedPoint {
+            if let point = inspected {
                 Text(MacroFormatting.localizedShortDate(point.date, isChinese: isChinese))
                     .font(.system(size: 10, weight: .semibold, design: .monospaced))
                     .foregroundStyle(ObsidianTheme.textPrimary)
@@ -573,17 +595,17 @@ public struct AssetDuelSheet: View {
         }
     }
 
-    private var indexedComparisonChart: some View {
-        let domain = indexedYDomain
+    private func indexedComparisonChart(points: [AssetDuelPoint], inspected: AssetDuelPoint?) -> some View {
+        let domain = indexedYDomain(for: points)
         let gridColor = ObsidianTheme.chartGridline
-        let tickDates = xAxisDates(for: result.points)
+        let tickDates = xAxisDates(for: points)
 
         return Chart {
             RuleMark(y: .value("Base", 100.0))
                 .lineStyle(StrokeStyle(lineWidth: 0.75, dash: [3, 3]))
                 .foregroundStyle(ObsidianTheme.textMuted.opacity(0.45))
 
-            ForEach(result.points) { point in
+            ForEach(points) { point in
                 AreaMark(
                     x: .value("Date", point.date),
                     yStart: .value("Floor", domain.lowerBound),
@@ -618,7 +640,7 @@ public struct AssetDuelSheet: View {
                 .foregroundStyle(colorB)
             }
 
-            if let inspected = inspectedPoint {
+            if let inspected, inspected.normA.isFinite && inspected.normB.isFinite {
                 RuleMark(x: .value("Selected", inspected.date))
                     .lineStyle(StrokeStyle(lineWidth: 0.8, dash: [4, 3]))
                     .foregroundStyle(ObsidianTheme.textSecondary.opacity(0.7))
@@ -645,12 +667,11 @@ public struct AssetDuelSheet: View {
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     .foregroundStyle(gridColor)
                 if let date = value.as(Date.self) {
-                    AxisValueLabel(centered: false, anchor: .top, collisionResolution: .greedy) {
+                    AxisValueLabel {
                         Text(date, format: xAxisFormat)
                             .font(ObsidianTypography.chartAxis)
                             .foregroundStyle(ObsidianTheme.textMuted)
                             .lineLimit(1)
-                            .fixedSize()
                     }
                 }
             }
@@ -670,20 +691,28 @@ public struct AssetDuelSheet: View {
             }
         }
         .padding(.trailing, 4)
+        .id("\(assetA.rawValue)_\(assetB.rawValue)_\(chartMode.rawValue)")
+        .transaction { $0.animation = nil }
     }
 
-    private var ratioComparisonChart: some View {
-        let domain = ratioYDomain
+    private func ratioComparisonChart(
+        result: AssetDuelResult,
+        points: [AssetDuelPoint],
+        inspected: AssetDuelPoint?
+    ) -> some View {
+        let domain = ratioYDomain(for: points)
         let gridColor = ObsidianTheme.chartGridline
-        let tickDates = xAxisDates(for: result.points)
-        let startRatio = result.points.first?.ratioAB ?? result.currentRatio
+        let tickDates = xAxisDates(for: points)
+        let startRatio = points.first?.ratioAB ?? result.currentRatio
 
         return Chart {
-            RuleMark(y: .value("StartRatio", startRatio))
-                .lineStyle(StrokeStyle(lineWidth: 0.75, dash: [3, 3]))
-                .foregroundStyle(ObsidianTheme.textMuted.opacity(0.45))
+            if startRatio.isFinite {
+                RuleMark(y: .value("StartRatio", startRatio))
+                    .lineStyle(StrokeStyle(lineWidth: 0.75, dash: [3, 3]))
+                    .foregroundStyle(ObsidianTheme.textMuted.opacity(0.45))
+            }
 
-            ForEach(result.points) { point in
+            ForEach(points) { point in
                 AreaMark(
                     x: .value("Date", point.date),
                     yStart: .value("Floor", domain.lowerBound),
@@ -709,7 +738,7 @@ public struct AssetDuelSheet: View {
                 .foregroundStyle(colorA)
             }
 
-            if let inspected = inspectedPoint {
+            if let inspected, inspected.ratioAB.isFinite {
                 RuleMark(x: .value("Selected", inspected.date))
                     .lineStyle(StrokeStyle(lineWidth: 0.8, dash: [4, 3]))
                     .foregroundStyle(ObsidianTheme.champagne.opacity(0.8))
@@ -729,12 +758,11 @@ public struct AssetDuelSheet: View {
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     .foregroundStyle(gridColor)
                 if let date = value.as(Date.self) {
-                    AxisValueLabel(centered: false, anchor: .top, collisionResolution: .greedy) {
+                    AxisValueLabel {
                         Text(date, format: xAxisFormat)
                             .font(ObsidianTypography.chartAxis)
                             .foregroundStyle(ObsidianTheme.textMuted)
                             .lineLimit(1)
-                            .fixedSize()
                     }
                 }
             }
@@ -754,11 +782,13 @@ public struct AssetDuelSheet: View {
             }
         }
         .padding(.trailing, 4)
+        .id("\(assetA.rawValue)_\(assetB.rawValue)_\(chartMode.rawValue)")
+        .transaction { $0.animation = nil }
     }
 
     // MARK: - Side-by-Side Scoreboard
 
-    private var scoreboardCard: some View {
+    private func scoreboardCard(result: AssetDuelResult) -> some View {
         let aLeads = assetA != assetB && result.winnerAsset == assetA
         let bLeads = assetA != assetB && result.winnerAsset == assetB
         let pearsonText = result.pearsonCorrelation.isFinite
@@ -864,7 +894,7 @@ public struct AssetDuelSheet: View {
 
     // MARK: - Bilingual Summary & Inspect Actions
 
-    private var summaryCard: some View {
+    private func summaryCard(result: AssetDuelResult) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(t("QUANTITATIVE SYNTHESIS", "相对强弱摘要"))
                 .font(ObsidianTypography.monographEyebrow)
@@ -893,7 +923,6 @@ public struct AssetDuelSheet: View {
         Button {
             HapticsManager.shared.playSelection()
             onSelectAsset(asset)
-            dismiss()
         } label: {
             HStack(spacing: 6) {
                 Circle()

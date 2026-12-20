@@ -24,7 +24,17 @@ public struct CustomWatchlistDesk: Codable, Identifiable, Hashable, Sendable {
 
 public enum PersonalDeskStore: Sendable {
     public static let maxNoteLength: Int = 280
+    public static let maxDesks: Int = 12
+    public static let maxDeskNameLength: Int = 32
     private static let defaultIconName: String = "star.fill"
+
+    private struct LossyDeskElement: Decodable {
+        let value: CustomWatchlistDesk?
+
+        init(from decoder: Decoder) {
+            self.value = try? CustomWatchlistDesk(from: decoder)
+        }
+    }
 
     public static let availableIcons: [String] = [
         "star.fill",
@@ -45,10 +55,13 @@ public enum PersonalDeskStore: Sendable {
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let decoded = try? decoder.decode([CustomWatchlistDesk].self, from: data) else {
-            return []
+        if let decoded = try? decoder.decode([CustomWatchlistDesk].self, from: data) {
+            return normalizeDesks(decoded)
         }
-        return normalizeDesks(decoded)
+        if let lossy = try? decoder.decode([LossyDeskElement].self, from: data) {
+            return normalizeDesks(lossy.compactMap(\.value))
+        }
+        return []
     }
 
     public static func saveDesks(
@@ -139,7 +152,11 @@ public enum PersonalDeskStore: Sendable {
 
     private static func sanitizeDesk(_ desk: CustomWatchlistDesk) -> CustomWatchlistDesk? {
         let trimmedID = desk.id.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedName = desk.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedName = String(
+            desk.name
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .prefix(maxDeskNameLength)
+        )
         guard trimmedID.isEmpty == false, trimmedName.isEmpty == false else {
             return nil
         }
@@ -161,7 +178,7 @@ public enum PersonalDeskStore: Sendable {
 
     private static func normalizeDesks(_ desks: [CustomWatchlistDesk]) -> [CustomWatchlistDesk] {
         var result: [CustomWatchlistDesk] = []
-        result.reserveCapacity(desks.count)
+        result.reserveCapacity(min(desks.count, maxDesks))
         var indexByID: [String: Int] = [:]
 
         for desk in desks {
@@ -172,6 +189,9 @@ public enum PersonalDeskStore: Sendable {
                 indexByID[sanitized.id] = result.count
                 result.append(sanitized)
             }
+        }
+        if result.count > maxDesks {
+            result = Array(result.suffix(maxDesks))
         }
         return result
     }

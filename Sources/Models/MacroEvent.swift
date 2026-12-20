@@ -83,7 +83,14 @@ private final class CalendarDateFormatterCache: @unchecked Sendable {
         defer { lock.unlock() }
 
         let key = "\(tz.rawValue)_\(isChinese ? "zh" : "en")"
-        let resolvedTZ = tz.timeZone
+        let resolvedTZ: TimeZone
+        if tz == .local {
+            let liveIdentifier = TimeZone.autoupdatingCurrent.identifier
+            resolvedTZ = TimeZone(identifier: liveIdentifier) ?? TimeZone.autoupdatingCurrent
+        } else {
+            resolvedTZ = tz.timeZone
+        }
+
         let formatter: DateFormatter
         if let cached = formatters[key] {
             formatter = cached
@@ -98,7 +105,7 @@ private final class CalendarDateFormatterCache: @unchecked Sendable {
             formatters[key] = created
             formatter = created
         }
-        if tz == .local {
+        if tz == .local, formatter.timeZone?.identifier != resolvedTZ.identifier {
             var gregorian = Calendar(identifier: .gregorian)
             gregorian.timeZone = resolvedTZ
             formatter.calendar = gregorian
@@ -119,7 +126,7 @@ public struct EventVolatilityBar: Codable, Identifiable, Hashable, Sendable {
         self.id = id
         self.asset = asset
         self.moveLabel = moveLabel
-        self.intensity = min(max(intensity, 0.08), 1.0)
+        self.intensity = intensity.isFinite ? min(max(intensity, 0.08), 1.0) : 0.08
     }
 }
 
@@ -1092,8 +1099,8 @@ public enum MacroEventSchedule: Sendable {
                 ),
                 scenarioTitleEN: "Hawkish BOJ & Yen Carry Unwind",
                 scenarioTitleZH: "日央行鹰派与日元套息平仓",
-                rationaleEN: "Models a yen surge (-2.5% DXY), global term-premium lift (+\(Int(rateBump)) bps), and cross-asset vol spillover (+\(Int(vixBump)) VIX).",
-                rationaleZH: "模拟日元急升（美元 -2.5%）、全球长端期限溢价上行（+\(Int(rateBump)) bps）与跨资产波动外溢（VIX +\(Int(vixBump))）。"
+                rationaleEN: "Models a yen surge (-2.5% DXY), global term-premium lift (+\(MacroFormatting.safeInt(rateBump)) bps), and cross-asset vol spillover (+\(MacroFormatting.safeInt(vixBump)) VIX).",
+                rationaleZH: "模拟日元急升（美元 -2.5%）、全球长端期限溢价上行（+\(MacroFormatting.safeInt(rateBump)) bps）与跨资产波动外溢（VIX +\(MacroFormatting.safeInt(vixBump))）。"
             )
         case "CORE PCE":
             let rateBump: Double = tier == .tier1 ? 30.0 : 25.0
@@ -1106,8 +1113,8 @@ public enum MacroEventSchedule: Sendable {
                 ),
                 scenarioTitleEN: "Sticky Core PCE Surprise",
                 scenarioTitleZH: "核心 PCE 通胀粘性冲击",
-                rationaleEN: "Captures a +0.1% Core PCE upside beat pushing 10Y yields +\(Int(rateBump)) bps higher into thinner month-end liquidity.",
-                rationaleZH: "刻画核心 PCE 超预期 0.1 个百分点引发的美债 +\(Int(rateBump)) bps 与温和波动率抬升。"
+                rationaleEN: "Captures a +0.1% Core PCE upside beat pushing 10Y yields +\(MacroFormatting.safeInt(rateBump)) bps higher into thinner month-end liquidity.",
+                rationaleZH: "刻画核心 PCE 超预期 0.1 个百分点引发的美债 +\(MacroFormatting.safeInt(rateBump)) bps 与温和波动率抬升。"
             )
         case "ECB":
             return CatalystShockProfile(
@@ -1192,6 +1199,23 @@ public enum MacroNotificationHelper: Sendable {
         identifierPrefix + eventID
     }
 
+    /// Builds unambiguous Gregorian `DateComponents` with explicit calendar & time zone
+    /// so `UNCalendarNotificationTrigger` fires accurately even on Japanese/Buddhist/Islamic system calendars.
+    public static func notificationDateComponents(
+        for triggerDate: Date,
+        timeZone: TimeZone = .current
+    ) -> DateComponents {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = timeZone
+        var components = gregorian.dateComponents(
+            [.era, .year, .month, .day, .hour, .minute],
+            from: triggerDate
+        )
+        components.calendar = gregorian
+        components.timeZone = timeZone
+        return components
+    }
+
     public static func pendingEventIDs() async -> Set<String> {
         let requests = await UNUserNotificationCenter.current().pendingNotificationRequests()
         var ids = Set<String>()
@@ -1242,11 +1266,7 @@ public enum MacroNotificationHelper: Sendable {
         content.body = "\(event.title(isChinese: isChinese)) — \(event.historicalVolTag)"
         content.sound = .default
 
-        let calendar = Calendar.current
-        let dateComponents = calendar.dateComponents(
-            [.year, .month, .day, .hour, .minute],
-            from: triggerDate
-        )
+        let dateComponents = notificationDateComponents(for: triggerDate)
         let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: false)
         let request = UNNotificationRequest(identifier: requestID, content: content, trigger: trigger)
 

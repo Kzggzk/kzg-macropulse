@@ -19,8 +19,6 @@ public struct StressLabView: View {
     }
 
     private var l10n: L10n { viewModel.l10n }
-    private var sim: StressSimulationResult { viewModel.simulation }
-    private var mixResult: EducationalMixSensitivityResult { viewModel.educationalMixResult }
 
     private func t(_ en: String, _ zh: String) -> String {
         l10n.isChinese ? zh : en
@@ -40,6 +38,8 @@ public struct StressLabView: View {
                             scenarioComparisonDeck
                                 .transition(.opacity)
                         } else {
+                            let sim = viewModel.simulation
+                            let mixResult = viewModel.educationalMixResult
                             scenarioPresetsStrip
                             historicalCrisesStrip
                             if !viewModel.savedScenarios.isEmpty {
@@ -54,27 +54,27 @@ public struct StressLabView: View {
                             }
                             if horizontalSizeClass == .regular {
                                 HStack(alignment: .top, spacing: 16) {
-                                    shockSlidersCard
+                                    shockSlidersCard(sim: sim, mixResult: mixResult)
                                         .frame(maxWidth: .infinity)
                                     VStack(spacing: 16) {
-                                        regimeTransitionCard
-                                        educationalMixSimulatorCard
+                                        regimeTransitionCard(sim: sim)
+                                        educationalMixSimulatorCard(mixResult: mixResult)
                                     }
                                     .frame(maxWidth: .infinity)
                                 }
-                                historicalAnalogTransmissionCard
+                                historicalAnalogTransmissionCard(sim: sim)
                                 HStack(alignment: .top, spacing: 16) {
-                                    impulseBarChartCard
+                                    impulseBarChartCard(sim: sim)
                                         .frame(maxWidth: .infinity)
                                     correlationMatrixCard
                                         .frame(maxWidth: .infinity)
                                 }
                             } else {
-                                shockSlidersCard
-                                regimeTransitionCard
-                                historicalAnalogTransmissionCard
-                                impulseBarChartCard
-                                educationalMixSimulatorCard
+                                shockSlidersCard(sim: sim, mixResult: mixResult)
+                                regimeTransitionCard(sim: sim)
+                                historicalAnalogTransmissionCard(sim: sim)
+                                impulseBarChartCard(sim: sim)
+                                educationalMixSimulatorCard(mixResult: mixResult)
                                 correlationMatrixCard
                             }
                         }
@@ -556,9 +556,9 @@ public struct StressLabView: View {
     ) -> some View {
         let regime = simulation.projectedRegime.regime
         let regimeColor = ObsidianTheme.regimeColor(regime)
-        let stressVal = Int(simulation.projectedRegime.stressScore.rounded())
-        let liqVal = Int(simulation.projectedRegime.liquidityScore.rounded())
-        let growthVal = Int(simulation.projectedRegime.growthScore.rounded())
+        let stressVal = MacroFormatting.safeInt(simulation.projectedRegime.stressScore, min: 0, max: 100)
+        let liqVal = MacroFormatting.safeInt(simulation.projectedRegime.liquidityScore, min: 0, max: 100)
+        let growthVal = MacroFormatting.safeInt(simulation.projectedRegime.growthScore, min: -100, max: 100)
         let mixPct = mix.totalImpactPercent
 
         return VStack(alignment: .leading, spacing: 8) {
@@ -768,13 +768,15 @@ public struct StressLabView: View {
         maxAbs: Double,
         barColor: Color
     ) -> some View {
-        let clampedFrac = min(max(abs(value) / maxAbs, 0.0), 1.0)
+        let safeValue = value.isFinite ? value : 0.0
+        let safeMax = (maxAbs.isFinite && maxAbs > 1e-9) ? maxAbs : 1.0
+        let clampedFrac = min(max(abs(safeValue) / safeMax, 0.0), 1.0)
         return HStack(spacing: 6) {
             GeometryReader { geo in
                 let totalW = max(geo.size.width, 16)
                 let halfW = totalW * 0.5
-                let barW = abs(value) < 0.05 ? 2.0 : max(halfW * CGFloat(clampedFrac), 3.0)
-                let offsetX = value >= 0 ? halfW : (halfW - barW)
+                let barW = abs(safeValue) < 0.05 ? 2.0 : max(halfW * CGFloat(clampedFrac), 3.0)
+                let offsetX = safeValue >= 0 ? halfW : (halfW - barW)
 
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
@@ -782,7 +784,7 @@ public struct StressLabView: View {
                         .frame(height: 4.5)
 
                     Capsule(style: .continuous)
-                        .fill(abs(value) < 0.05 ? ObsidianTheme.textMuted.opacity(0.45) : barColor)
+                        .fill(abs(safeValue) < 0.05 ? ObsidianTheme.textMuted.opacity(0.45) : barColor)
                         .frame(width: barW, height: 4.5)
                         .offset(x: offsetX)
 
@@ -1041,13 +1043,16 @@ public struct StressLabView: View {
 
     // MARK: - 4 Machined Tactile Faders (US10Y, WTI, VIX, DXY — Zero Rainbow Default Sliders)
 
-    private var liveProjectedShiftStrip: some View {
+    private func liveProjectedShiftStrip(
+        sim: StressSimulationResult,
+        mixResult: EducationalMixSensitivityResult
+    ) -> some View {
         let baseCode = String(viewModel.assessment.regime.code.prefix(2))
         let projCode = String(sim.projectedRegime.regime.code.prefix(2))
         let projColor = ObsidianTheme.regimeColor(sim.projectedRegime.regime)
-        let strVal = Int(sim.projectedRegime.stressScore.rounded())
-        let strDelta = Int((sim.projectedRegime.stressScore - viewModel.assessment.stressScore).rounded())
-        let liqDelta = Int((sim.projectedRegime.liquidityScore - viewModel.assessment.liquidityScore).rounded())
+        let strVal = MacroFormatting.safeInt(sim.projectedRegime.stressScore, min: 0, max: 100)
+        let strDelta = MacroFormatting.safeInt(sim.projectedRegime.stressScore - viewModel.assessment.stressScore, min: -200, max: 200)
+        let liqDelta = MacroFormatting.safeInt(sim.projectedRegime.liquidityScore - viewModel.assessment.liquidityScore, min: -200, max: 200)
         let mixPct = mixResult.totalImpactPercent
 
         return HStack(spacing: 8) {
@@ -1137,7 +1142,10 @@ public struct StressLabView: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    private var shockSlidersCard: some View {
+    private func shockSlidersCard(
+        sim: StressSimulationResult,
+        mixResult: EducationalMixSensitivityResult
+    ) -> some View {
         let hasProShocks = viewModel.shocks.hasProShocks
 
         return VStack(alignment: .leading, spacing: 14) {
@@ -1178,7 +1186,7 @@ public struct StressLabView: View {
                 .accessibilityIdentifier("stress_save_setup_button")
             }
 
-            liveProjectedShiftStrip
+            liveProjectedShiftStrip(sim: sim, mixResult: mixResult)
 
             if isShowingSaveComposer && !viewModel.shocks.isNeutral {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1199,7 +1207,12 @@ public struct StressLabView: View {
                         )
 
                         Button {
-                            viewModel.saveCurrentScenario(named: customScenarioName)
+                            let safeName = String(
+                                customScenarioName
+                                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                                    .prefix(48)
+                            )
+                            viewModel.saveCurrentScenario(named: safeName)
                             customScenarioName = ""
                             withAnimation(ObsidianTheme.horologySpring) {
                                 isShowingSaveComposer = false
@@ -1398,7 +1411,7 @@ public struct StressLabView: View {
 
     // MARK: - Projected Regime Shift (Unified Hairline Ledger, Zero Nested Boxes)
 
-    private var regimeTransitionCard: some View {
+    private func regimeTransitionCard(sim: StressSimulationResult) -> some View {
         let baseRegime = viewModel.assessment.regime
         let projRegime = sim.projectedRegime.regime
         let baseColor = ObsidianTheme.regimeColor(baseRegime)
@@ -1447,24 +1460,24 @@ public struct StressLabView: View {
             HStack(spacing: 0) {
                 regimeDeltaColumn(
                     label: l10n.liquidityLabel,
-                    value: Int(sim.projectedRegime.liquidityScore.rounded()),
-                    delta: Int((sim.projectedRegime.liquidityScore - viewModel.assessment.liquidityScore).rounded()),
+                    value: MacroFormatting.safeInt(sim.projectedRegime.liquidityScore, min: 0, max: 100),
+                    delta: MacroFormatting.safeInt(sim.projectedRegime.liquidityScore - viewModel.assessment.liquidityScore, min: -200, max: 200),
                     invertSemantic: false
                 )
                 HairlineDivider(axis: .vertical)
                     .padding(.vertical, 2)
                 regimeDeltaColumn(
                     label: l10n.growthLabel,
-                    value: Int(sim.projectedRegime.growthScore.rounded()),
-                    delta: Int((sim.projectedRegime.growthScore - viewModel.assessment.growthScore).rounded()),
+                    value: MacroFormatting.safeInt(sim.projectedRegime.growthScore, min: -100, max: 100),
+                    delta: MacroFormatting.safeInt(sim.projectedRegime.growthScore - viewModel.assessment.growthScore, min: -200, max: 200),
                     invertSemantic: false
                 )
                 HairlineDivider(axis: .vertical)
                     .padding(.vertical, 2)
                 regimeDeltaColumn(
                     label: l10n.stressLabel,
-                    value: Int(sim.projectedRegime.stressScore.rounded()),
-                    delta: Int((sim.projectedRegime.stressScore - viewModel.assessment.stressScore).rounded()),
+                    value: MacroFormatting.safeInt(sim.projectedRegime.stressScore, min: 0, max: 100),
+                    delta: MacroFormatting.safeInt(sim.projectedRegime.stressScore - viewModel.assessment.stressScore, min: -200, max: 200),
                     invertSemantic: true
                 )
             }
@@ -1531,7 +1544,7 @@ public struct StressLabView: View {
 
     // MARK: - v1.04 Historical Analog Radar, 3-Hop Causal Transmission Chain & Tilt Solutions
 
-    private var historicalAnalogTransmissionCard: some View {
+    private func historicalAnalogTransmissionCard(sim: StressSimulationResult) -> some View {
         let topAnalogs = Array(viewModel.historicalAnalogs.prefix(3))
         let chain = viewModel.transmissionChain
         let activeNode = chain.first(where: { $0.stageIndex == selectedTransmissionStage }) ?? chain.first
@@ -1619,7 +1632,7 @@ public struct StressLabView: View {
                 }
 
                 if let node = activeNode {
-                    expandedTransmissionDetailPanel(node: node)
+                    expandedTransmissionDetailPanel(node: node, sim: sim)
                         .transition(.opacity)
                 }
             }
@@ -1859,7 +1872,10 @@ public struct StressLabView: View {
         .accessibilityIdentifier("transmission_node_\(node.stageIndex)")
     }
 
-    private func expandedTransmissionDetailPanel(node: TransmissionNode) -> some View {
+    private func expandedTransmissionDetailPanel(
+        node: TransmissionNode,
+        sim: StressSimulationResult
+    ) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
                 Text(stageBadgeLabel(for: node.stageIndex))
@@ -1889,7 +1905,7 @@ public struct StressLabView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 7) {
                         ForEach(node.linkedAssets) { asset in
-                            transmissionLinkedAssetPill(asset: asset)
+                            transmissionLinkedAssetPill(asset: asset, sim: sim)
                         }
                     }
                     .padding(.vertical, 1)
@@ -1909,7 +1925,10 @@ public struct StressLabView: View {
         )
     }
 
-    private func transmissionLinkedAssetPill(asset: MacroAssetID) -> some View {
+    private func transmissionLinkedAssetPill(
+        asset: MacroAssetID,
+        sim: StressSimulationResult
+    ) -> some View {
         let simulatedMove = sim.impulses.first(where: { $0.asset == asset })
         let moveText: String
         let moveColor: Color
@@ -1967,9 +1986,13 @@ public struct StressLabView: View {
             ? ObsidianTheme.textMuted
             : (delta > 0 ? ObsidianTheme.emerald : ObsidianTheme.crimson)
 
+        let eqPct = MacroFormatting.safeInt(mixNorm.equitiesTech, min: 0, max: 100)
+        let gldPct = MacroFormatting.safeInt(mixNorm.goldCommodities, min: 0, max: 100)
+        let bndPct = MacroFormatting.safeInt(mixNorm.treasuriesCash, min: 0, max: 100)
+        let digPct = MacroFormatting.safeInt(mixNorm.digitalAssets, min: 0, max: 100)
         let allocText = l10n.isChinese
-            ? "权益 \(Int(mixNorm.equitiesTech.rounded()))% · 黄金 \(Int(mixNorm.goldCommodities.rounded()))% · 美债 \(Int(mixNorm.treasuriesCash.rounded()))% · 数字 \(Int(mixNorm.digitalAssets.rounded()))%"
-            : "EQ \(Int(mixNorm.equitiesTech.rounded()))% · GLD \(Int(mixNorm.goldCommodities.rounded()))% · BND \(Int(mixNorm.treasuriesCash.rounded()))% · DIG \(Int(mixNorm.digitalAssets.rounded()))%"
+            ? "权益 \(eqPct)% · 黄金 \(gldPct)% · 美债 \(bndPct)% · 数字 \(digPct)%"
+            : "EQ \(eqPct)% · GLD \(gldPct)% · BND \(bndPct)% · DIG \(digPct)%"
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -2129,14 +2152,18 @@ public struct StressLabView: View {
 
     // MARK: - Diverging Horizontal BarMark Impulse Chart (36 Benchmarks, 8-Category Filtered, Zero Overlap)
 
-    private var impulseBarChartCard: some View {
-        let allSorted = sim.impulsesSortedByReturn
+    private func impulseBarChartCard(sim: StressSimulationResult) -> some View {
+        let allSorted = sim.impulsesSortedByReturn.filter { $0.projectedReturnPercent.isFinite }
         let sorted: [AssetImpulseResult] = {
             guard let filter = impulseCategoryFilter else { return allSorted }
             return allSorted.filter { $0.asset.category == filter }
         }()
-        let maxAbs = sorted.map { abs($0.projectedReturnPercent) }.max() ?? 0.0
-        let axisBound = max(8.0, ceil(maxAbs * 1.52))
+        let maxAbs = sorted.compactMap { item -> Double? in
+            let mag = abs(item.projectedReturnPercent)
+            return mag.isFinite ? mag : nil
+        }.max() ?? 0.0
+        let rawBound = max(8.0, ceil(maxAbs * 1.52))
+        let axisBound = (rawBound.isFinite && rawBound > 0.0) ? min(rawBound, 1000.0) : 8.0
         let rowHeight = sorted.count > 24 ? 26 : 28
         let chartHeight = CGFloat(max(sorted.count, 4) * rowHeight + 22)
 
@@ -2188,15 +2215,18 @@ public struct StressLabView: View {
                     .foregroundStyle(ObsidianTheme.hairlineStrong)
 
                 ForEach(sorted) { item in
-                    let positive = item.projectedReturnPercent >= 0
+                    let safeReturn = item.projectedReturnPercent.isFinite
+                        ? min(max(item.projectedReturnPercent, -axisBound), axisBound)
+                        : 0.0
+                    let positive = safeReturn >= 0
                     BarMark(
                         xStart: .value("Baseline", 0.0),
-                        xEnd: .value("Impulse", item.projectedReturnPercent),
+                        xEnd: .value("Impulse", safeReturn),
                         y: .value("Asset", item.asset.shortTicker)
                     )
                     .cornerRadius(3)
                     .foregroundStyle(
-                        abs(item.projectedReturnPercent) < 0.05
+                        abs(safeReturn) < 0.05
                             ? ObsidianTheme.textMuted.opacity(0.4)
                             : (positive ? ObsidianTheme.emerald : ObsidianTheme.crimson)
                     )
@@ -2241,7 +2271,7 @@ public struct StressLabView: View {
     }
 
     private func impulseAnnotation(for item: AssetImpulseResult) -> String {
-        if let bps = item.projectedYieldBpsChange, abs(bps) >= 0.5 {
+        if let bps = item.projectedYieldBpsChange, bps.isFinite, abs(bps) >= 0.5 {
             return MacroFormatting.signedBps(bps, decimals: 0)
         }
         return MacroFormatting.signedPercent(item.projectedReturnPercent, decimals: 1)
@@ -2249,7 +2279,7 @@ public struct StressLabView: View {
 
     // MARK: - Educational Multi-Asset Mix Sensitivity Simulator (Collapsible, Precision Faders)
 
-    private var educationalMixSimulatorCard: some View {
+    private func educationalMixSimulatorCard(mixResult: EducationalMixSensitivityResult) -> some View {
         let totalImpact = mixResult.totalImpactPercent
         let impactColor = ObsidianTheme.deltaColor(totalImpact)
         let norm = mixResult.normalizedMix
@@ -2485,7 +2515,7 @@ public struct StressLabView: View {
                     ForEach(StressEngine.mixTemplates) { template in
                         let isSelected = isMixMatching(viewModel.educationalMix, template.mix)
                         let norm = template.mix.normalized()
-                        let splitTag = "\(Int(norm.equitiesTech.rounded()))/\(Int(norm.goldCommodities.rounded()))/\(Int(norm.treasuriesCash.rounded()))/\(Int(norm.digitalAssets.rounded()))"
+                        let splitTag = "\(MacroFormatting.safeInt(norm.equitiesTech, min: 0, max: 100))/\(MacroFormatting.safeInt(norm.goldCommodities, min: 0, max: 100))/\(MacroFormatting.safeInt(norm.treasuriesCash, min: 0, max: 100))/\(MacroFormatting.safeInt(norm.digitalAssets, min: 0, max: 100))"
                         Button {
                             viewModel.applyMixTemplate(template)
                         } label: {
@@ -2530,12 +2560,13 @@ public struct StressLabView: View {
         let isBreached = eval.isBreached
         let statusTint: Color = isBreached ? ObsidianTheme.crimson : ObsidianTheme.emerald
         let statusBadgeText = isBreached ? l10n.riskBudgetBreachedBadge : l10n.riskBudgetWithinBadge
-        let utilizationClamped = min(max(eval.utilizationRatio, 0.0), 1.0)
-        let utilizationPct = Int((max(eval.utilizationRatio, 0.0) * 100.0).rounded())
-        let utilizationLabel = eval.utilizationRatio >= 1.5 ? "150%+" : "\(utilizationPct)%"
+        let safeUtilization = eval.utilizationRatio.isFinite ? eval.utilizationRatio : 0.0
+        let utilizationClamped = min(max(safeUtilization, 0.0), 1.0)
+        let utilizationPct = MacroFormatting.safeInt(max(safeUtilization, 0.0) * 100.0, min: 0, max: 999)
+        let utilizationLabel = safeUtilization >= 1.5 ? "150%+" : "\(utilizationPct)%"
         let meterTint: Color = isBreached
             ? ObsidianTheme.crimson
-            : (eval.utilizationRatio >= 0.78 ? ObsidianTheme.champagne : ObsidianTheme.emerald)
+            : (safeUtilization >= 0.78 ? ObsidianTheme.champagne : ObsidianTheme.emerald)
         let showAutoFit = isBreached || (eval.autoFitImpactPercent > eval.currentImpactPercent + 0.3)
 
         return VStack(alignment: .leading, spacing: 10) {
@@ -2584,10 +2615,11 @@ public struct StressLabView: View {
                 HStack(spacing: 7) {
                     ForEach(Self.riskBudgetThresholds, id: \.self) { limit in
                         let isSelected = abs(viewModel.maxDrawdownBudgetPercent - limit) < 0.25
+                        let limitInt = MacroFormatting.safeInt(limit, min: 1, max: 100)
                         Button {
                             viewModel.setMaxDrawdownBudget(limit)
                         } label: {
-                            Text("-\(Int(limit))%")
+                            Text("-\(limitInt)%")
                                 .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                 .monospacedDigit()
                                 .foregroundStyle(isSelected ? ObsidianTheme.champagneInk : ObsidianTheme.textSecondary)
@@ -2603,9 +2635,9 @@ public struct StressLabView: View {
                                 )
                         }
                         .buttonStyle(NoDimPillButtonStyle())
-                        .accessibilityLabel("\(l10n.riskBudgetLimitLabel) -\(Int(limit))%")
+                        .accessibilityLabel("\(l10n.riskBudgetLimitLabel) -\(limitInt)%")
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
-                        .accessibilityIdentifier("risk_budget_chip_\(Int(limit))")
+                        .accessibilityIdentifier("risk_budget_chip_\(limitInt)")
                     }
                 }
             }
@@ -2743,7 +2775,8 @@ public struct StressLabView: View {
         contribution: Double,
         swatch: Color
     ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let weightPct = MacroFormatting.safeInt(weight, min: 0, max: 100)
+        return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Circle()
                     .fill(swatch)
@@ -2752,7 +2785,7 @@ public struct StressLabView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(ObsidianTheme.textPrimary)
                 Spacer()
-                Text("\(Int(weight.rounded()))%")
+                Text("\(weightPct)%")
                     .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(ObsidianTheme.textPrimary)
@@ -2773,7 +2806,7 @@ public struct StressLabView: View {
                 range: 0...100,
                 step: 1,
                 accessibilityLabel: label,
-                accessibilityValue: "\(Int(weight.rounded()))%, \(MacroFormatting.signedPercent(contribution, decimals: 1))",
+                accessibilityValue: "\(weightPct)%, \(MacroFormatting.signedPercent(contribution, decimals: 1))",
                 accessibilityHint: l10n.a11ySliderHint,
                 showZeroNotch: false
             )
@@ -2854,7 +2887,8 @@ public struct StressLabView: View {
                 snapshot: viewModel.snapshot
             )
             : viewModel.selectedCorrelationInsight
-        let insightCoefficient = abs(insight.coefficient) < 0.005 ? 0.0 : insight.coefficient
+        let safeInsightCoeff = insight.coefficient.isFinite ? insight.coefficient : 0.0
+        let insightCoefficient = abs(safeInsightCoeff) < 0.005 ? 0.0 : safeInsightCoeff
         let cellHeight: CGFloat = horizontalSizeClass == .regular ? 36 : 28
 
         return VStack(alignment: .leading, spacing: 12) {
@@ -2910,9 +2944,10 @@ public struct StressLabView: View {
 
                         ForEach(assets) { col in
                             let rawR = isRolling
-                                ? StressEngine.rollingCorrelation30D(between: row, and: col, snapshot: viewModel.snapshot)
+                                ? viewModel.cachedRollingCorrelation(row: row, col: col)
                                 : StressEngine.correlation(between: row, and: col)
-                            let r = abs(rawR) < 0.005 ? 0.0 : rawR
+                            let safeR = rawR.isFinite ? rawR : 0.0
+                            let r = abs(safeR) < 0.005 ? 0.0 : safeR
                             let isSelected = (viewModel.selectedCorrRow == row && viewModel.selectedCorrCol == col)
                             let isOnCrosshair = !isSelected && (viewModel.selectedCorrRow == row || viewModel.selectedCorrCol == col)
                             Button {

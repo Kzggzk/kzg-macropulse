@@ -30,13 +30,10 @@ public struct MacroAlertsSheet: View {
     }
 
     private var resolvedThreshold: Double {
-        let cleaned = thresholdText
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: ",", with: "")
-        if let parsed = Double(cleaned), parsed.isFinite {
+        if let parsed = MacroFormatting.parseLocalizedThreshold(thresholdText) {
             return parsed
         }
-        return thresholdValue
+        return thresholdValue.isFinite ? min(max(thresholdValue, -1_000_000.0), 1_000_000.0) : 0.0
     }
 
     public var body: some View {
@@ -754,20 +751,28 @@ public struct MacroAlertsSheet: View {
     private func stepThreshold(by directionMultiplier: Double) {
         HapticsManager.shared.playSelection()
         let step = selectedMetric.stepSize
-        let next = resolvedThreshold + (directionMultiplier * step)
+        let rawNext = resolvedThreshold + (directionMultiplier * step)
+        let boundedNext = rawNext.isFinite ? min(max(rawNext, -1_000_000.0), 1_000_000.0) : 0.0
         let precision = roundingScale(for: step)
-        let rounded = (next * precision).rounded() / precision
-        thresholdValue = rounded
-        thresholdText = formatEditableNumber(rounded, step: step)
+        let scaled = boundedNext * precision
+        let rounded = scaled.isFinite ? (scaled.rounded() / precision) : boundedNext
+        let safeRounded = rounded.isFinite ? min(max(rounded, -1_000_000.0), 1_000_000.0) : boundedNext
+        thresholdValue = safeRounded
+        thresholdText = formatEditableNumber(safeRounded, step: step)
     }
 
     private func saveCustomRule() {
         let threshold = resolvedThreshold
+        let safeTitle = String(
+            customRuleTitle
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .prefix(48)
+        )
         viewModel.addCustomAlertRule(
             metric: selectedMetric,
             direction: selectedDirection,
             threshold: threshold,
-            title: customRuleTitle
+            title: safeTitle
         )
         customRuleTitle = ""
         withAnimation(ObsidianTheme.horologySpring) {
@@ -776,12 +781,7 @@ public struct MacroAlertsSheet: View {
     }
 
     private func inspectAsset(_ asset: MacroAssetID) {
-        let vm = viewModel
-        dismiss()
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            vm.selectAsset(asset)
-        }
+        viewModel.openAssetFromSheet(asset)
     }
 
     private func decimalPlaces(for step: Double) -> Int {

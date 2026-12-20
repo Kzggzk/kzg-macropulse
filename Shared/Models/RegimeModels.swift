@@ -226,8 +226,10 @@ public struct QuadrantCoordinate: Codable, Hashable, Sendable {
     public let y: Double
 
     public init(x: Double, y: Double) {
-        self.x = min(max(x, -1.0), 1.0)
-        self.y = min(max(y, -1.0), 1.0)
+        let safeX = x.isFinite ? x : 0.0
+        let safeY = y.isFinite ? y : 0.0
+        self.x = min(max(safeX, -1.0), 1.0)
+        self.y = min(max(safeY, -1.0), 1.0)
     }
 }
 

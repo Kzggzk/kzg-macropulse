@@ -151,7 +151,7 @@ public struct MacroArcadeSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text(t("Macro Arcade", "宏观竞技场"))
+                    Text(t("Macro Arena", "宏观竞技场"))
                         .font(.system(size: 14, weight: .semibold, design: .default))
                         .foregroundStyle(ObsidianTheme.textSecondary)
                 }
@@ -189,7 +189,7 @@ public struct MacroArcadeSheet: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.78)
 
-                Text(t("Macro Arcade", "宏观竞技场"))
+                Text(t("Macro Arena", "宏观竞技场"))
                     .font(ObsidianTypography.mastheadTitle)
                     .tracking(-0.35)
                     .foregroundStyle(ObsidianTheme.textPrimary)
@@ -541,7 +541,7 @@ public struct MacroArcadeSheet: View {
                 let binding = Binding<String>(
                     get: { noteDrafts[asset] ?? existing?.note ?? "" },
                     set: { updated in
-                        noteDrafts[asset] = String(updated.prefix(120))
+                        noteDrafts[asset] = updated
                     }
                 )
                 HStack(spacing: 8) {
@@ -556,6 +556,7 @@ public struct MacroArcadeSheet: View {
                     .onSubmit {
                         if let dir = activeDirection {
                             let cleaned = String((noteDrafts[asset] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+                            noteDrafts[asset] = cleaned
                             onSubmitCall(asset, dir, cleaned)
                         }
                     }
@@ -564,6 +565,7 @@ public struct MacroArcadeSheet: View {
                         Button(t("Save", "保存")) {
                             HapticsManager.shared.playSelection()
                             let cleaned = String((noteDrafts[asset] ?? existing?.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+                            noteDrafts[asset] = cleaned
                             onSubmitCall(asset, dir, cleaned)
                             withAnimation(ObsidianMotion.horologySnap) {
                                 _ = expandedNoteAssets.remove(asset)
@@ -1123,7 +1125,7 @@ public struct MacroArcadeSheet: View {
             }
             .padding(.top, 2)
         }
-        .transition(.opacity.combined(with: .move(edge: .top)))
+        .transition(.opacity)
     }
 
     private func shockTelemetryStrip(_ question: MacroQuizQuestion) -> some View {
@@ -1175,7 +1177,6 @@ public struct MacroArcadeSheet: View {
         Button {
             HapticsManager.shared.playPresetSnap()
             onReplayCrisis(question)
-            dismiss()
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "slider.horizontal.3")

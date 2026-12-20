@@ -1,16 +1,12 @@
 import SwiftUI
-import UIKit
 
 @MainActor
 public struct ContentView: View {
     @ObservedObject var viewModel: MacroPulseViewModel
     @Environment(\.scenePhase) private var scenePhase
 
-    private static var didConfigureAppearance = false
-
     public init(viewModel: MacroPulseViewModel) {
         self.viewModel = viewModel
-        Self.configureAdaptiveTabBarAppearanceIfNeeded()
     }
 
     private var l10n: L10n { viewModel.l10n }
@@ -50,35 +46,13 @@ public struct ContentView: View {
                 .toolbarBackground(.visible, for: .tabBar)
         }
         .tint(ObsidianTheme.champagne)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            Color.clear
-                .frame(height: 1)
-                .background(
-                    LinearGradient(
-                        stops: [
-                            .init(color: ObsidianTheme.bgDeep, location: 0.0),
-                            .init(color: ObsidianTheme.bgDeep.opacity(0.94), location: 0.78),
-                            .init(color: ObsidianTheme.bgDeep.opacity(0.0), location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    ignoresSafeAreaEdges: .top
-                )
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-        .preferredColorScheme(viewModel.preferredColorScheme)
-        .sheet(item: $viewModel.selectedAsset) { asset in
-            AssetDetailSheet(asset: asset, viewModel: viewModel)
-                .environment(\.locale, viewModel.locale)
-                .preferredColorScheme(viewModel.preferredColorScheme)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(ObsidianTheme.bgDeep)
-        }
-        .sheet(item: $viewModel.activeV106Sheet) { sheet in
-            v106SheetContent(for: sheet)
+        .sheet(
+            item: $viewModel.activeSheet,
+            onDismiss: {
+                viewModel.handleActiveSheetDismissed()
+            }
+        ) { sheet in
+            activeSheetContent(for: sheet)
                 .environment(\.locale, viewModel.locale)
                 .preferredColorScheme(viewModel.preferredColorScheme)
                 .presentationDetents([.large])
@@ -89,16 +63,45 @@ public struct ContentView: View {
             await viewModel.onAppAppear()
         }
         .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .active {
+            switch newPhase {
+            case .active:
                 Task {
                     await viewModel.handleScenePhaseActive()
                 }
-            } else if newPhase == .background {
+            case .inactive:
+                HapticsManager.shared.pauseForBackground()
+            case .background:
+                HapticsManager.shared.pauseForBackground()
+                viewModel.cancelInFlightFetches()
+            @unknown default:
                 HapticsManager.shared.pauseForBackground()
             }
         }
         .onOpenURL { url in
             viewModel.handleDeepLink(url)
+        }
+    }
+
+    @ViewBuilder
+    private func activeSheetContent(for sheet: ActiveAppSheet) -> some View {
+        switch sheet {
+        case .assetDetail:
+            AssetDetailSheet(
+                asset: viewModel.selectedAsset ?? viewModel.lastPresentedAsset,
+                viewModel: viewModel
+            )
+        case .v106(let v106Sheet):
+            v106SheetContent(for: v106Sheet)
+        case .alerts:
+            MacroAlertsSheet(viewModel: viewModel)
+        case .encyclopedia(let regime):
+            QuadrantEncyclopediaSheet(initialRegime: regime, viewModel: viewModel)
+        case .regimeLedger:
+            RegimeHistoryLedgerSheet(viewModel: viewModel)
+        case .briefPosterPreview:
+            FullPosterPreviewSheet(viewModel: viewModel)
+        case .changelog:
+            MacroPulseChangelogSheet(viewModel: viewModel)
         }
     }
 
@@ -177,50 +180,5 @@ public struct ContentView: View {
                 }
             )
         }
-    }
-
-    private static func configureAdaptiveTabBarAppearanceIfNeeded() {
-        guard !didConfigureAppearance else { return }
-        didConfigureAppearance = true
-
-        let appearance = UITabBarAppearance()
-        appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = UIColor { traits in
-            traits.userInterfaceStyle == .light
-                ? UIColor(red: 0.976, green: 0.965, blue: 0.941, alpha: 0.98)
-                : UIColor(red: 0.035, green: 0.035, blue: 0.043, alpha: 0.98)
-        }
-        appearance.shadowColor = UIColor { traits in
-            traits.userInterfaceStyle == .light
-                ? UIColor(red: 0.078, green: 0.082, blue: 0.102, alpha: 0.10)
-                : UIColor(white: 1.0, alpha: 0.07)
-        }
-
-        let normalColor = UIColor { traits in
-            traits.userInterfaceStyle == .light
-                ? UIColor(red: 0.522, green: 0.533, blue: 0.580, alpha: 1.0)
-                : UIColor(red: 0.388, green: 0.388, blue: 0.431, alpha: 1.0)
-        }
-        let selectedColor = UIColor { traits in
-            traits.userInterfaceStyle == .light
-                ? UIColor(red: 0.604, green: 0.447, blue: 0.157, alpha: 1.0)
-                : UIColor(red: 0.875, green: 0.714, blue: 0.416, alpha: 1.0)
-        }
-        let normalAttrs: [NSAttributedString.Key: Any] = [.foregroundColor: normalColor]
-        let selectedAttrs: [NSAttributedString.Key: Any] = [.foregroundColor: selectedColor]
-
-        for itemAppearance in [
-            appearance.stackedLayoutAppearance,
-            appearance.inlineLayoutAppearance,
-            appearance.compactInlineLayoutAppearance
-        ] {
-            itemAppearance.normal.iconColor = normalColor
-            itemAppearance.normal.titleTextAttributes = normalAttrs
-            itemAppearance.selected.iconColor = selectedColor
-            itemAppearance.selected.titleTextAttributes = selectedAttrs
-        }
-
-        UITabBar.appearance().standardAppearance = appearance
-        UITabBar.appearance().scrollEdgeAppearance = appearance
     }
 }

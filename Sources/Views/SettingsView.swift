@@ -18,7 +18,7 @@ public struct SettingsView: View {
 
     private var appVersionDisplay: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? MacroPulseChangelog.currentVersion
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "29"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "32"
         return "v\(short) (\(build))"
     }
 
@@ -61,11 +61,6 @@ public struct SettingsView: View {
             institutionalReferenceLedger
             evolutionLogButton
             resetLocalDataCard
-        }
-        .sheet(isPresented: $viewModel.showChangelogSheet) {
-            MacroPulseChangelogSheet(viewModel: viewModel)
-                .environment(\.locale, viewModel.locale)
-                .presentationBackground(ObsidianTheme.bgDeep)
         }
         .alert(
             t("Reset All Local Data", "重置全部本地数据"),
@@ -387,8 +382,7 @@ public struct SettingsView: View {
 
     private var evolutionLogButton: some View {
         Button {
-            HapticsManager.shared.playSelection()
-            viewModel.showChangelogSheet = true
+            viewModel.openChangelog()
         } label: {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {

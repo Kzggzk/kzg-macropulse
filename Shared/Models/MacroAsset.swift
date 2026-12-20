@@ -1397,9 +1397,12 @@ public struct AssetQuote: Codable, Identifiable, Hashable, Sendable {
 
     /// Position of current price inside the 30-day high-low band, clamped to 0...1.
     public var rangePosition30D: Double {
+        guard price.isFinite, high30D.isFinite, low30D.isFinite else { return 0.5 }
         let span = high30D - low30D
-        guard span > 1e-9 else { return 0.5 }
-        return min(max((price - low30D) / span, 0.0), 1.0)
+        guard span.isFinite, span > 1e-9 else { return 0.5 }
+        let raw = (price - low30D) / span
+        guard raw.isFinite else { return 0.5 }
+        return min(max(raw, 0.0), 1.0)
     }
 
     public var isPositive1D: Bool {
@@ -1455,11 +1458,11 @@ public struct MarketSnapshot: Codable, Hashable, Sendable {
     }
 
     public func quote(for id: MacroAssetID) -> AssetQuote? {
-        quotes.first { $0.asset == id }
+        quotes.last { $0.asset == id }
     }
 
     public var quoteMap: [MacroAssetID: AssetQuote] {
-        Dictionary(uniqueKeysWithValues: quotes.map { ($0.asset, $0) })
+        Dictionary(quotes.map { ($0.asset, $0) }, uniquingKeysWith: { _, latest in latest })
     }
 }
 

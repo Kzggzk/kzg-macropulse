@@ -1,1 +1,1 @@
-Track global liquidity, growth momentum, and cross-asset stress in one dark-mode obsidian macro terminal—with live 10-benchmark feeds, Stress Lab, and Widgets.
+Track global liquidity, growth momentum, and stress in one adaptive obsidian macro terminal—with 36 live benchmarks, 6-factor Stress Lab, Yield Curve, and 6 Widgets.

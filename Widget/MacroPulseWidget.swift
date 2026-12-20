@@ -110,6 +110,7 @@ private struct WidgetPalette: Sendable {
     }
 
     func deltaColor(_ value: Double) -> Color {
+        guard value.isFinite else { return textSecondary }
         if abs(value) < 0.0005 { return textSecondary }
         return value > 0 ? emerald : crimson
     }
@@ -230,30 +231,37 @@ public struct MacroPulseWidgetEntry: TimelineEntry, Sendable {
 public struct MacroPulseTimelineProvider: TimelineProvider {
     public init() {}
 
-    private static func isYieldAsset(_ asset: MacroAssetID) -> Bool {
-        asset.unit == .percent
-    }
-
     private static func strongestNonYieldMover(in snapshot: MarketSnapshot) -> RankedMover? {
-        let nonYieldQuotes = snapshot.quotes.filter { !isYieldAsset($0.asset) }
-        guard !nonYieldQuotes.isEmpty else { return nil }
-        let filteredSnapshot = MarketSnapshot(
-            quotes: nonYieldQuotes,
-            updatedAt: snapshot.updatedAt,
-            freshness: snapshot.freshness,
-            liveCount: snapshot.liveCount,
-            totalCount: nonYieldQuotes.count
-        )
-        let summary = TopMoversEngine.rank(snapshot: filteredSnapshot, mode: .oneDay, limit: 1)
-        let candidates = [summary.gainers.first, summary.losers.first].compactMap { $0 }
-        return candidates.max { lhs, rhs in
-            let lhsAbs = abs(lhs.metricValue)
-            let rhsAbs = abs(rhs.metricValue)
-            if lhsAbs != rhsAbs {
-                return lhsAbs < rhsAbs
+        var bestQuote: AssetQuote? = nil
+        var bestAbsMove: Double = -1.0
+
+        for quote in snapshot.quotes {
+            guard quote.asset.unit != .percent, quote.change1DPercent.isFinite else { continue }
+            let absMove = abs(quote.change1DPercent)
+            guard absMove.isFinite else { continue }
+            if let currentBest = bestQuote {
+                if absMove > bestAbsMove ||
+                    (absMove == bestAbsMove && quote.asset.shortTicker < currentBest.asset.shortTicker) {
+                    bestQuote = quote
+                    bestAbsMove = absMove
+                }
+            } else {
+                bestQuote = quote
+                bestAbsMove = absMove
             }
-            return lhs.asset.shortTicker > rhs.asset.shortTicker
         }
+
+        guard let quote = bestQuote else { return nil }
+        let change = quote.change1DPercent
+        return RankedMover(
+            id: quote.asset.rawValue,
+            asset: quote.asset,
+            quote: quote,
+            metricValue: change,
+            formattedMetric: MacroFormatting.signedPercent(change, decimals: 2),
+            isPositive: change >= 0.0,
+            zScore: 0.0
+        )
     }
 
     private static func makeEntry(
@@ -273,7 +281,7 @@ public struct MacroPulseTimelineProvider: TimelineProvider {
             "\(alert.rule.metric.shortCode) \(alert.formattedCurrent) \(alert.rule.direction.symbol) \(alert.formattedThreshold)"
         }
         let curve = YieldCurveEngine.analyze(snapshot: snapshot)
-        let yieldCurve10Y3MBps = curve.spread10Y3MBps.isFinite ? Int(curve.spread10Y3MBps.rounded()) : 0
+        let yieldCurve10Y3MBps = MacroFormatting.safeInt(curve.spread10Y3MBps)
         let yieldCurveIsWarning = curve.shape.isWarning
         let topMover = strongestNonYieldMover(in: snapshot)
         let streakDays = max(0, MacroArcadeStore.load().currentStreak)
@@ -322,6 +330,28 @@ public struct MacroPulseTimelineProvider: TimelineProvider {
         completion(entry)
     }
 
+    /// Compact 11-asset core set displayed across all 6 widget families (core 8 regime drivers + US2Y/US3M yield curve + SPX).
+    /// Reduces WidgetKit network payloads, JSON decoding, and TLS memory by ~70% inside iOS's 30 MB extension Jetsam budget.
+    private static let widgetCoreAssets: [MacroAssetID] = [
+        .us10y, .us2y, .us3m, .dxy, .vix, .gold, .wti, .ndx, .sox, .btc, .spx
+    ]
+
+    private static func mergedWidgetSnapshot(core: MarketSnapshot, fallback: MarketSnapshot, now: Date) -> MarketSnapshot {
+        let coreMap = core.quoteMap
+        let fallbackMap = fallback.quoteMap
+        let mergedQuotes: [AssetQuote] = MacroAssetID.allCases.map { asset in
+            coreMap[asset] ?? fallbackMap[asset] ?? SnapshotStore.baselineQuote(for: asset, now: now)
+        }
+        let liveCount = mergedQuotes.reduce(0) { $0 + ($1.source.isLive ? 1 : 0) }
+        return MarketSnapshot(
+            quotes: mergedQuotes,
+            updatedAt: core.updatedAt,
+            freshness: liveCount > 0 ? core.freshness : fallback.freshness,
+            liveCount: liveCount,
+            totalCount: mergedQuotes.count
+        )
+    }
+
     public func getTimeline(in context: Context, completion: @escaping (Timeline<MacroPulseWidgetEntry>) -> Void) {
         let box = WidgetCompletionBox(completion)
         let isChinese = WidgetLanguageResolver.isChinese()
@@ -344,14 +374,38 @@ public struct MacroPulseTimelineProvider: TimelineProvider {
             return
         }
 
-        Task {
-            let service = MacroDataService()
-            let fresh = await service.fetchLiveSnapshot(fallbackSnapshot: fallback)
+        if let cached = SnapshotStore.loadCached(),
+           abs(cached.updatedAt.timeIntervalSinceNow) < 900 {
             let now = Date()
+            let activeSnapshot = cached.quotes.count >= MacroAssetID.allCases.count
+                ? cached
+                : Self.mergedWidgetSnapshot(core: cached, fallback: fallback, now: now)
             let entry = Self.makeEntry(
                 date: now,
-                snapshot: fresh,
-                assessment: RegimeEngine.evaluate(snapshot: fresh, now: now),
+                snapshot: activeSnapshot,
+                assessment: RegimeEngine.evaluate(snapshot: activeSnapshot, now: now),
+                isChinese: isChinese,
+                themeModeRaw: themeModeRaw,
+                kzgSignatureEnabled: kzgEnabled
+            )
+            let nextRefresh = now.addingTimeInterval(1_800)
+            box.handler(Timeline(entries: [entry], policy: .after(nextRefresh)))
+            return
+        }
+
+        Task {
+            let service = MacroDataService()
+            let coreFresh = await service.fetchLiveSnapshot(
+                assets: Self.widgetCoreAssets,
+                fallbackSnapshot: fallback,
+                maxConcurrent: 2
+            )
+            let now = Date()
+            let merged = Self.mergedWidgetSnapshot(core: coreFresh, fallback: fallback, now: now)
+            let entry = Self.makeEntry(
+                date: now,
+                snapshot: merged,
+                assessment: RegimeEngine.evaluate(snapshot: merged, now: now),
                 isChinese: isChinese,
                 themeModeRaw: themeModeRaw,
                 kzgSignatureEnabled: kzgEnabled
@@ -416,7 +470,7 @@ public struct MacroPulseWidgetEntryView: View {
     }
 
     private func signedInt(_ value: Double) -> String {
-        let rounded = Int(value.rounded())
+        let rounded = MacroFormatting.safeInt(value)
         return rounded > 0 ? "+\(rounded)" : "\(rounded)"
     }
 
@@ -470,7 +524,8 @@ public struct MacroPulseWidgetEntryView: View {
     // MARK: - 1. Lock Screen Accessory Circular (Sculptural Chronograph Stress Gauge Ring)
 
     private var accessoryCircularView: some View {
-        let stress = min(max(entry.assessment.stressScore, 0.0), 100.0)
+        let rawStress = entry.assessment.stressScore.isFinite ? entry.assessment.stressScore : 0.0
+        let stress = min(max(rawStress, 0.0), 100.0)
         let progress = CGFloat(stress / 100.0)
         let qCode = quadrantCode(entry.assessment.regime)
 
@@ -495,7 +550,7 @@ public struct MacroPulseWidgetEntryView: View {
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .widgetAccentable()
 
-                Text("\(Int(stress.rounded()))")
+                Text("\(MacroFormatting.safeInt(stress, min: 0, max: 100))")
                     .font(.system(size: 15.5, weight: .bold, design: .monospaced))
                     .monospacedDigit()
 
@@ -518,10 +573,10 @@ public struct MacroPulseWidgetEntryView: View {
         let vix = quote(.vix)
         let qCode = quadrantCode(entry.assessment.regime)
         let regimeTitle = entry.isChinese ? entry.assessment.regime.shortTagZH : entry.assessment.regime.shortTagEN
-        let confPct = Int(entry.assessment.confidence.rounded())
-        let liq = Int(entry.assessment.liquidityScore.rounded())
+        let confPct = MacroFormatting.safeInt(entry.assessment.confidence, min: 0, max: 100)
+        let liq = MacroFormatting.safeInt(entry.assessment.liquidityScore, min: 0, max: 100)
         let grw = signedInt(entry.assessment.growthScore)
-        let str = Int(entry.assessment.stressScore.rounded())
+        let str = MacroFormatting.safeInt(entry.assessment.stressScore, min: 0, max: 100)
         let curveTag = compactCurveSpreadText(entry.yieldCurve10Y3MBps)
 
         return VStack(alignment: .leading, spacing: 2.5) {
@@ -558,7 +613,8 @@ public struct MacroPulseWidgetEntryView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.75)
 
-            Text("10Y \(MacroFormatting.price(tnx.price, asset: .us10y)) · VIX \(String(format: "%.1f", vix.price)) · \(curveTag)")
+            let safeVix = vix.price.isFinite ? vix.price : MacroAssetID.vix.fallbackPrice
+            Text("10Y \(MacroFormatting.price(tnx.price, asset: .us10y)) · VIX \(String(format: "%.1f", safeVix)) · \(curveTag)")
                 .font(.system(size: 9.2, weight: .medium, design: .monospaced))
                 .monospacedDigit()
                 .lineLimit(1)
@@ -577,10 +633,11 @@ public struct MacroPulseWidgetEntryView: View {
     private var accessoryInlineView: some View {
         let tnx = quote(.us10y)
         let vix = quote(.vix)
+        let safeVix = vix.price.isFinite ? vix.price : MacroAssetID.vix.fallbackPrice
         let qCode = quadrantCode(entry.assessment.regime)
         let shortWord = inlineRegimeWord(entry.assessment.regime, isChinese: entry.isChinese)
 
-        return Text("\(qCode) \(shortWord) · 10Y \(MacroFormatting.price(tnx.price, asset: .us10y)) · VIX \(String(format: "%.1f", vix.price))")
+        return Text("\(qCode) \(shortWord) · 10Y \(MacroFormatting.price(tnx.price, asset: .us10y)) · VIX \(String(format: "%.1f", safeVix))")
             .font(.system(size: 12, weight: .semibold, design: .monospaced))
             .monospacedDigit()
             .containerBackground(for: .widget) {
@@ -659,8 +716,8 @@ public struct MacroPulseWidgetEntryView: View {
 
                     Text(
                         entry.isChinese
-                            ? "流 \(Int(entry.assessment.liquidityScore.rounded())) · 压 \(Int(entry.assessment.stressScore.rounded()))"
-                            : "LIQ \(Int(entry.assessment.liquidityScore.rounded())) · STR \(Int(entry.assessment.stressScore.rounded()))"
+                            ? "流 \(MacroFormatting.safeInt(entry.assessment.liquidityScore, min: 0, max: 100)) · 压 \(MacroFormatting.safeInt(entry.assessment.stressScore, min: 0, max: 100))"
+                            : "LIQ \(MacroFormatting.safeInt(entry.assessment.liquidityScore, min: 0, max: 100)) · STR \(MacroFormatting.safeInt(entry.assessment.stressScore, min: 0, max: 100))"
                     )
                     .font(.system(size: 8.4, weight: .medium, design: .monospaced))
                     .monospacedDigit()
@@ -697,9 +754,9 @@ public struct MacroPulseWidgetEntryView: View {
     private var mediumWidgetView: some View {
         let benchmarks: [MacroAssetID] = [.us10y, .dxy, .vix, .spx]
         let qCode = quadrantCode(entry.assessment.regime)
-        let liq = Int(entry.assessment.liquidityScore.rounded())
+        let liq = MacroFormatting.safeInt(entry.assessment.liquidityScore, min: 0, max: 100)
         let grw = signedInt(entry.assessment.growthScore)
-        let str = Int(entry.assessment.stressScore.rounded())
+        let str = MacroFormatting.safeInt(entry.assessment.stressScore, min: 0, max: 100)
 
         return HStack(spacing: 11) {
             VStack(alignment: .leading, spacing: 5.5) {
@@ -807,7 +864,7 @@ public struct MacroPulseWidgetEntryView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.78)
                     Spacer(minLength: 2)
-                    Text("\(Int(entry.assessment.confidence.rounded()))% CONF")
+                    Text("\(MacroFormatting.safeInt(entry.assessment.confidence, min: 0, max: 100))% CONF")
                         .font(.system(size: 7.2, weight: .semibold, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(palette.champagne)
@@ -852,7 +909,7 @@ public struct MacroPulseWidgetEntryView: View {
 
     private var largeHeaderSection: some View {
         let qCode = quadrantCode(entry.assessment.regime)
-        let confPct = Int(entry.assessment.confidence.rounded())
+        let confPct = MacroFormatting.safeInt(entry.assessment.confidence, min: 0, max: 100)
 
         return VStack(alignment: .leading, spacing: 4.5) {
             deepLink(to: WidgetDeepLink.radar) {
@@ -937,13 +994,17 @@ public struct MacroPulseWidgetEntryView: View {
     }
 
     private var largeTriadSection: some View {
-        HStack(spacing: 0) {
+        let safeLiq = entry.assessment.liquidityScore.isFinite ? entry.assessment.liquidityScore : 0.0
+        let safeGrw = entry.assessment.growthScore.isFinite ? entry.assessment.growthScore : 0.0
+        let safeStr = entry.assessment.stressScore.isFinite ? entry.assessment.stressScore : 0.0
+
+        return HStack(spacing: 0) {
             deepLink(to: WidgetDeepLink.ledger) {
                 largeTriadColumn(
                     label: entry.isChinese ? "流动性" : "LIQUIDITY",
-                    valueText: "\(Int(entry.assessment.liquidityScore.rounded()))",
-                    progress: min(max(entry.assessment.liquidityScore / 100.0, 0.0), 1.0),
-                    tint: entry.assessment.liquidityScore >= 50 ? palette.emerald : palette.crimson
+                    valueText: "\(MacroFormatting.safeInt(safeLiq, min: 0, max: 100))",
+                    progress: min(max(safeLiq / 100.0, 0.0), 1.0),
+                    tint: safeLiq >= 50 ? palette.emerald : palette.crimson
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -955,9 +1016,9 @@ public struct MacroPulseWidgetEntryView: View {
             deepLink(to: WidgetDeepLink.ledger) {
                 largeTriadColumn(
                     label: entry.isChinese ? "增长动能" : "GROWTH",
-                    valueText: signedInt(entry.assessment.growthScore),
-                    progress: min(max((entry.assessment.growthScore + 100.0) / 200.0, 0.0), 1.0),
-                    tint: entry.assessment.growthScore >= 0 ? palette.emerald : palette.champagne
+                    valueText: signedInt(safeGrw),
+                    progress: min(max((safeGrw + 100.0) / 200.0, 0.0), 1.0),
+                    tint: safeGrw >= 0 ? palette.emerald : palette.champagne
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -969,9 +1030,9 @@ public struct MacroPulseWidgetEntryView: View {
             deepLink(to: WidgetDeepLink.stressCompare) {
                 largeTriadColumn(
                     label: entry.isChinese ? "压力指数" : "STRESS",
-                    valueText: "\(Int(entry.assessment.stressScore.rounded()))",
-                    progress: min(max(entry.assessment.stressScore / 100.0, 0.0), 1.0),
-                    tint: entry.assessment.stressScore >= 60 ? palette.crimson : (entry.assessment.stressScore >= 38 ? palette.champagne : palette.emerald)
+                    valueText: "\(MacroFormatting.safeInt(safeStr, min: 0, max: 100))",
+                    progress: min(max(safeStr / 100.0, 0.0), 1.0),
+                    tint: safeStr >= 60 ? palette.crimson : (safeStr >= 38 ? palette.champagne : palette.emerald)
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1366,12 +1427,14 @@ public struct MacroPulseWidgetEntryView: View {
                 .lineLimit(1)
 
             GeometryReader { geo in
+                let safeWidth = geo.size.width.isFinite ? max(geo.size.width, 0.0) : 0.0
+                let safeProgress = progress.isFinite ? min(max(progress, 0.0), 1.0) : 0.0
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
                         .fill(palette.bgPanel)
                     Capsule(style: .continuous)
                         .fill(tint)
-                        .frame(width: max(geo.size.width * CGFloat(progress), 3.0))
+                        .frame(width: max(safeWidth * CGFloat(safeProgress), 3.0))
                 }
             }
             .frame(height: 2.8)
@@ -1462,10 +1525,15 @@ public struct MacroPulseWidgetEntryView: View {
 
     private var miniCompass: some View {
         Canvas { context, size in
+            guard size.width.isFinite, size.height.isFinite, size.width > 4, size.height > 4 else {
+                return
+            }
             let rect = CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)
+            guard rect.width > 2, rect.height > 2 else { return }
             let center = CGPoint(x: rect.midX, y: rect.midY)
             let isCompact = min(rect.width, rect.height) < 36
             let outerR = min(rect.width, rect.height) * 0.46
+            guard outerR.isFinite, outerR > 0.5 else { return }
 
             // Engraved circular horological dial
             context.stroke(
@@ -1494,10 +1562,13 @@ public struct MacroPulseWidgetEntryView: View {
             context.stroke(v, with: .color(palette.dialCrosshair), lineWidth: 0.5)
 
             let scaleFactor: CGFloat = isCompact ? 0.34 : 0.38
-            let trailPoints: [CGPoint] = entry.assessment.trajectory.map { stop in
-                CGPoint(
-                    x: center.x + CGFloat(stop.coordinate.x) * (rect.width * scaleFactor),
-                    y: center.y - CGFloat(stop.coordinate.y) * (rect.height * scaleFactor)
+            let trailPoints: [CGPoint] = entry.assessment.trajectory.compactMap { stop in
+                guard stop.coordinate.x.isFinite, stop.coordinate.y.isFinite else { return nil }
+                let clampedX = min(max(stop.coordinate.x, -1.0), 1.0)
+                let clampedY = min(max(stop.coordinate.y, -1.0), 1.0)
+                return CGPoint(
+                    x: center.x + CGFloat(clampedX) * (rect.width * scaleFactor),
+                    y: center.y - CGFloat(clampedY) * (rect.height * scaleFactor)
                 )
             }
 
@@ -1528,8 +1599,12 @@ public struct MacroPulseWidgetEntryView: View {
                 }
             }
 
-            let px = center.x + CGFloat(entry.assessment.coordinate.x) * (rect.width * scaleFactor)
-            let py = center.y - CGFloat(entry.assessment.coordinate.y) * (rect.height * scaleFactor)
+            let rawCoordX = entry.assessment.coordinate.x
+            let rawCoordY = entry.assessment.coordinate.y
+            let safeCoordX = rawCoordX.isFinite ? min(max(rawCoordX, -1.0), 1.0) : 0.0
+            let safeCoordY = rawCoordY.isFinite ? min(max(rawCoordY, -1.0), 1.0) : 0.0
+            let px = center.x + CGFloat(safeCoordX) * (rect.width * scaleFactor)
+            let py = center.y - CGFloat(safeCoordY) * (rect.height * scaleFactor)
 
             let haloR: CGFloat = isCompact ? 4.0 : 5.6
             let dotR: CGFloat = isCompact ? 2.0 : 2.8
