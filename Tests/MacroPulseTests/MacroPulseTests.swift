@@ -8553,15 +8553,15 @@ final class MacroPulseTests: XCTestCase {
 
         state = MacroArcadeEngine.recordStressRun(state: state)
         state = MacroArcadeEngine.recordStressRun(state: state)
-        XCTAssertEqual(state.stressRunsCompleted, 2)
+        XCTAssertEqual(state.stressRunsLogged, 2)
         XCTAssertFalse(MacroArcadeEngine.medals(for: state).first(where: { $0.id == "medal_stress_architect" })?.isUnlocked ?? true)
 
         state = MacroArcadeEngine.recordStressRun(state: state)
-        XCTAssertEqual(state.stressRunsCompleted, 3)
+        XCTAssertEqual(state.stressRunsLogged, 3)
         XCTAssertTrue(MacroArcadeEngine.medals(for: state).first(where: { $0.id == "medal_stress_architect" })?.isUnlocked ?? false)
 
         state = MacroArcadeEngine.recordPDFExport(state: state)
-        XCTAssertEqual(state.pdfExportsCompleted, 1)
+        XCTAssertEqual(state.pdfExportsLogged, 1)
         XCTAssertTrue(MacroArcadeEngine.medals(for: state).first(where: { $0.id == "medal_monograph_author" })?.isUnlocked ?? false)
     }
 
@@ -8571,8 +8571,8 @@ final class MacroPulseTests: XCTestCase {
         defer { restoreV106Defaults(backup) }
 
         let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
-        XCTAssertEqual(vm.arcadeState.stressRunsCompleted, 0)
-        XCTAssertEqual(vm.arcadeState.pdfExportsCompleted, 0)
+        XCTAssertEqual(vm.arcadeState.stressRunsLogged, 0)
+        XCTAssertEqual(vm.arcadeState.pdfExportsLogged, 0)
 
         if let preset = StressEngine.presets.first {
             vm.applyPreset(preset)
@@ -8580,8 +8580,8 @@ final class MacroPulseTests: XCTestCase {
         vm.recordStressSimulationRun()
         vm.recordPDFExport()
 
-        XCTAssertGreaterThanOrEqual(vm.arcadeState.stressRunsCompleted, 2)
-        XCTAssertEqual(vm.arcadeState.pdfExportsCompleted, 1)
+        XCTAssertGreaterThanOrEqual(vm.arcadeState.stressRunsLogged, 2)
+        XCTAssertEqual(vm.arcadeState.pdfExportsLogged, 1)
     }
 
     @MainActor
@@ -8627,7 +8627,7 @@ final class MacroPulseTests: XCTestCase {
             high30D: base.high30D,
             low30D: base.low30D,
             history: dupHistory,
-            source: .baseline,
+            source: .embeddedBaseline,
             marketTimestamp: now
         )
 
@@ -8636,7 +8636,7 @@ final class MacroPulseTests: XCTestCase {
         """.utf8)
         let parsedCB = try MacroDataService.parseCoinbaseSpot(data: coinbaseJSON, fallback: fallbackWithDup, now: now)
         XCTAssertEqual(parsedCB.price, 94250.50, accuracy: 1e-6)
-        XCTAssertEqual(Set(parsedCB.history.map(\.date)).count, parsedCB.history.count)
+        XCTAssertEqual(Set(parsedCB.history.map { $0.date }).count, parsedCB.history.count)
         XCTAssertEqual(parsedCB.history.last?.close ?? 0, 94250.50, accuracy: 1e-6)
 
         let krakenJSON = Data("""
@@ -8644,23 +8644,25 @@ final class MacroPulseTests: XCTestCase {
         """.utf8)
         let parsedKR = try MacroDataService.parseKrakenTicker(data: krakenJSON, fallback: fallbackWithDup, now: now)
         XCTAssertEqual(parsedKR.price, 94500.25, accuracy: 1e-6)
-        XCTAssertEqual(Set(parsedKR.history.map(\.date)).count, parsedKR.history.count)
+        XCTAssertEqual(Set(parsedKR.history.map { $0.date }).count, parsedKR.history.count)
         XCTAssertEqual(parsedKR.history.last?.close ?? 0, 94500.25, accuracy: 1e-6)
     }
 
     func testV107Build37RegimeCompassStartLabelPositionHandlesNarrowAndNonFinitePlotRects() {
         let narrowRect = CGRect(x: 0, y: 0, width: 40, height: 30)
         let posNarrow = RegimeCompassGeometry.startLabelPosition(
-            startPoint: CGPoint(x: 15, y: 15),
-            nextPoint: CGPoint(x: 25, y: 10),
+            start: CGPoint(x: 15, y: 15),
+            next: CGPoint(x: 25, y: 10),
+            center: CGPoint(x: 20, y: 15),
             plotRect: narrowRect
         )
         XCTAssertTrue(posNarrow.x.isFinite && posNarrow.y.isFinite)
 
         let normalRect = CGRect(x: 0, y: 0, width: 220, height: 180)
         let posNaN = RegimeCompassGeometry.startLabelPosition(
-            startPoint: CGPoint(x: CGFloat.nan, y: 50),
-            nextPoint: CGPoint(x: 120, y: 90),
+            start: CGPoint(x: CGFloat.nan, y: 50),
+            next: CGPoint(x: 120, y: 90),
+            center: CGPoint(x: 110, y: 90),
             plotRect: normalRect
         )
         XCTAssertTrue(posNaN.x.isFinite && posNaN.y.isFinite)
@@ -8670,11 +8672,13 @@ final class MacroPulseTests: XCTestCase {
         let (suiteName, defaults) = try makeIsolatedDefaults()
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let assessment = RegimeEngine.evaluate(snapshot: SnapshotStore.baselineSnapshot())
+        let snapshot = SnapshotStore.baselineSnapshot()
+        let assessment = RegimeEngine.evaluate(snapshot: snapshot)
         let entries = RegimeHistoryStore.record(
+            snapshot: snapshot,
             assessment: assessment,
-            existing: [],
             now: Date(),
+            existing: [],
             defaults: defaults,
             persist: false
         )
