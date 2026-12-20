@@ -330,10 +330,10 @@ public struct MacroPulseTimelineProvider: TimelineProvider {
         completion(entry)
     }
 
-    /// Compact 11-asset core set displayed across all 6 widget families (core 8 regime drivers + US2Y/US3M yield curve + SPX).
+    /// Compact 11-asset core set displayed across all 6 widget families (core 8 regime drivers + US3M yield curve + HYG credit + SPX).
     /// Reduces WidgetKit network payloads, JSON decoding, and TLS memory by ~70% inside iOS's 30 MB extension Jetsam budget.
     private static let widgetCoreAssets: [MacroAssetID] = [
-        .us10y, .us2y, .us3m, .dxy, .vix, .gold, .wti, .ndx, .sox, .btc, .spx
+        .us10y, .us3m, .hyg, .dxy, .vix, .gold, .wti, .ndx, .sox, .btc, .spx
     ]
 
     private static func mergedWidgetSnapshot(core: MarketSnapshot, fallback: MarketSnapshot, now: Date) -> MarketSnapshot {
