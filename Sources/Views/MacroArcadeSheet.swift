@@ -1123,7 +1123,7 @@ public struct MacroArcadeSheet: View {
             }
             .padding(.top, 2)
         }
-        .transition(.opacity)
+        .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
     private func shockTelemetryStrip(_ question: MacroQuizQuestion) -> some View {
@@ -1175,6 +1175,7 @@ public struct MacroArcadeSheet: View {
         Button {
             HapticsManager.shared.playPresetSnap()
             onReplayCrisis(question)
+            dismiss()
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "slider.horizontal.3")

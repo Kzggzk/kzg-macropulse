@@ -92,7 +92,8 @@ public struct SpreadRatioSheet: View {
             lastSnappedPointID = nil
         }
         .onChange(of: selectedDate) { _, newDate in
-            let snappedID = inspectedPoint(in: analysis.series, date: newDate)?.id
+            let current = SpreadRatioEngine.analyze(selectedRatioID, snapshot: snapshot)
+            let snappedID = inspectedPoint(in: current.series, date: newDate)?.id
             if snappedID != nil && snappedID != lastSnappedPointID {
                 HapticsManager.shared.playChartScrubTick()
             }
@@ -151,9 +152,12 @@ public struct SpreadRatioSheet: View {
                         Button {
                             guard ratio != selectedRatioID else { return }
                             HapticsManager.shared.playSelection()
-                            selectedDate = nil
-                            lastSnappedPointID = nil
-                            selectedRatioID = ratio
+                            withAnimation(ObsidianMotion.horologySnap) {
+                                selectedRatioID = ratio
+                                selectedDate = nil
+                                lastSnappedPointID = nil
+                                proxy.scrollTo(ratio, anchor: .center)
+                            }
                         } label: {
                             HStack(spacing: 5) {
                                 Circle()
@@ -312,10 +316,10 @@ public struct SpreadRatioSheet: View {
                 }
 
                 GeometryReader { geo in
-                    let width = geo.size.width.isFinite ? max(geo.size.width, 1.0) : 1.0
+                    let width = max(geo.size.width, 1.0)
                     let pipSize: CGFloat = 12.0
                     let fillWidth = max(pipSize * 0.5, width * CGFloat(pctFraction))
-                    let pipOffset = min(max(width * CGFloat(pctFraction) - pipSize * 0.5, 0), max(width - pipSize, 0))
+                    let pipOffset = min(max(width * CGFloat(pctFraction) - pipSize * 0.5, 0), width - pipSize)
 
                     ZStack(alignment: .leading) {
                         Capsule(style: .continuous)
@@ -390,9 +394,7 @@ public struct SpreadRatioSheet: View {
     // MARK: - 30D Swift Chart (±1σ Band + 20D EMA)
 
     private func ratioChartCard(analysis: SpreadRatioAnalysis) -> some View {
-        let series = analysis.series.filter {
-            $0.value.isFinite && $0.ema20.isFinite && $0.upperBand.isFinite && $0.lowerBand.isFinite
-        }
+        let series = analysis.series
         let inspected = inspectedPoint(in: series, date: selectedDate)
         let lineAccent = analysis.isPositiveChange ? ObsidianTheme.emerald : ObsidianTheme.crimson
         let gridColor = ObsidianTheme.textPrimary.opacity(isLight ? 0.09 : 0.07)
@@ -524,8 +526,6 @@ public struct SpreadRatioSheet: View {
                 }
                 .padding(.trailing, 4)
                 .frame(height: isRegularWidth ? 264 : 224)
-                .id(selectedRatioID)
-                .transaction { $0.animation = nil }
                 .accessibilityIdentifier("spread_ratio_chart")
             } else {
                 Text(t("Insufficient 30D history for this ratio.", "该比值 30 日历史序列不足。"))
@@ -681,7 +681,9 @@ public struct SpreadRatioSheet: View {
 
         return Button {
             HapticsManager.shared.playSelection()
-            onSelectAsset(asset)
+            let handler = onSelectAsset
+            dismiss()
+            handler(asset)
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
@@ -795,16 +797,8 @@ public struct SpreadRatioSheet: View {
         guard let minV = values.min(), let maxV = values.max() else {
             return 0.0...1.0
         }
-        let safeCurrent = analysis.currentValue.isFinite ? abs(analysis.currentValue) : 0.0
-        let rawSpan = maxV - minV
-        let minFloor = max(safeCurrent * 0.02, 0.0001)
-        let span = rawSpan.isFinite ? max(rawSpan, minFloor) : minFloor
-        let lower = minV - span * 0.16
-        let upper = maxV + span * 0.16
-        guard lower.isFinite && upper.isFinite && lower < upper else {
-            return 0.0...1.0
-        }
-        return lower...upper
+        let span = max(maxV - minV, max(abs(analysis.currentValue) * 0.02, 0.0001))
+        return (minV - span * 0.16)...(maxV + span * 0.16)
     }
 
     private var xAxisFormat: Date.FormatStyle {

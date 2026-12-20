@@ -776,7 +776,12 @@ public struct MacroAlertsSheet: View {
     }
 
     private func inspectAsset(_ asset: MacroAssetID) {
-        viewModel.openAssetFromSheet(asset)
+        let vm = viewModel
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            vm.selectAsset(asset)
+        }
     }
 
     private func decimalPlaces(for step: Double) -> Int {

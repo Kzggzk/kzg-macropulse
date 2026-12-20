@@ -196,56 +196,33 @@ public enum ScenarioComparisonEngine: Sendable {
         let mixA = StressEngine.simulateEducationalMix(mix: mix, simulation: simA)
         let mixB = StressEngine.simulateEducationalMix(mix: mix, simulation: simB)
 
-        let rawPortfolioDelta = mixB.totalImpactPercent - mixA.totalImpactPercent
-        let portfolioDelta = rawPortfolioDelta.isFinite ? rawPortfolioDelta : 0.0
-        let stressDelta = MacroFormatting.safeInt(
-            simB.projectedRegime.stressScore - simA.projectedRegime.stressScore,
-            fallback: 0
-        )
-        let liquidityDelta = MacroFormatting.safeInt(
-            simB.projectedRegime.liquidityScore - simA.projectedRegime.liquidityScore,
-            fallback: 0
-        )
-        let growthDelta = MacroFormatting.safeInt(
-            simB.projectedRegime.growthScore - simA.projectedRegime.growthScore,
-            fallback: 0
-        )
+        let portfolioDelta = mixB.totalImpactPercent - mixA.totalImpactPercent
+        let stressDelta = Int((simB.projectedRegime.stressScore - simA.projectedRegime.stressScore).rounded())
+        let liquidityDelta = Int((simB.projectedRegime.liquidityScore - simA.projectedRegime.liquidityScore).rounded())
+        let growthDelta = Int((simB.projectedRegime.growthScore - simA.projectedRegime.growthScore).rounded())
 
-        let mapA = Dictionary(
-            simA.impulses.map { ($0.asset, $0.projectedReturnPercent) },
-            uniquingKeysWith: { _, latest in latest }
-        )
-        let mapB = Dictionary(
-            simB.impulses.map { ($0.asset, $0.projectedReturnPercent) },
-            uniquingKeysWith: { _, latest in latest }
-        )
+        let mapA = Dictionary(uniqueKeysWithValues: simA.impulses.map { ($0.asset, $0.projectedReturnPercent) })
+        let mapB = Dictionary(uniqueKeysWithValues: simB.impulses.map { ($0.asset, $0.projectedReturnPercent) })
         let canonicalOrder = Dictionary(
-            MacroAssetID.allCases.enumerated().map { ($0.element, $0.offset) },
-            uniquingKeysWith: { _, latest in latest }
+            uniqueKeysWithValues: MacroAssetID.allCases.enumerated().map { ($0.element, $0.offset) }
         )
 
         let assetDeltas: [AssetComparisonDelta] = MacroAssetID.allCases
             .map { asset in
-                let rawA = mapA[asset] ?? 0.0
-                let rawB = mapB[asset] ?? 0.0
-                let impactA = rawA.isFinite ? rawA : 0.0
-                let impactB = rawB.isFinite ? rawB : 0.0
-                let rawSpread = impactB - impactA
-                let spread = rawSpread.isFinite ? rawSpread : 0.0
-                let absDiv = abs(spread)
+                let impactA = mapA[asset] ?? 0.0
+                let impactB = mapB[asset] ?? 0.0
+                let spread = impactB - impactA
                 return AssetComparisonDelta(
                     asset: asset,
                     impactA: impactA,
                     impactB: impactB,
                     spreadBMinusA: spread,
-                    absDivergence: absDiv.isFinite ? absDiv : 0.0
+                    absDivergence: abs(spread)
                 )
             }
             .sorted { lhs, rhs in
-                let lhsDiv = lhs.absDivergence.isFinite ? lhs.absDivergence : 0.0
-                let rhsDiv = rhs.absDivergence.isFinite ? rhs.absDivergence : 0.0
-                if abs(lhsDiv - rhsDiv) > 1e-9 {
-                    return lhsDiv > rhsDiv
+                if abs(lhs.absDivergence - rhs.absDivergence) > 1e-9 {
+                    return lhs.absDivergence > rhs.absDivergence
                 }
                 return (canonicalOrder[lhs.asset] ?? 0) < (canonicalOrder[rhs.asset] ?? 0)
             }
@@ -317,19 +294,13 @@ public enum ScenarioComparisonEngine: Sendable {
         }
 
         let ranked = candidatePool.sorted { lhs, rhs in
-            let lhsA = lhs.impactA.isFinite ? lhs.impactA : 0.0
-            let lhsB = lhs.impactB.isFinite ? lhs.impactB : 0.0
-            let rhsA = rhs.impactA.isFinite ? rhs.impactA : 0.0
-            let rhsB = rhs.impactB.isFinite ? rhs.impactB : 0.0
-            let minL = min(lhsA, lhsB)
-            let minR = min(rhsA, rhsB)
+            let minL = min(lhs.impactA, lhs.impactB)
+            let minR = min(rhs.impactA, rhs.impactB)
             if abs(minL - minR) > 1e-9 {
                 return minL > minR
             }
-            let rawAvgL = (lhsA + lhsB) * 0.5
-            let rawAvgR = (rhsA + rhsB) * 0.5
-            let avgL = rawAvgL.isFinite ? rawAvgL : 0.0
-            let avgR = rawAvgR.isFinite ? rawAvgR : 0.0
+            let avgL = (lhs.impactA + lhs.impactB) * 0.5
+            let avgR = (rhs.impactA + rhs.impactB) * 0.5
             if abs(avgL - avgR) > 1e-9 {
                 return avgL > avgR
             }
@@ -358,7 +329,7 @@ public enum ScenarioComparisonEngine: Sendable {
         let maxDiv = largestDivergence?.absDivergence ?? 0.0
         if abs(portfolioDelta) < 0.05 && stressDelta == 0 && maxDiv < 0.05 {
             let mixStr = MacroFormatting.signedPercent(mixA.totalImpactPercent, decimals: 1)
-            let stressVal = MacroFormatting.safeInt(simA.projectedRegime.stressScore, fallback: 0)
+            let stressVal = Int(simA.projectedRegime.stressScore.rounded())
             return (
                 en: "\(optionA.titleEN) and \(optionB.titleEN) produce aligned cross-asset impacts (\(mixStr) mix impact; Stress \(stressVal)).",
                 zh: "\(optionA.titleZH)与\(optionB.titleZH)的跨资产冲击基本一致（模拟组合 \(mixStr)，压力分 \(stressVal)）。"

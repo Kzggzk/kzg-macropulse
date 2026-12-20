@@ -1,20 +1,5 @@
 import Foundation
 
-private enum StressMath: Sendable {
-    static func clamp(_ value: Double, min lower: Double, max upper: Double) -> Double {
-        guard value.isFinite else {
-            if value == .infinity { return upper }
-            if value == -.infinity { return lower }
-            return Swift.min(Swift.max(0.0, lower), upper)
-        }
-        return Swift.min(Swift.max(value, lower), upper)
-    }
-
-    static func finite(_ value: Double, fallback: Double = 0.0) -> Double {
-        value.isFinite ? value : fallback
-    }
-}
-
 public struct ShockParameters: Codable, Equatable, Hashable, Sendable {
     /// Exogenous US 10Y Treasury yield shock in basis points (-150 ... +150 bps).
     public var rateShockBps: Double
@@ -46,23 +31,12 @@ public struct ShockParameters: Codable, Equatable, Hashable, Sendable {
         creditShockBps: Double = 0,
         fxCarryShockPercent: Double = 0
     ) {
-        self.rateShockBps = StressMath.clamp(rateShockBps, min: -150.0, max: 150.0)
-        self.oilShockPercent = StressMath.clamp(oilShockPercent, min: -40.0, max: 60.0)
-        self.vixShockPoints = StressMath.clamp(vixShockPoints, min: -10.0, max: 35.0)
-        self.dxyShockPercent = StressMath.clamp(dxyShockPercent, min: -10.0, max: 10.0)
-        self.creditShockBps = StressMath.clamp(creditShockBps, min: -100.0, max: 250.0)
-        self.fxCarryShockPercent = StressMath.clamp(fxCarryShockPercent, min: -10.0, max: 10.0)
-    }
-
-    fileprivate var sanitized: ShockParameters {
-        ShockParameters(
-            rateShockBps: rateShockBps,
-            oilShockPercent: oilShockPercent,
-            vixShockPoints: vixShockPoints,
-            dxyShockPercent: dxyShockPercent,
-            creditShockBps: creditShockBps,
-            fxCarryShockPercent: fxCarryShockPercent
-        )
+        self.rateShockBps = min(max(rateShockBps, -150.0), 150.0)
+        self.oilShockPercent = min(max(oilShockPercent, -40.0), 60.0)
+        self.vixShockPoints = min(max(vixShockPoints, -10.0), 35.0)
+        self.dxyShockPercent = min(max(dxyShockPercent, -10.0), 10.0)
+        self.creditShockBps = min(max(creditShockBps, -100.0), 250.0)
+        self.fxCarryShockPercent = min(max(fxCarryShockPercent, -10.0), 10.0)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -93,40 +67,37 @@ public struct ShockParameters: Codable, Equatable, Hashable, Sendable {
     }
 
     public var isNeutral: Bool {
-        let clean = sanitized
-        return abs(clean.rateShockBps) < 0.01
-            && abs(clean.oilShockPercent) < 0.01
-            && abs(clean.vixShockPoints) < 0.01
-            && abs(clean.dxyShockPercent) < 0.01
-            && abs(clean.creditShockBps) < 0.01
-            && abs(clean.fxCarryShockPercent) < 0.01
+        abs(rateShockBps) < 0.01
+            && abs(oilShockPercent) < 0.01
+            && abs(vixShockPoints) < 0.01
+            && abs(dxyShockPercent) < 0.01
+            && abs(creditShockBps) < 0.01
+            && abs(fxCarryShockPercent) < 0.01
     }
 
     public var hasProShocks: Bool {
-        let clean = sanitized
-        return abs(clean.creditShockBps) >= 0.01 || abs(clean.fxCarryShockPercent) >= 0.01
+        abs(creditShockBps) >= 0.01 || abs(fxCarryShockPercent) >= 0.01
     }
 
     public var compactSummary: String {
-        let clean = sanitized
         var parts: [String] = []
-        if abs(clean.rateShockBps) >= 0.5 {
-            parts.append(String(format: "%+.0fbp", clean.rateShockBps))
+        if abs(rateShockBps) >= 0.5 {
+            parts.append(String(format: "%+.0fbp", rateShockBps))
         }
-        if abs(clean.oilShockPercent) >= 0.5 {
-            parts.append(String(format: "WTI %+.0f%%", clean.oilShockPercent))
+        if abs(oilShockPercent) >= 0.5 {
+            parts.append(String(format: "WTI %+.0f%%", oilShockPercent))
         }
-        if abs(clean.vixShockPoints) >= 0.5 {
-            parts.append(String(format: "VIX %+.0f", clean.vixShockPoints))
+        if abs(vixShockPoints) >= 0.5 {
+            parts.append(String(format: "VIX %+.0f", vixShockPoints))
         }
-        if abs(clean.dxyShockPercent) >= 0.25 {
-            parts.append(String(format: "DXY %+.1f%%", clean.dxyShockPercent))
+        if abs(dxyShockPercent) >= 0.25 {
+            parts.append(String(format: "DXY %+.1f%%", dxyShockPercent))
         }
-        if abs(clean.creditShockBps) >= 1.0 {
-            parts.append(String(format: "HY %+.0fbp", clean.creditShockBps))
+        if abs(creditShockBps) >= 1.0 {
+            parts.append(String(format: "HY %+.0fbp", creditShockBps))
         }
-        if abs(clean.fxCarryShockPercent) >= 0.25 {
-            parts.append(String(format: "JPY %+.1f%%", clean.fxCarryShockPercent))
+        if abs(fxCarryShockPercent) >= 0.25 {
+            parts.append(String(format: "JPY %+.1f%%", fxCarryShockPercent))
         }
         return parts.isEmpty ? "NEUTRAL" : parts.prefix(2).joined(separator: " · ")
     }
@@ -260,10 +231,10 @@ public struct EducationalAssetMix: Codable, Equatable, Hashable, Sendable {
         treasuriesCash: Double,
         digitalAssets: Double
     ) {
-        self.equitiesTech = equitiesTech.isFinite ? max(0.0, equitiesTech) : 0.0
-        self.goldCommodities = goldCommodities.isFinite ? max(0.0, goldCommodities) : 0.0
-        self.treasuriesCash = treasuriesCash.isFinite ? max(0.0, treasuriesCash) : 0.0
-        self.digitalAssets = digitalAssets.isFinite ? max(0.0, digitalAssets) : 0.0
+        self.equitiesTech = max(0.0, equitiesTech)
+        self.goldCommodities = max(0.0, goldCommodities)
+        self.treasuriesCash = max(0.0, treasuriesCash)
+        self.digitalAssets = max(0.0, digitalAssets)
     }
 
     public static func loadPersisted(defaults: UserDefaults = .standard) -> EducationalAssetMix {
@@ -287,12 +258,7 @@ public struct EducationalAssetMix: Codable, Equatable, Hashable, Sendable {
     }
 
     public var totalWeight: Double {
-        let eq = (equitiesTech.isFinite && equitiesTech > 0.0) ? equitiesTech : 0.0
-        let cmd = (goldCommodities.isFinite && goldCommodities > 0.0) ? goldCommodities : 0.0
-        let trs = (treasuriesCash.isFinite && treasuriesCash > 0.0) ? treasuriesCash : 0.0
-        let dig = (digitalAssets.isFinite && digitalAssets > 0.0) ? digitalAssets : 0.0
-        let sum = eq + cmd + trs + dig
-        return sum.isFinite ? sum : 0.0
+        equitiesTech + goldCommodities + treasuriesCash + digitalAssets
     }
 
     public func weight(for bucket: EducationalMixBucket) -> Double {
@@ -305,12 +271,8 @@ public struct EducationalAssetMix: Codable, Equatable, Hashable, Sendable {
     }
 
     public func normalized() -> EducationalAssetMix {
-        let eq = (equitiesTech.isFinite && equitiesTech > 0.0) ? equitiesTech : 0.0
-        let cmd = (goldCommodities.isFinite && goldCommodities > 0.0) ? goldCommodities : 0.0
-        let trs = (treasuriesCash.isFinite && treasuriesCash > 0.0) ? treasuriesCash : 0.0
-        let dig = (digitalAssets.isFinite && digitalAssets > 0.0) ? digitalAssets : 0.0
-        let sum = eq + cmd + trs + dig
-        guard sum.isFinite && sum > 1e-6 else {
+        let sum = totalWeight
+        guard sum > 1e-6 else {
             return EducationalAssetMix(
                 equitiesTech: 25.0,
                 goldCommodities: 25.0,
@@ -319,42 +281,34 @@ public struct EducationalAssetMix: Codable, Equatable, Hashable, Sendable {
             )
         }
         let scale = 100.0 / sum
-        guard scale.isFinite else {
-            return EducationalAssetMix(
-                equitiesTech: 25.0,
-                goldCommodities: 25.0,
-                treasuriesCash: 25.0,
-                digitalAssets: 25.0
-            )
-        }
         return EducationalAssetMix(
-            equitiesTech: StressMath.clamp(eq * scale, min: 0.0, max: 100.0),
-            goldCommodities: StressMath.clamp(cmd * scale, min: 0.0, max: 100.0),
-            treasuriesCash: StressMath.clamp(trs * scale, min: 0.0, max: 100.0),
-            digitalAssets: StressMath.clamp(dig * scale, min: 0.0, max: 100.0)
+            equitiesTech: equitiesTech * scale,
+            goldCommodities: goldCommodities * scale,
+            treasuriesCash: treasuriesCash * scale,
+            digitalAssets: digitalAssets * scale
         )
     }
 
     /// Adjusts a single bucket to `newValue` (0...100) and proportionally re-normalizes
     /// the remaining 3 buckets so total weight always equals exact 100%.
     public func updating(_ bucket: EducationalMixBucket, to newValue: Double) -> EducationalAssetMix {
-        let clamped = StressMath.clamp(newValue, min: 0.0, max: 100.0)
+        let clamped = min(max(newValue, 0.0), 100.0)
         let remainingBudget = max(0.0, 100.0 - clamped)
 
         var values: [EducationalMixBucket: Double] = [
-            .equitiesTech: (equitiesTech.isFinite && equitiesTech > 0.0) ? equitiesTech : 0.0,
-            .goldCommodities: (goldCommodities.isFinite && goldCommodities > 0.0) ? goldCommodities : 0.0,
-            .treasuriesCash: (treasuriesCash.isFinite && treasuriesCash > 0.0) ? treasuriesCash : 0.0,
-            .digitalAssets: (digitalAssets.isFinite && digitalAssets > 0.0) ? digitalAssets : 0.0
+            .equitiesTech: equitiesTech,
+            .goldCommodities: goldCommodities,
+            .treasuriesCash: treasuriesCash,
+            .digitalAssets: digitalAssets
         ]
         let others = EducationalMixBucket.allCases.filter { $0 != bucket }
         let otherSum = others.reduce(0.0) { $0 + (values[$1] ?? 0.0) }
 
         values[bucket] = clamped
-        if otherSum.isFinite && otherSum > 1e-6 {
+        if otherSum > 1e-6 {
             for other in others {
                 let share = (values[other] ?? 0.0) / otherSum
-                values[other] = StressMath.clamp(remainingBudget * share, min: 0.0, max: 100.0)
+                values[other] = remainingBudget * share
             }
         } else {
             let equalShare = remainingBudget / Double(others.count)
@@ -541,7 +495,7 @@ public struct AssetImpulseResult: Identifiable, Hashable, Sendable {
     /// For Treasury yields (`US10Y`, `US3M`, `US5Y`, `US30Y`), represents basis point move; nil for non-rate assets.
     public var projectedYieldBpsChange: Double? {
         guard asset == .us10y || asset == .us3m || asset == .us5y || asset == .us30y else { return nil }
-        return StressMath.finite(projectedAbsoluteChange * 100.0)
+        return projectedAbsoluteChange * 100.0
     }
 }
 
@@ -553,11 +507,7 @@ public struct StressSimulationResult: Hashable, Sendable {
     public let topBeneficiary: AssetImpulseResult?
 
     public var impulsesSortedByReturn: [AssetImpulseResult] {
-        impulses.sorted { lhs, rhs in
-            let lhsVal = lhs.projectedReturnPercent.isFinite ? lhs.projectedReturnPercent : 0.0
-            let rhsVal = rhs.projectedReturnPercent.isFinite ? rhs.projectedReturnPercent : 0.0
-            return lhsVal > rhsVal
-        }
+        impulses.sorted { $0.projectedReturnPercent > $1.projectedReturnPercent }
     }
 
     public func impactHeadline(isChinese: Bool) -> String? {
@@ -1008,11 +958,9 @@ public enum StressEngine: Sendable {
     private static func computeImpulse(
         for asset: MacroAssetID,
         basePrice: Double,
-        shocks rawShocks: ShockParameters
+        shocks: ShockParameters
     ) -> AssetImpulseResult {
-        let shocks = rawShocks.sanitized
-        let fallbackBase = (asset.fallbackPrice.isFinite && asset.fallbackPrice > 1e-6) ? asset.fallbackPrice : 1.0
-        let safeBase = (basePrice.isFinite && basePrice > 1e-6) ? basePrice : fallbackBase
+        let safeBase = max(basePrice, 1e-6)
         if shocks.isNeutral {
             return AssetImpulseResult(
                 asset: asset,
@@ -1050,21 +998,21 @@ public enum StressEngine: Sendable {
                 + dxySpillover
                 + creditFlightToSafety
                 + carrySpillover
-            let projectedYield = StressMath.clamp(safeBase + totalYieldDelta, min: 0.50, max: 12.0)
-            let realizedDelta = StressMath.finite(projectedYield - safeBase)
-            let returnPct = StressMath.finite((realizedDelta / safeBase) * 100.0)
+            let projectedYield = min(max(safeBase + totalYieldDelta, 0.50), 12.0)
+            let realizedDelta = projectedYield - safeBase
+            let returnPct = (realizedDelta / safeBase) * 100.0
             return AssetImpulseResult(
                 asset: asset,
                 baselinePrice: safeBase,
                 projectedPrice: projectedYield,
                 projectedReturnPercent: returnPct,
                 projectedAbsoluteChange: realizedDelta,
-                rateContribution: StressMath.finite((directYieldDelta / safeBase) * 100.0),
-                oilContribution: StressMath.finite((oilPassThrough / safeBase) * 100.0),
-                vixContribution: StressMath.finite((vixFlightToSafety / safeBase) * 100.0),
-                dxyContribution: StressMath.finite((dxySpillover / safeBase) * 100.0),
-                creditContribution: StressMath.finite((creditFlightToSafety / safeBase) * 100.0),
-                fxCarryContribution: StressMath.finite((carrySpillover / safeBase) * 100.0)
+                rateContribution: (directYieldDelta / safeBase) * 100.0,
+                oilContribution: (oilPassThrough / safeBase) * 100.0,
+                vixContribution: (vixFlightToSafety / safeBase) * 100.0,
+                dxyContribution: (dxySpillover / safeBase) * 100.0,
+                creditContribution: (creditFlightToSafety / safeBase) * 100.0,
+                fxCarryContribution: (carrySpillover / safeBase) * 100.0
             )
         } else if asset == .us3m {
             // Front-end 3M T-bill tracks ~55% of parallel rate repricing plus inflation/safe-haven/credit pass-through
@@ -1080,21 +1028,21 @@ public enum StressEngine: Sendable {
                 + dxySpillover
                 + creditEasingPricing
                 + carrySpillover
-            let projectedBill = StressMath.clamp(safeBase + totalBillDelta, min: 0.10, max: 10.0)
-            let realizedDelta = StressMath.finite(projectedBill - safeBase)
-            let returnPct = StressMath.finite((realizedDelta / safeBase) * 100.0)
+            let projectedBill = min(max(safeBase + totalBillDelta, 0.10), 10.0)
+            let realizedDelta = projectedBill - safeBase
+            let returnPct = (realizedDelta / safeBase) * 100.0
             return AssetImpulseResult(
                 asset: asset,
                 baselinePrice: safeBase,
                 projectedPrice: projectedBill,
                 projectedReturnPercent: returnPct,
                 projectedAbsoluteChange: realizedDelta,
-                rateContribution: StressMath.finite((directBillDelta / safeBase) * 100.0),
-                oilContribution: StressMath.finite((oilPassThrough / safeBase) * 100.0),
-                vixContribution: StressMath.finite((vixFlightToSafety / safeBase) * 100.0),
-                dxyContribution: StressMath.finite((dxySpillover / safeBase) * 100.0),
-                creditContribution: StressMath.finite((creditEasingPricing / safeBase) * 100.0),
-                fxCarryContribution: StressMath.finite((carrySpillover / safeBase) * 100.0)
+                rateContribution: (directBillDelta / safeBase) * 100.0,
+                oilContribution: (oilPassThrough / safeBase) * 100.0,
+                vixContribution: (vixFlightToSafety / safeBase) * 100.0,
+                dxyContribution: (dxySpillover / safeBase) * 100.0,
+                creditContribution: (creditEasingPricing / safeBase) * 100.0,
+                fxCarryContribution: (carrySpillover / safeBase) * 100.0
             )
         } else if asset == .us5y {
             // Belly 5Y Treasury tracks ~90% of parallel rate repricing plus inflation/safe-haven/credit pass-through
@@ -1110,21 +1058,21 @@ public enum StressEngine: Sendable {
                 + dxySpillover
                 + creditFlightToSafety
                 + carrySpillover
-            let projectedYield = StressMath.clamp(safeBase + totalYieldDelta, min: 0.25, max: 11.5)
-            let realizedDelta = StressMath.finite(projectedYield - safeBase)
-            let returnPct = StressMath.finite((realizedDelta / safeBase) * 100.0)
+            let projectedYield = min(max(safeBase + totalYieldDelta, 0.25), 11.5)
+            let realizedDelta = projectedYield - safeBase
+            let returnPct = (realizedDelta / safeBase) * 100.0
             return AssetImpulseResult(
                 asset: asset,
                 baselinePrice: safeBase,
                 projectedPrice: projectedYield,
                 projectedReturnPercent: returnPct,
                 projectedAbsoluteChange: realizedDelta,
-                rateContribution: StressMath.finite((directYieldDelta / safeBase) * 100.0),
-                oilContribution: StressMath.finite((oilPassThrough / safeBase) * 100.0),
-                vixContribution: StressMath.finite((vixFlightToSafety / safeBase) * 100.0),
-                dxyContribution: StressMath.finite((dxySpillover / safeBase) * 100.0),
-                creditContribution: StressMath.finite((creditFlightToSafety / safeBase) * 100.0),
-                fxCarryContribution: StressMath.finite((carrySpillover / safeBase) * 100.0)
+                rateContribution: (directYieldDelta / safeBase) * 100.0,
+                oilContribution: (oilPassThrough / safeBase) * 100.0,
+                vixContribution: (vixFlightToSafety / safeBase) * 100.0,
+                dxyContribution: (dxySpillover / safeBase) * 100.0,
+                creditContribution: (creditFlightToSafety / safeBase) * 100.0,
+                fxCarryContribution: (carrySpillover / safeBase) * 100.0
             )
         } else if asset == .us30y {
             // Long-end 30Y Treasury tracks ~88% of parallel rate repricing with heavier inflation/term-premium sensitivity
@@ -1140,21 +1088,21 @@ public enum StressEngine: Sendable {
                 + dxySpillover
                 + creditFlightToSafety
                 + carrySpillover
-            let projectedYield = StressMath.clamp(safeBase + totalYieldDelta, min: 0.75, max: 12.5)
-            let realizedDelta = StressMath.finite(projectedYield - safeBase)
-            let returnPct = StressMath.finite((realizedDelta / safeBase) * 100.0)
+            let projectedYield = min(max(safeBase + totalYieldDelta, 0.75), 12.5)
+            let realizedDelta = projectedYield - safeBase
+            let returnPct = (realizedDelta / safeBase) * 100.0
             return AssetImpulseResult(
                 asset: asset,
                 baselinePrice: safeBase,
                 projectedPrice: projectedYield,
                 projectedReturnPercent: returnPct,
                 projectedAbsoluteChange: realizedDelta,
-                rateContribution: StressMath.finite((directYieldDelta / safeBase) * 100.0),
-                oilContribution: StressMath.finite((oilPassThrough / safeBase) * 100.0),
-                vixContribution: StressMath.finite((vixFlightToSafety / safeBase) * 100.0),
-                dxyContribution: StressMath.finite((dxySpillover / safeBase) * 100.0),
-                creditContribution: StressMath.finite((creditFlightToSafety / safeBase) * 100.0),
-                fxCarryContribution: StressMath.finite((carrySpillover / safeBase) * 100.0)
+                rateContribution: (directYieldDelta / safeBase) * 100.0,
+                oilContribution: (oilPassThrough / safeBase) * 100.0,
+                vixContribution: (vixFlightToSafety / safeBase) * 100.0,
+                dxyContribution: (dxySpillover / safeBase) * 100.0,
+                creditContribution: (creditFlightToSafety / safeBase) * 100.0,
+                fxCarryContribution: (carrySpillover / safeBase) * 100.0
             )
         } else if asset == .vix {
             // Direct additive VIX point shock + secondary rate/oil/dollar/credit/carry volatility spillover
@@ -1170,21 +1118,21 @@ public enum StressEngine: Sendable {
                 + dxySpillover
                 + creditSpillover
                 + carrySpillover
-            let projectedVix = StressMath.clamp(safeBase + totalVixDelta, min: 9.0, max: 85.0)
-            let realizedDelta = StressMath.finite(projectedVix - safeBase)
-            let returnPct = StressMath.finite((realizedDelta / safeBase) * 100.0)
+            let projectedVix = min(max(safeBase + totalVixDelta, 9.0), 85.0)
+            let realizedDelta = projectedVix - safeBase
+            let returnPct = (realizedDelta / safeBase) * 100.0
             return AssetImpulseResult(
                 asset: asset,
                 baselinePrice: safeBase,
                 projectedPrice: projectedVix,
                 projectedReturnPercent: returnPct,
                 projectedAbsoluteChange: realizedDelta,
-                rateContribution: StressMath.finite((rateSpillover / safeBase) * 100.0),
-                oilContribution: StressMath.finite((oilSpillover / safeBase) * 100.0),
-                vixContribution: StressMath.finite((directVixDelta / safeBase) * 100.0),
-                dxyContribution: StressMath.finite((dxySpillover / safeBase) * 100.0),
-                creditContribution: StressMath.finite((creditSpillover / safeBase) * 100.0),
-                fxCarryContribution: StressMath.finite((carrySpillover / safeBase) * 100.0)
+                rateContribution: (rateSpillover / safeBase) * 100.0,
+                oilContribution: (oilSpillover / safeBase) * 100.0,
+                vixContribution: (directVixDelta / safeBase) * 100.0,
+                dxyContribution: (dxySpillover / safeBase) * 100.0,
+                creditContribution: (creditSpillover / safeBase) * 100.0,
+                fxCarryContribution: (carrySpillover / safeBase) * 100.0
             )
         } else {
             let beta = betas[asset] ?? BetaVector(
@@ -1195,32 +1143,24 @@ public enum StressEngine: Sendable {
                 per100BpsCredit: 0,
                 per5PctFxCarry: 0
             )
-            let ratePart = StressMath.finite(rateUnit * beta.per100BpsRate)
-            let oilPart = StressMath.finite(oilUnit * beta.per10PctOil)
-            let vixPart = StressMath.finite(vixUnit * beta.per10PtVix)
-            let dxyPart = StressMath.finite(dxyUnit * beta.per5PctDxy)
-            let creditPart = StressMath.finite(creditUnit * beta.per100BpsCredit)
-            let carryPart = StressMath.finite(fxCarryUnit * beta.per5PctFxCarry)
+            let ratePart = rateUnit * beta.per100BpsRate
+            let oilPart = oilUnit * beta.per10PctOil
+            let vixPart = vixUnit * beta.per10PtVix
+            let dxyPart = dxyUnit * beta.per5PctDxy
+            let creditPart = creditUnit * beta.per100BpsCredit
+            let carryPart = fxCarryUnit * beta.per5PctFxCarry
             let rawReturnPct = ratePart + oilPart + vixPart + dxyPart + creditPart + carryPart
             // Smooth convexity damping prevents implausible <-65% or >+90% artifacts under extreme 6-factor shocks
             let dampedReturnPct = dampReturnPercent(rawReturnPct)
-            let minProjected = safeBase * 0.15
-            let rawProjectedPrice = safeBase * (1.0 + dampedReturnPct / 100.0)
-            let projectedPrice: Double
-            if rawProjectedPrice.isFinite {
-                projectedPrice = max(rawProjectedPrice, minProjected.isFinite ? minProjected : safeBase)
-            } else {
-                projectedPrice = safeBase
-            }
-            let absChange = StressMath.finite(projectedPrice - safeBase)
-            let actualReturnPct = StressMath.finite((absChange / safeBase) * 100.0, fallback: dampedReturnPct)
+            let projectedPrice = max(safeBase * (1.0 + dampedReturnPct / 100.0), safeBase * 0.15)
+            let actualReturnPct = ((projectedPrice - safeBase) / safeBase) * 100.0
 
             return AssetImpulseResult(
                 asset: asset,
                 baselinePrice: safeBase,
                 projectedPrice: projectedPrice,
                 projectedReturnPercent: actualReturnPct,
-                projectedAbsoluteChange: absChange,
+                projectedAbsoluteChange: projectedPrice - safeBase,
                 rateContribution: ratePart,
                 oilContribution: oilPart,
                 vixContribution: vixPart,
@@ -1236,41 +1176,27 @@ public enum StressEngine: Sendable {
         shocks: ShockParameters,
         now: Date = Date()
     ) -> StressSimulationResult {
-        let cleanShocks = shocks.sanitized
         let map = snapshot.quoteMap
         var impulses: [AssetImpulseResult] = []
         var stressedQuotes: [AssetQuote] = []
 
         for asset in MacroAssetID.allCases {
             let baseQuote = map[asset] ?? SnapshotStore.baselineQuote(for: asset, now: now)
-            let impulse = computeImpulse(for: asset, basePrice: baseQuote.price, shocks: cleanShocks)
+            let impulse = computeImpulse(for: asset, basePrice: baseQuote.price, shocks: shocks)
             impulses.append(impulse)
 
-            let safePrevClose = (baseQuote.previousClose.isFinite && baseQuote.previousClose > 0.0)
-                ? baseQuote.previousClose
-                : impulse.baselinePrice
-            let safeBaseChange1D = StressMath.finite(baseQuote.change1D)
-            let safeBaseChange1DPct = StressMath.finite(baseQuote.change1DPercent)
-            let safeBaseChange30DPct = StressMath.finite(baseQuote.change30DPercent)
-            let safeBaseHigh30D = (baseQuote.high30D.isFinite && baseQuote.high30D > 0.0)
-                ? baseQuote.high30D
-                : impulse.projectedPrice
-            let safeBaseLow30D = (baseQuote.low30D.isFinite && baseQuote.low30D > 0.0)
-                ? baseQuote.low30D
-                : impulse.projectedPrice
-
-            let stressedChange1D = StressMath.finite(safeBaseChange1D + impulse.projectedAbsoluteChange)
-            let stressedChange1DPct = StressMath.finite(safeBaseChange1DPct + impulse.projectedReturnPercent)
-            let stressedChange30DPct = StressMath.finite(safeBaseChange30DPct + impulse.projectedReturnPercent)
+            let stressedChange1D = baseQuote.change1D + impulse.projectedAbsoluteChange
+            let stressedChange1DPct = baseQuote.change1DPercent + impulse.projectedReturnPercent
+            let stressedChange30DPct = baseQuote.change30DPercent + impulse.projectedReturnPercent
             stressedQuotes.append(AssetQuote(
                 asset: asset,
                 price: impulse.projectedPrice,
-                previousClose: safePrevClose,
+                previousClose: baseQuote.previousClose,
                 change1D: stressedChange1D,
                 change1DPercent: stressedChange1DPct,
                 change30DPercent: stressedChange30DPct,
-                high30D: max(safeBaseHigh30D, impulse.projectedPrice),
-                low30D: min(safeBaseLow30D, impulse.projectedPrice),
+                high30D: max(baseQuote.high30D, impulse.projectedPrice),
+                low30D: min(baseQuote.low30D, impulse.projectedPrice),
                 history: baseQuote.history,
                 source: baseQuote.source,
                 marketTimestamp: now
@@ -1286,16 +1212,12 @@ public enum StressEngine: Sendable {
         )
         let projectedRegime = RegimeEngine.evaluate(snapshot: stressedSnapshot, now: now)
 
-        let nonZeroSorted = impulses.sorted { lhs, rhs in
-            let lhsVal = lhs.projectedReturnPercent.isFinite ? lhs.projectedReturnPercent : 0.0
-            let rhsVal = rhs.projectedReturnPercent.isFinite ? rhs.projectedReturnPercent : 0.0
-            return lhsVal < rhsVal
-        }
-        let hardestHit = cleanShocks.isNeutral ? nil : nonZeroSorted.first
-        let topBeneficiary = cleanShocks.isNeutral ? nil : nonZeroSorted.last
+        let nonZeroSorted = impulses.sorted { $0.projectedReturnPercent < $1.projectedReturnPercent }
+        let hardestHit = shocks.isNeutral ? nil : nonZeroSorted.first
+        let topBeneficiary = shocks.isNeutral ? nil : nonZeroSorted.last
 
         return StressSimulationResult(
-            shocks: cleanShocks,
+            shocks: shocks,
             impulses: impulses,
             projectedRegime: projectedRegime,
             hardestHit: hardestHit,
@@ -1351,10 +1273,8 @@ public enum StressEngine: Sendable {
         }
 
         return indexed.sorted { lhs, rhs in
-            let rawL = abs(lhs.1.estimatedMovePercent)
-            let rawR = abs(rhs.1.estimatedMovePercent)
-            let magL = rawL.isFinite ? rawL : 0.0
-            let magR = rawR.isFinite ? rawR : 0.0
+            let magL = abs(lhs.1.estimatedMovePercent)
+            let magR = abs(rhs.1.estimatedMovePercent)
             if abs(magL - magR) > 1e-6 {
                 return magL > magR
             }
@@ -1512,8 +1432,7 @@ public enum StressEngine: Sendable {
     /// normalized cosine similarity with smooth magnitude alignment. Returns top 3 informative baseline
     /// episodes when `shocks.isNeutral`, or all 6 sorted descending by `matchPercent` when active.
     public static func matchHistoricalAnalogs(for shocks: ShockParameters) -> [HistoricalAnalogMatch] {
-        let cleanShocks = shocks.sanitized
-        if cleanShocks.isNeutral {
+        if shocks.isNeutral {
             let baselineOrder: [(String, Int)] = [
                 ("analog_2022_inflation", 62),
                 ("analog_2024_yen_carry", 54),
@@ -1539,53 +1458,38 @@ public enum StressEngine: Sendable {
             }
         }
 
-        let includePro = cleanShocks.hasProShocks
-        let inputVec = normalizedShockVector(cleanShocks, includePro: includePro)
-        let rawInputNorm = sqrt(inputVec.reduce(0.0) { $0 + ($1 * $1) })
-        let inputNorm = rawInputNorm.isFinite ? rawInputNorm : 0.0
+        let includePro = shocks.hasProShocks
+        let inputVec = normalizedShockVector(shocks, includePro: includePro)
+        let inputNorm = sqrt(inputVec.reduce(0.0) { $0 + ($1 * $1) })
 
         let scored: [(Int, HistoricalAnalogMatch)] = canonicalAnalogs.enumerated().map { idx, template in
             let refVec = normalizedShockVector(template.referenceShocks, includePro: includePro)
-            let rawRefNorm = sqrt(refVec.reduce(0.0) { $0 + ($1 * $1) })
-            let refNorm = rawRefNorm.isFinite ? rawRefNorm : 0.0
+            let refNorm = sqrt(refVec.reduce(0.0) { $0 + ($1 * $1) })
 
             let dot = zip(inputVec, refVec).reduce(0.0) { $0 + ($1.0 * $1.1) }
             let cosine: Double
-            if inputNorm.isFinite && inputNorm > 1e-9 && refNorm.isFinite && refNorm > 1e-9 && dot.isFinite {
-                let denom = inputNorm * refNorm
-                if denom.isFinite && denom > 1e-12 {
-                    let rawCosine = dot / denom
-                    cosine = rawCosine.isFinite ? StressMath.clamp(rawCosine, min: -1.0, max: 1.0) : 0.0
-                } else {
-                    cosine = 0.0
-                }
+            if inputNorm > 1e-9 && refNorm > 1e-9 {
+                cosine = min(max(dot / (inputNorm * refNorm), -1.0), 1.0)
             } else {
                 cosine = 0.0
             }
 
             let pctDouble: Double
-            if !cosine.isFinite {
-                pctDouble = 0.0
-            } else if cosine <= 0.0 {
+            if cosine <= 0.0 {
                 pctDouble = max(0.0, (cosine + 1.0) * 15.0)
             } else {
-                let rawMagSim = 1.0 / (1.0 + abs(inputNorm - refNorm) / max(refNorm, 0.5))
-                let magSim = rawMagSim.isFinite ? rawMagSim : 0.0
+                let magSim = 1.0 / (1.0 + abs(inputNorm - refNorm) / max(refNorm, 0.5))
                 let combined = 0.86 * cosine + 0.14 * cosine * magSim
                 let ceiling = includePro ? 99.0 : 97.0
                 pctDouble = 15.0 + (ceiling - 15.0) * combined
             }
-
-            let safeMatchPercent = pctDouble.isFinite
-                ? MacroFormatting.safeInt(pctDouble, min: 0, max: 99, fallback: 0)
-                : 0
 
             let match = HistoricalAnalogMatch(
                 id: template.id,
                 yearLabel: template.yearLabel,
                 titleEN: template.titleEN,
                 titleZH: template.titleZH,
-                matchPercent: safeMatchPercent,
+                matchPercent: min(max(Int(pctDouble.rounded()), 0), 99),
                 regime: template.regime,
                 lessonEN: template.lessonEN,
                 lessonZH: template.lessonZH,
@@ -1626,10 +1530,9 @@ public enum StressEngine: Sendable {
     /// Builds a crisp 3-stage interactive causal transmission chain (`0: Trigger → 1: Channel → 2: Asset Impact`)
     /// tailored to whichever of the 6 shock variables currently dominates, or the live macro regime when neutral.
     public static func causalTransmissionChain(
-        for rawShocks: ShockParameters,
+        for shocks: ShockParameters,
         simulation: StressSimulationResult
     ) -> [TransmissionNode] {
-        let shocks = rawShocks.sanitized
         if shocks.isNeutral {
             switch simulation.projectedRegime.regime {
             case .expansion:
@@ -2191,34 +2094,32 @@ public enum StressEngine: Sendable {
     ) -> RiskBudgetEvaluation {
         let budget = max(maxDrawdownPercent.isFinite ? abs(maxDrawdownPercent) : 8.0, 0.0)
         let normalizedCurrent = mix.normalized()
-        let currentImpact = StressMath.finite(
-            simulateEducationalMix(mix: normalizedCurrent, simulation: simulation).totalImpactPercent
-        )
+        let currentImpact = simulateEducationalMix(mix: normalizedCurrent, simulation: simulation).totalImpactPercent
         let isBreached = currentImpact < -budget - 1e-6
-        let excessLoss = StressMath.finite(max(0.0, (-currentImpact) - budget))
-        let rawUtilization = StressMath.finite(max(0.0, -currentImpact) / max(budget, 0.5))
-        let utilizationRatio = StressMath.clamp(rawUtilization, min: 0.0, max: 1.5)
+        let excessLoss = max(0.0, (-currentImpact) - budget)
+        let rawUtilization = max(0.0, -currentImpact) / max(budget, 0.5)
+        let utilizationRatio = min(max(rawUtilization, 0.0), 1.5)
 
         var bestMix = normalizedCurrent
         var bestImpact = currentImpact
 
         if isBreached {
-            let eqRet = StressMath.finite(simulateEducationalMix(
+            let eqRet = simulateEducationalMix(
                 mix: EducationalAssetMix(equitiesTech: 100.0, goldCommodities: 0.0, treasuriesCash: 0.0, digitalAssets: 0.0),
                 simulation: simulation
-            ).totalImpactPercent)
-            let cmdRet = StressMath.finite(simulateEducationalMix(
+            ).totalImpactPercent
+            let cmdRet = simulateEducationalMix(
                 mix: EducationalAssetMix(equitiesTech: 0.0, goldCommodities: 100.0, treasuriesCash: 0.0, digitalAssets: 0.0),
                 simulation: simulation
-            ).totalImpactPercent)
-            let trsRet = StressMath.finite(simulateEducationalMix(
+            ).totalImpactPercent
+            let trsRet = simulateEducationalMix(
                 mix: EducationalAssetMix(equitiesTech: 0.0, goldCommodities: 0.0, treasuriesCash: 100.0, digitalAssets: 0.0),
                 simulation: simulation
-            ).totalImpactPercent)
-            let digRet = StressMath.finite(simulateEducationalMix(
+            ).totalImpactPercent
+            let digRet = simulateEducationalMix(
                 mix: EducationalAssetMix(equitiesTech: 0.0, goldCommodities: 0.0, treasuriesCash: 0.0, digitalAssets: 100.0),
                 simulation: simulation
-            ).totalImpactPercent)
+            ).totalImpactPercent
 
             let bestHedgeIsGold = cmdRet >= trsRet
             let bestHedgeRet = bestHedgeIsGold ? cmdRet : trsRet
@@ -2236,9 +2137,7 @@ public enum StressEngine: Sendable {
                     treasuriesCash: trs,
                     digitalAssets: dig
                 ).normalized()
-                return StressMath.finite(
-                    simulateEducationalMix(mix: candidate, simulation: simulation).totalImpactPercent
-                )
+                return simulateEducationalMix(mix: candidate, simulation: simulation).totalImpactPercent
             }
 
             // Phase A: iteratively step down higher-drag risk buckets into defensive hedges.
@@ -2314,9 +2213,7 @@ public enum StressEngine: Sendable {
                 treasuriesCash: trs,
                 digitalAssets: dig
             ).normalized()
-            let solvedImpact = StressMath.finite(
-                simulateEducationalMix(mix: solvedMix, simulation: simulation).totalImpactPercent
-            )
+            let solvedImpact = simulateEducationalMix(mix: solvedMix, simulation: simulation).totalImpactPercent
 
             if solvedImpact >= currentImpact - 1e-9 {
                 bestMix = solvedMix
@@ -2328,7 +2225,7 @@ public enum StressEngine: Sendable {
         let impactText = MacroFormatting.signedPercent(currentImpact, decimals: 1)
         let excessText = String(format: "%.1f%%", excessLoss)
         let autoImpactText = MacroFormatting.signedPercent(bestImpact, decimals: 1)
-        let utilPercentText = String(format: "%.0f%%", StressMath.clamp(rawUtilization * 100.0, min: 0.0, max: 150.0))
+        let utilPercentText = String(format: "%.0f%%", min(max(rawUtilization * 100.0, 0.0), 150.0))
 
         let guidanceEN: String
         let guidanceZH: String
@@ -2368,36 +2265,32 @@ public enum StressEngine: Sendable {
         simulation: StressSimulationResult
     ) -> EducationalMixSensitivityResult {
         let normalized = mix.normalized()
-        let byAsset = Dictionary(
-            simulation.impulses.map { ($0.asset, $0) },
-            uniquingKeysWith: { _, latest in latest }
-        )
+        let byAsset = Dictionary(uniqueKeysWithValues: simulation.impulses.map { ($0.asset, $0) })
 
-        let spxRet = StressMath.finite(byAsset[.spx]?.projectedReturnPercent ?? 0.0)
-        let ndxRet = StressMath.finite(byAsset[.ndx]?.projectedReturnPercent ?? 0.0)
-        let soxRet = StressMath.finite(byAsset[.sox]?.projectedReturnPercent ?? 0.0)
-        let equitiesProxyRet = StressMath.finite((spxRet * 0.50) + (ndxRet * 0.35) + (soxRet * 0.15))
+        let spxRet = byAsset[.spx]?.projectedReturnPercent ?? 0.0
+        let ndxRet = byAsset[.ndx]?.projectedReturnPercent ?? 0.0
+        let soxRet = byAsset[.sox]?.projectedReturnPercent ?? 0.0
+        let equitiesProxyRet = (spxRet * 0.50) + (ndxRet * 0.35) + (soxRet * 0.15)
 
-        let goldRet = StressMath.finite(byAsset[.gold]?.projectedReturnPercent ?? 0.0)
-        let wtiRet = StressMath.finite(byAsset[.wti]?.projectedReturnPercent ?? 0.0)
-        let commoditiesProxyRet = StressMath.finite((goldRet * 0.70) + (wtiRet * 0.30))
+        let goldRet = byAsset[.gold]?.projectedReturnPercent ?? 0.0
+        let wtiRet = byAsset[.wti]?.projectedReturnPercent ?? 0.0
+        let commoditiesProxyRet = (goldRet * 0.70) + (wtiRet * 0.30)
 
         // Treasuries/Cash proxy: 65% intermediate duration bond (~7.2y modified duration) + 35% cash stability
-        let yieldDeltaPctPts = StressMath.finite(byAsset[.us10y]?.projectedAbsoluteChange ?? 0.0)
+        let yieldDeltaPctPts = byAsset[.us10y]?.projectedAbsoluteChange ?? 0.0
         let bondPriceProxyRet = dampReturnPercent(-yieldDeltaPctPts * 7.2)
-        let treasuriesCashProxyRet = StressMath.finite(bondPriceProxyRet * 0.65)
+        let treasuriesCashProxyRet = bondPriceProxyRet * 0.65
 
-        let digitalProxyRet = StressMath.finite(byAsset[.btc]?.projectedReturnPercent ?? 0.0)
+        let digitalProxyRet = byAsset[.btc]?.projectedReturnPercent ?? 0.0
 
-        let eqContrib = StressMath.finite((normalized.equitiesTech / 100.0) * equitiesProxyRet)
-        let cmdContrib = StressMath.finite((normalized.goldCommodities / 100.0) * commoditiesProxyRet)
-        let trsContrib = StressMath.finite((normalized.treasuriesCash / 100.0) * treasuriesCashProxyRet)
-        let digContrib = StressMath.finite((normalized.digitalAssets / 100.0) * digitalProxyRet)
-        let totalImpact = StressMath.finite(eqContrib + cmdContrib + trsContrib + digContrib)
+        let eqContrib = (normalized.equitiesTech / 100.0) * equitiesProxyRet
+        let cmdContrib = (normalized.goldCommodities / 100.0) * commoditiesProxyRet
+        let trsContrib = (normalized.treasuriesCash / 100.0) * treasuriesCashProxyRet
+        let digContrib = (normalized.digitalAssets / 100.0) * digitalProxyRet
 
         return EducationalMixSensitivityResult(
             normalizedMix: normalized,
-            totalImpactPercent: totalImpact,
+            totalImpactPercent: eqContrib + cmdContrib + trsContrib + digContrib,
             equitiesContribution: eqContrib,
             commoditiesContribution: cmdContrib,
             treasuriesContribution: trsContrib,
@@ -2469,16 +2362,11 @@ public enum StressEngine: Sendable {
         }
         guard hhi.isFinite else { return 0 }
         let normalizedIndex = (1.0 - hhi) / 0.75
-        let clamped = StressMath.clamp(normalizedIndex * 100.0, min: 0.0, max: 100.0)
-        return MacroFormatting.safeInt(clamped, min: 0, max: 100, fallback: 0)
+        let clamped = min(max(normalizedIndex * 100.0, 0.0), 100.0)
+        return min(max(Int(clamped.rounded()), 0), 100)
     }
 
     private static func dampReturnPercent(_ rawPercent: Double) -> Double {
-        guard rawPercent.isFinite else {
-            if rawPercent == .infinity { return 90.0 }
-            if rawPercent == -.infinity { return -65.0 }
-            return 0.0
-        }
         if rawPercent >= 0 {
             return 90.0 * tanh(rawPercent / 90.0)
         } else {

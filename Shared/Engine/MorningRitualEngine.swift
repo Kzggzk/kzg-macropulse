@@ -526,7 +526,9 @@ public enum MorningRitualEngine: Sendable {
     }
 
     private static func clampedInt(_ value: Double, min lower: Int, max upper: Int) -> Int {
-        MacroFormatting.safeInt(value, min: lower, max: upper, fallback: lower)
+        guard value.isFinite else { return lower }
+        let rounded = Int(value.rounded())
+        return Swift.min(Swift.max(rounded, lower), upper)
     }
 
     private static func assetDeltaChip(asset: MacroAssetID, snapshot: MarketSnapshot) -> String {

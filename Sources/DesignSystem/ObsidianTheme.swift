@@ -156,7 +156,7 @@ public enum ObsidianTheme: Sendable {
     }
 
     public static func deltaColor(_ delta: Double) -> Color {
-        guard delta.isFinite, abs(delta) >= 0.0005 else {
+        if abs(delta) < 0.0005 {
             return textSecondary
         }
         return delta > 0 ? emerald : crimson
@@ -177,9 +177,6 @@ public enum ObsidianTheme: Sendable {
 
     /// Adaptive correlation cell wash calibrated for crisp tabular legibility in both Obsidian Dark and Museum Ivory Light.
     public static func correlationCellColor(_ r: Double) -> Color {
-        guard r.isFinite else {
-            return anodizedSlate
-        }
         let clamped = min(max(r, -1.0), 1.0)
         if abs(clamped) < 0.08 {
             return anodizedSlate
@@ -205,9 +202,6 @@ public enum ObsidianTheme: Sendable {
 
     /// Refined translucent wash capped strictly in 14–26% opacity across both themes (never garish neon blocks).
     public static func heatmapTileFill(changePercent: Double, isTightening: Bool = false) -> Color {
-        guard changePercent.isFinite else {
-            return milledGraphite
-        }
         let mag = min(abs(changePercent), 10.0) / 10.0
         if abs(changePercent) < 0.05 {
             return milledGraphite
@@ -220,9 +214,6 @@ public enum ObsidianTheme: Sendable {
     }
 
     public static func heatmapTileBorder(changePercent: Double, isTightening: Bool = false) -> Color {
-        guard changePercent.isFinite else {
-            return hairline
-        }
         let mag = min(abs(changePercent), 10.0) / 10.0
         if abs(changePercent) < 0.05 {
             return hairline
@@ -434,7 +425,7 @@ public struct KZGMonographSeal: View {
                         .minimumScaleFactor(0.85)
                 }
 
-                Text(isChinese ? "独立宏观量化研究 · 瑞士精工版式" : "SWISS MONOGRAPH TELEMETRY · EDITION 1.07")
+                Text(isChinese ? "独立宏观量化研究 · 瑞士精工版式" : "SWISS MONOGRAPH TELEMETRY · EDITION 1.06")
                     .font(.system(size: 7.5, weight: .medium, design: .monospaced))
                     .tracking(isChinese ? 0.3 : 0.7)
                     .foregroundStyle(secondaryInk)
@@ -588,7 +579,7 @@ public enum PosterTheme: String, CaseIterable, Identifiable, Codable, Hashable, 
     public var swatchAccent: Color { brandAccent }
 
     public func deltaColor(_ delta: Double) -> Color {
-        guard delta.isFinite, abs(delta) >= 0.0005 else { return secondaryInk }
+        if abs(delta) < 0.0005 { return secondaryInk }
         return delta > 0 ? positiveInk : negativeInk
     }
 
@@ -630,8 +621,7 @@ public extension Color {
         let red = Double((hex >> 16) & 0xFF) / 255.0
         let green = Double((hex >> 8) & 0xFF) / 255.0
         let blue = Double(hex & 0xFF) / 255.0
-        let safeAlpha = alpha.isFinite ? min(max(alpha, 0.0), 1.0) : 1.0
-        self.init(.sRGB, red: red, green: green, blue: blue, opacity: safeAlpha)
+        self.init(.sRGB, red: red, green: green, blue: blue, opacity: alpha)
     }
 }
 

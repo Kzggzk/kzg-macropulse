@@ -144,7 +144,7 @@ public struct YieldCurveSheet: View {
     // MARK: - 4-Tenor Swift Chart Card
 
     private func curveChartCard(curve: YieldCurveSnapshot) -> some View {
-        let points = curve.points.filter { $0.currentYield.isFinite && $0.prior30DYield.isFinite }
+        let points = curve.points
         let inspected = points.first { $0.label == selectedTenorLabel }
         let tenorOrder = points.map(\.label)
         let domain = curveYDomain(for: points)
@@ -556,7 +556,9 @@ public struct YieldCurveSheet: View {
 
         return Button {
             HapticsManager.shared.playSelection()
-            onSelectAsset(point.asset)
+            let handler = onSelectAsset
+            dismiss()
+            handler(point.asset)
         } label: {
             HStack(spacing: 12) {
                 // Tenor pill medallion
@@ -693,16 +695,10 @@ public struct YieldCurveSheet: View {
         guard let minV = values.min(), let maxV = values.max() else {
             return 0.0...6.0
         }
-        let rawSpan = maxV - minV
-        let span = rawSpan.isFinite ? max(rawSpan, 0.30) : 0.30
+        let span = max(maxV - minV, 0.30)
         let lowerPad = max(0.28, span * 0.32)
         let upperPad = max(0.28, span * 0.38)
-        let lower = minV - lowerPad
-        let upper = maxV + upperPad
-        guard lower.isFinite && upper.isFinite && lower < upper else {
-            return 0.0...6.0
-        }
-        return lower...upper
+        return (minV - lowerPad)...(maxV + upperPad)
     }
 
     private func formatYield(_ value: Double) -> String {

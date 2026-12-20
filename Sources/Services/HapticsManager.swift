@@ -31,48 +31,10 @@ public final class HapticsManager {
         let enabled = SnapshotStore.loadHapticsEnabled()
         self.isEnabled = enabled
         self.supportsCoreHaptics = CHHapticEngine.capabilitiesForHardware().supportsHaptics
-        if enabled && UIApplication.shared.applicationState != .background {
-            prepareFallbackGenerators()
+        prepareFallbackGenerators()
+        if enabled && supportsCoreHaptics {
+            prepareEngineIfNeeded()
         }
-    }
-
-    private var canRunCoreHaptics: Bool {
-        isEnabled
-            && supportsCoreHaptics
-            && UIApplication.shared.applicationState != .background
-            && !ProcessInfo.processInfo.isLowPowerModeEnabled
-    }
-
-    nonisolated private static func makeStoppedHandler(
-        for manager: HapticsManager
-    ) -> CHHapticEngine.StoppedHandler {
-        { [weak manager] _ in
-            guard let manager else { return }
-            Task { @MainActor [weak manager] in
-                manager?.handleEngineStopped()
-            }
-        }
-    }
-
-    nonisolated private static func makeResetHandler(
-        for manager: HapticsManager
-    ) -> CHHapticEngine.ResetHandler {
-        { [weak manager] in
-            guard let manager else { return }
-            Task { @MainActor [weak manager] in
-                manager?.handleEngineReset()
-            }
-        }
-    }
-
-    private func handleEngineStopped() {
-        isEngineRunning = false
-    }
-
-    private func handleEngineReset() {
-        isEngineRunning = false
-        guard canRunCoreHaptics else { return }
-        restartEngine()
     }
 
     private func prepareFallbackGenerators() {
@@ -83,7 +45,7 @@ public final class HapticsManager {
     }
 
     private func prepareEngineIfNeeded() {
-        guard canRunCoreHaptics else { return }
+        guard isEnabled, supportsCoreHaptics else { return }
         if engine != nil {
             if !isEngineRunning {
                 restartEngine()
@@ -96,8 +58,17 @@ public final class HapticsManager {
             hapticEngine.playsHapticsOnly = true
             hapticEngine.isAutoShutdownEnabled = true
 
-            hapticEngine.stoppedHandler = Self.makeStoppedHandler(for: self)
-            hapticEngine.resetHandler = Self.makeResetHandler(for: self)
+            hapticEngine.stoppedHandler = { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.isEngineRunning = false
+                }
+            }
+            hapticEngine.resetHandler = { [weak self] in
+                Task { @MainActor [weak self] in
+                    self?.isEngineRunning = false
+                    self?.restartEngine()
+                }
+            }
 
             try hapticEngine.start()
             self.engine = hapticEngine
@@ -109,7 +80,7 @@ public final class HapticsManager {
     }
 
     private func restartEngine() {
-        guard canRunCoreHaptics else { return }
+        guard isEnabled, supportsCoreHaptics else { return }
         guard let engine else {
             prepareEngineIfNeeded()
             return
@@ -132,9 +103,9 @@ public final class HapticsManager {
 
     /// Warms up haptic engine cleanly when the app returns to foreground.
     public func warmUpIfSupported() {
-        guard isEnabled, UIApplication.shared.applicationState != .background else { return }
+        guard isEnabled else { return }
         prepareFallbackGenerators()
-        if canRunCoreHaptics {
+        if supportsCoreHaptics && !ProcessInfo.processInfo.isLowPowerModeEnabled {
             prepareEngineIfNeeded()
         }
     }
@@ -146,13 +117,11 @@ public final class HapticsManager {
         guard now - lastDetentTime >= 0.032 else { return }
         lastDetentTime = now
 
-        let safeIntensity: Float = intensity.isFinite ? intensity : 0.55
-        let safeSharpness: Float = sharpness.isFinite ? sharpness : 0.78
-        if canRunCoreHaptics,
-           playTransientCoreHaptic(intensity: safeIntensity, sharpness: safeSharpness) {
+        if !ProcessInfo.processInfo.isLowPowerModeEnabled,
+           playTransientCoreHaptic(intensity: intensity, sharpness: sharpness) {
             return
         }
-        lightImpact.impactOccurred(intensity: CGFloat(min(max(safeIntensity, 0.2), 1.0)))
+        lightImpact.impactOccurred(intensity: CGFloat(min(max(intensity, 0.2), 1.0)))
         lightImpact.prepare()
     }
 
@@ -162,7 +131,7 @@ public final class HapticsManager {
         let now = ProcessInfo.processInfo.systemUptime
         lastDetentTime = now
 
-        if canRunCoreHaptics,
+        if !ProcessInfo.processInfo.isLowPowerModeEnabled,
            playTransientCoreHaptic(intensity: 0.86, sharpness: 0.94) {
             return
         }
@@ -177,7 +146,7 @@ public final class HapticsManager {
         guard now - lastScrubTime >= 0.025 else { return }
         lastScrubTime = now
 
-        if canRunCoreHaptics,
+        if !ProcessInfo.processInfo.isLowPowerModeEnabled,
            playTransientCoreHaptic(intensity: 0.42, sharpness: 0.90) {
             return
         }
@@ -188,14 +157,11 @@ public final class HapticsManager {
     /// Dual-pulse crisp snap when triggering a Stress Lab scenario preset.
     public func playPresetSnap() {
         guard isEnabled else { return }
-        if canRunCoreHaptics {
+        if supportsCoreHaptics && !ProcessInfo.processInfo.isLowPowerModeEnabled {
             prepareEngineIfNeeded()
             if let engine {
                 do {
-                    if !isEngineRunning {
-                        try engine.start()
-                        isEngineRunning = true
-                    }
+                    try engine.start()
                     let first = CHHapticEvent(
                         eventType: .hapticTransient,
                         parameters: [
@@ -229,7 +195,9 @@ public final class HapticsManager {
     /// Crisp 3-tap escalating tactile chime for Morning Ritual check-in & correct Quiz answers.
     public func playCelebrationChime() {
         guard isEnabled else { return }
-        if canRunCoreHaptics {
+        if supportsCoreHaptics,
+           !ProcessInfo.processInfo.isLowPowerModeEnabled,
+           UIApplication.shared.applicationState != .background {
             prepareEngineIfNeeded()
             if let engine {
                 do {
@@ -289,7 +257,12 @@ public final class HapticsManager {
     }
 
     private func playTransientCoreHaptic(intensity: Float, sharpness: Float) -> Bool {
-        guard canRunCoreHaptics else { return false }
+        guard isEnabled,
+              supportsCoreHaptics,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled,
+              UIApplication.shared.applicationState != .background else {
+            return false
+        }
         prepareEngineIfNeeded()
         guard let engine else { return false }
 
@@ -298,10 +271,8 @@ public final class HapticsManager {
                 try engine.start()
                 isEngineRunning = true
             }
-            let safeIntensity: Float = intensity.isFinite ? intensity : 0.55
-            let safeSharpness: Float = sharpness.isFinite ? sharpness : 0.75
-            let clampedIntensity = min(max(safeIntensity, 0.05), 1.0)
-            let clampedSharpness = min(max(safeSharpness, 0.05), 1.0)
+            let clampedIntensity = min(max(intensity, 0.05), 1.0)
+            let clampedSharpness = min(max(sharpness, 0.05), 1.0)
             let event = CHHapticEvent(
                 eventType: .hapticTransient,
                 parameters: [

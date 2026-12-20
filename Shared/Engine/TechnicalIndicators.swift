@@ -20,23 +20,21 @@ public enum TechnicalIndicators: Sendable {
         points: [PricePoint],
         period: Int = 20
     ) -> [PricePoint] {
-        let validPoints = points.filter { $0.close.isFinite && $0.timestamp.isFinite }
-        guard validPoints.count >= 2 else { return [] }
+        guard points.count >= 2 else { return [] }
         let safePeriod = max(2, period)
         let alpha = 2.0 / Double(safePeriod + 1)
 
         var result: [PricePoint] = []
-        result.reserveCapacity(validPoints.count)
+        result.reserveCapacity(points.count)
 
-        var ema = validPoints[0].close
-        result.append(PricePoint(timestamp: validPoints[0].timestamp, close: ema))
+        var ema = points[0].close
+        result.append(PricePoint(timestamp: points[0].timestamp, close: ema))
 
-        for index in 1..<validPoints.count {
-            let close = validPoints[index].close
-            let nextEma = (close * alpha) + (ema * (1.0 - alpha))
-            guard nextEma.isFinite else { continue }
-            ema = nextEma
-            result.append(PricePoint(timestamp: validPoints[index].timestamp, close: ema))
+        for index in 1..<points.count {
+            let close = points[index].close
+            guard close.isFinite else { continue }
+            ema = (close * alpha) + (ema * (1.0 - alpha))
+            result.append(PricePoint(timestamp: points[index].timestamp, close: ema))
         }
         return result
     }
@@ -46,12 +44,10 @@ public enum TechnicalIndicators: Sendable {
         points: [PricePoint],
         targetClose: Double? = nil
     ) -> Double {
-        guard let first = points.first?.close, first.isFinite, first > 0 else { return 0.0 }
-        let last = targetClose ?? points.last?.close ?? first
-        guard last.isFinite else { return 0.0 }
-        let pct = ((last - first) / first) * 100.0
-        guard pct.isFinite else { return 0.0 }
-        return pct
+        guard let first = points.first?.close, first > 0 else { return 0.0 }
+        let end = targetClose ?? points.last?.close ?? first
+        guard end.isFinite else { return 0.0 }
+        return ((end - first) / first) * 100.0
     }
 
     /// Computes Wilder-smoothed Relative Strength Index (0...100, default 14-period).

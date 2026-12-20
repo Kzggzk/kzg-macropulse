@@ -11,7 +11,6 @@ public struct AssetDetailSheet: View {
 
     @State private var selectedTimeframe: ChartTimeframe = .oneMonth
     @State private var loadedHistory: [PricePoint] = []
-    @State private var loadedHistoryAsset: MacroAssetID? = nil
     @State private var isSeriesLive: Bool = false
     @State private var isLoadingSeries: Bool = false
     @State private var showEMA: Bool = true
@@ -49,13 +48,10 @@ public struct AssetDetailSheet: View {
     }
 
     private var activeHistory: [PricePoint] {
-        let rawHistory: [PricePoint]
-        if loadedHistoryAsset == asset && loadedHistory.count >= 2 {
-            rawHistory = loadedHistory
-        } else {
-            rawHistory = quote.history
+        if loadedHistory.count >= 2 {
+            return loadedHistory
         }
-        return rawHistory.filter { $0.close.isFinite && $0.timestamp.isFinite }
+        return quote.history
     }
 
     private var baseEmaSeries: [PricePoint] {
@@ -119,7 +115,7 @@ public struct AssetDetailSheet: View {
     }
 
     private var activeReturnPercent: Double {
-        if selectedTimeframe == .oneMonth && (loadedHistoryAsset != asset || loadedHistory.isEmpty) {
+        if selectedTimeframe == .oneMonth && loadedHistory.isEmpty {
             return quote.change30DPercent
         }
         return TechnicalIndicators.returnFromStartPercent(points: activeHistory)
@@ -343,8 +339,7 @@ public struct AssetDetailSheet: View {
             baseValues.append(contentsOf: [chartValue(for: sr.low), chartValue(for: sr.high)])
         }
         let finiteValues = baseValues.filter(\.isFinite)
-        let rawFallback = isReturnMode ? 0.0 : chartValue(for: quote.price)
-        let fallback = rawFallback.isFinite ? rawFallback : 0.0
+        let fallback = isReturnMode ? 0.0 : chartValue(for: quote.price)
         let minV = finiteValues.min() ?? fallback
         let maxV = finiteValues.max() ?? fallback
         let minSpan: Double
@@ -354,12 +349,7 @@ public struct AssetDetailSheet: View {
             minSpan = max(abs(fallback) * 0.01, 0.01)
         }
         let span = max(maxV - minV, minSpan)
-        let lower = minV - span * 0.18
-        let upper = maxV + span * 0.18
-        if lower.isFinite && upper.isFinite && lower < upper {
-            return lower...upper
-        }
-        return (fallback - 1.0)...(fallback + 1.0)
+        return (minV - span * 0.18)...(maxV + span * 0.18)
     }
 
     private var loadTaskID: String {
@@ -441,7 +431,6 @@ public struct AssetDetailSheet: View {
                     selectedDate = nil
                     lastSnappedTimestamp = nil
                     loadedHistory = []
-                    loadedHistoryAsset = nil
                     draftNote = viewModel.note(for: newAsset)
                     showNoteSavedToast = false
                     noteSavedNonce = 0
@@ -503,22 +492,19 @@ public struct AssetDetailSheet: View {
     }
 
     private func fetchSelectedTimeframe() async {
-        let targetAsset = asset
         selectedDate = nil
         lastSnappedTimestamp = nil
         if selectedTimeframe == .oneMonth && quote.history.count >= 5 {
             loadedHistory = quote.history
-            loadedHistoryAsset = targetAsset
             isSeriesLive = quote.source.isLive
             isLoadingSeries = false
             return
         }
         isLoadingSeries = true
-        let result = await viewModel.loadTimeframeHistory(for: targetAsset, timeframe: selectedTimeframe)
-        guard !Task.isCancelled, targetAsset == asset else { return }
+        let result = await viewModel.loadTimeframeHistory(for: asset, timeframe: selectedTimeframe)
+        guard !Task.isCancelled else { return }
         withAnimation(.easeInOut(duration: 0.22)) {
             loadedHistory = result.points
-            loadedHistoryAsset = targetAsset
             isSeriesLive = result.isLive
             isLoadingSeries = false
         }
@@ -530,8 +516,6 @@ public struct AssetDetailSheet: View {
         let depth = viewModel.assetNavigationStack.count
         return HStack(spacing: 8) {
             Button {
-                selectedDate = nil
-                lastSnappedTimestamp = nil
                 viewModel.popPeerAsset()
             } label: {
                 HStack(spacing: 5.5) {
@@ -820,8 +804,6 @@ public struct AssetDetailSheet: View {
             ForEach(DisplayCurrency.allCases) { curr in
                 let isSelected = viewModel.preferredCurrency == curr
                 Button {
-                    selectedDate = nil
-                    lastSnappedTimestamp = nil
                     viewModel.selectPreferredCurrency(curr)
                 } label: {
                     Text(curr.code)
@@ -834,10 +816,6 @@ public struct AssetDetailSheet: View {
                             Capsule(style: .continuous)
                                 .fill(isSelected ? ObsidianTheme.champagne : Color.clear)
                         )
-                        .transaction {
-                            $0.animation = nil
-                            $0.disablesAnimations = true
-                        }
                 }
                 .buttonStyle(NoDimPillButtonStyle())
                 .accessibilityLabel(curr.label(isChinese: l10n.isChinese))
@@ -851,10 +829,7 @@ public struct AssetDetailSheet: View {
             Capsule(style: .continuous)
                 .strokeBorder(ObsidianTheme.hairline, lineWidth: 0.5)
         )
-        .transaction {
-            $0.animation = nil
-            $0.disablesAnimations = true
-        }
+        .transaction { $0.animation = nil }
     }
 
     // MARK: - Multi-Timeframe Interactive Chart + 20D EMA + ±1σ Volatility Envelope
@@ -865,8 +840,6 @@ public struct AssetDetailSheet: View {
                 let isSelected = selectedTimeframe == tf
                 Button {
                     guard selectedTimeframe != tf else { return }
-                    selectedDate = nil
-                    lastSnappedTimestamp = nil
                     HapticsManager.shared.playSelection()
                     selectedTimeframe = tf
                 } label: {
@@ -1018,8 +991,6 @@ public struct AssetDetailSheet: View {
         let returnLabel = asset.unit == .percent ? "bp" : "%"
 
         return Button {
-            selectedDate = nil
-            lastSnappedTimestamp = nil
             HapticsManager.shared.playSelection()
             isReturnMode.toggle()
         } label: {
@@ -1224,7 +1195,6 @@ public struct AssetDetailSheet: View {
             .transaction { $0.animation = nil }
 
             if activeHistory.count >= 2 {
-                let bands = showVolatilityBand ? volatilityBandSeries : []
                 Chart {
                     if isReturnMode {
                         RuleMark(y: .value("Baseline", 0.0))
@@ -1232,8 +1202,8 @@ public struct AssetDetailSheet: View {
                             .foregroundStyle(ObsidianTheme.hairlineStrong)
                     }
 
-                    if bands.count >= 2 {
-                        ForEach(bands) { band in
+                    if showVolatilityBand && volatilityBandSeries.count >= 2 {
+                        ForEach(volatilityBandSeries) { band in
                             let lowerY = chartValue(for: band.lower)
                             let upperY = chartValue(for: band.upper)
                             AreaMark(
@@ -1462,7 +1432,7 @@ public struct AssetDetailSheet: View {
                     .padding(.vertical, 2)
                 chartTelemetryCell(
                     label: l10n.rangePercentileLabel,
-                    value: "\(MacroFormatting.safeInt(quote.rangePosition30D * 100.0, min: 0, max: 100))%",
+                    value: "\(Int((quote.rangePosition30D * 100.0).rounded()))%",
                     color: ObsidianTheme.textPrimary
                 )
             }
@@ -1518,7 +1488,7 @@ public struct AssetDetailSheet: View {
     // MARK: - Machined 30-Day Trading Range Bar (Monochrome Champagne Language)
 
     private var thirtyDayRangeCard: some View {
-        let pctPos = MacroFormatting.safeInt(quote.rangePosition30D * 100.0, min: 0, max: 100)
+        let pctPos = Int((quote.rangePosition30D * 100.0).rounded())
 
         return VStack(alignment: .leading, spacing: 11) {
             HStack {
@@ -1534,13 +1504,9 @@ public struct AssetDetailSheet: View {
             }
 
             GeometryReader { geo in
-                let rawWidth = geo.size.width.isFinite ? geo.size.width : 11
-                let width = max(rawWidth, 11)
-                let rawPos = quote.rangePosition30D.isFinite ? quote.rangePosition30D : 0.0
-                let clampedPos = CGFloat(min(max(rawPos, 0.0), 1.0))
+                let width = max(geo.size.width, 10)
+                let clampedPos = min(max(CGFloat(quote.rangePosition30D), 0.0), 1.0)
                 let markerX = width * clampedPos
-                let fillWidth = max(markerX, 3)
-                let dotOffsetX = min(max(markerX - 5.5, 0), max(width - 11, 0))
                 ZStack(alignment: .leading) {
                     Capsule(style: .continuous)
                         .fill(ObsidianTheme.anodizedSlate)
@@ -1554,13 +1520,13 @@ public struct AssetDetailSheet: View {
                                 endPoint: .trailing
                             )
                         )
-                        .frame(width: fillWidth.isFinite ? fillWidth : 3, height: 3)
+                        .frame(width: max(markerX, 3), height: 3)
 
                     Circle()
                         .fill(ObsidianTheme.textPrimary)
                         .frame(width: 11, height: 11)
                         .overlay(Circle().strokeBorder(ObsidianTheme.champagne, lineWidth: 1.5))
-                        .offset(x: dotOffsetX.isFinite ? dotOffsetX : 0)
+                        .offset(x: min(max(markerX - 5.5, 0), width - 11))
                 }
             }
             .frame(height: 14)
@@ -2216,8 +2182,7 @@ public struct AssetDetailSheet: View {
 
     private var macroSensitivityCard: some View {
         let sensitivities = StressEngine.singleFactorSensitivity(for: asset)
-        let finiteMoves = sensitivities.map { abs($0.estimatedMovePercent) }.filter(\.isFinite)
-        let maxAbs = max(finiteMoves.max() ?? 1.0, 1.0)
+        let maxAbs = max(sensitivities.map { abs($0.estimatedMovePercent) }.max() ?? 1.0, 1.0)
         let titleQuestion = l10n.isChinese
             ? "什么驱动 \(asset.shortTicker)？"
             : "What Moves \(asset.shortTicker)?"
@@ -2268,11 +2233,9 @@ public struct AssetDetailSheet: View {
     }
 
     private func macroSensitivityRow(item: MacroFactorSensitivity, maxAbs: Double) -> some View {
-        let move = item.estimatedMovePercent.isFinite ? item.estimatedMovePercent : 0.0
-        let safeMaxAbs = (maxAbs.isFinite && maxAbs > 1e-6) ? maxAbs : 1.0
+        let move = item.estimatedMovePercent
         let barColor = ObsidianTheme.deltaColor(move)
-        let rawFrac = abs(move) / safeMaxAbs
-        let frac = rawFrac.isFinite ? min(max(rawFrac, 0.05), 1.0) : 0.05
+        let frac = min(max(abs(move) / maxAbs, 0.05), 1.0)
         let factorTitle = l10n.isChinese ? item.factorZH : item.factorEN
 
         return Button {
@@ -2317,13 +2280,10 @@ public struct AssetDetailSheet: View {
                 }
 
                 GeometryReader { geo in
-                    let rawW = geo.size.width.isFinite ? geo.size.width : 20
-                    let totalW = max(rawW, 20)
+                    let totalW = max(geo.size.width, 20)
                     let halfW = totalW * 0.5
-                    let rawBarW = max(halfW * CGFloat(frac), 3)
-                    let barW = rawBarW.isFinite ? rawBarW : 3
-                    let rawOffsetX = move >= 0 ? halfW : (halfW - barW)
-                    let offsetX = rawOffsetX.isFinite ? rawOffsetX : halfW
+                    let barW = max(halfW * CGFloat(frac), 3)
+                    let offsetX = move >= 0 ? halfW : (halfW - barW)
 
                     ZStack(alignment: .leading) {
                         Capsule(style: .continuous)
@@ -2412,8 +2372,6 @@ public struct AssetDetailSheet: View {
         let corrText = String(format: "r %+.2f", correlation)
 
         return Button {
-            selectedDate = nil
-            lastSnappedTimestamp = nil
             viewModel.drillIntoPeerAsset(peer)
         } label: {
             VStack(alignment: .leading, spacing: 7) {

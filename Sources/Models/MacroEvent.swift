@@ -83,14 +83,7 @@ private final class CalendarDateFormatterCache: @unchecked Sendable {
         defer { lock.unlock() }
 
         let key = "\(tz.rawValue)_\(isChinese ? "zh" : "en")"
-        let resolvedTZ: TimeZone
-        if tz == .local {
-            let liveIdentifier = TimeZone.autoupdatingCurrent.identifier
-            resolvedTZ = TimeZone(identifier: liveIdentifier) ?? TimeZone.autoupdatingCurrent
-        } else {
-            resolvedTZ = tz.timeZone
-        }
-
+        let resolvedTZ = tz.timeZone
         let formatter: DateFormatter
         if let cached = formatters[key] {
             formatter = cached
@@ -105,7 +98,7 @@ private final class CalendarDateFormatterCache: @unchecked Sendable {
             formatters[key] = created
             formatter = created
         }
-        if tz == .local, formatter.timeZone?.identifier != resolvedTZ.identifier {
+        if tz == .local {
             var gregorian = Calendar(identifier: .gregorian)
             gregorian.timeZone = resolvedTZ
             formatter.calendar = gregorian
@@ -126,7 +119,7 @@ public struct EventVolatilityBar: Codable, Identifiable, Hashable, Sendable {
         self.id = id
         self.asset = asset
         self.moveLabel = moveLabel
-        self.intensity = intensity.isFinite ? min(max(intensity, 0.08), 1.0) : 0.08
+        self.intensity = min(max(intensity, 0.08), 1.0)
     }
 }
 

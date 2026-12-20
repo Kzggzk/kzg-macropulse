@@ -170,12 +170,12 @@ public enum RegimeAttributionEngine: Sendable {
         let nikkei = priceAndChanges(for: .nikkei, in: map)
 
         // 1. Liquidity attribution (exact 1:1 decomposition of RegimeEngine.evaluateCore rawLiquidity - 52.0)
-        let yieldLevelTerm = finite((4.25 - tnx.price) * 11.5)
+        let yieldLevelTerm = (4.25 - tnx.price) * 11.5
         let yieldTrendTerm = clamp(-tnx.change30D * 0.90, min: -10.0, max: 10.0)
-        let dxyLevelTerm = finite((102.0 - dxy.price) * 1.95)
+        let dxyLevelTerm = (102.0 - dxy.price) * 1.95
         let dxyTrendTerm = clamp(-dxy.change30D * 1.35, min: -8.5, max: 8.5)
         let btcLiquidityTerm = clamp(btc.change30D * 0.28, min: -11.0, max: 11.0)
-        let vixDragTerm = finite(-max(0.0, vix.price - 16.0) * 0.95)
+        let vixDragTerm = -max(0.0, vix.price - 16.0) * 0.95
         let goldReserveTerm = clamp(gold.change30D * 0.25, min: -5.0, max: 7.0)
         let hygLiquidityTerm = clamp(hyg.change30D * 1.15, min: -7.0, max: 7.0)
         let usdjpyCarryTerm = clamp(
@@ -195,7 +195,7 @@ public enum RegimeAttributionEngine: Sendable {
                 labelEN: "US 10Y Yield",
                 labelZH: "10年美债利率",
                 observedTag: String(format: "%.2f%%", tnx.price),
-                pointsDelta: finite(yieldLevelTerm + yieldTrendTerm)
+                pointsDelta: yieldLevelTerm + yieldTrendTerm
             ),
             RegimeFactorContribution(
                 id: "liq_dxy",
@@ -204,7 +204,7 @@ public enum RegimeAttributionEngine: Sendable {
                 labelEN: "US Dollar (DXY)",
                 labelZH: "美元指数 DXY",
                 observedTag: String(format: "%.1f", dxy.price),
-                pointsDelta: finite(dxyLevelTerm + dxyTrendTerm)
+                pointsDelta: dxyLevelTerm + dxyTrendTerm
             ),
             RegimeFactorContribution(
                 id: "liq_btc",
@@ -282,19 +282,16 @@ public enum RegimeAttributionEngine: Sendable {
 
         // 2. Growth attribution (exact 1:1 decomposition of RegimeEngine.evaluateCore rawGrowth)
         let semiLeadership = clamp((sox.change30D - spx.change30D) * 1.0, min: -14.0, max: 14.0)
-        let oilGrowthTax = finite(
-            wti.price > 92.0
-                ? -(wti.price - 92.0) * 1.4
-                : (wti.price < 62.0 ? -(62.0 - wti.price) * 0.8 : 2.5)
-        )
-        let volContractionDrag = finite(-max(0.0, vix.price - 21.0) * 2.4)
+        let oilGrowthTax = wti.price > 92.0
+            ? -(wti.price - 92.0) * 1.4
+            : (wti.price < 62.0 ? -(62.0 - wti.price) * 0.8 : 2.5)
+        let volContractionDrag = -max(0.0, vix.price - 21.0) * 2.4
         let copperGrowthTerm = clamp(copper.change30D * 0.60 + copper.change1D * 0.45, min: -10.0, max: 10.0)
         let curveSlopeBps = (tnx.price - us3m.price) * 100.0
         let curveSlopeGrowthTerm = curveSlopeBps < 0.0
             ? clamp(curveSlopeBps * 0.07, min: -8.0, max: 0.0)
             : clamp(curveSlopeBps * 0.035, min: 0.0, max: 5.0)
-        let finiteCurveSlopeBps = finite(curveSlopeBps)
-        let normalizedSlope = abs(finiteCurveSlopeBps) < 0.5 ? 0.0 : finiteCurveSlopeBps
+        let normalizedSlope = abs(curveSlopeBps) < 0.5 ? 0.0 : curveSlopeBps
         let rutGrowthTerm = clamp(rut.change30D * 0.70 + rut.change1D * 0.55, min: -9.0, max: 9.0)
         let nikkeiGrowthTerm = clamp(nikkei.change30D * 0.45, min: -6.0, max: 6.0)
 
@@ -306,7 +303,7 @@ public enum RegimeAttributionEngine: Sendable {
                 labelEN: "S&P 500 Breadth",
                 labelZH: "标普500 动能",
                 observedTag: MacroFormatting.signedPercent(spx.change30D, decimals: 1),
-                pointsDelta: finite(spx.change30D * 2.8 + spx.change1D * 4.0)
+                pointsDelta: spx.change30D * 2.8 + spx.change1D * 4.0
             ),
             RegimeFactorContribution(
                 id: "gro_sox",
@@ -315,7 +312,7 @@ public enum RegimeAttributionEngine: Sendable {
                 labelEN: "PHLX Semis Cycle",
                 labelZH: "费城半导体周期",
                 observedTag: MacroFormatting.signedPercent(sox.change30D, decimals: 1),
-                pointsDelta: finite(sox.change30D * 1.8 + sox.change1D * 2.8 + semiLeadership)
+                pointsDelta: sox.change30D * 1.8 + sox.change1D * 2.8 + semiLeadership
             ),
             RegimeFactorContribution(
                 id: "gro_ndx",
@@ -324,7 +321,7 @@ public enum RegimeAttributionEngine: Sendable {
                 labelEN: "Nasdaq 100 Growth",
                 labelZH: "纳斯达克100 成长",
                 observedTag: MacroFormatting.signedPercent(ndx.change30D, decimals: 1),
-                pointsDelta: finite(ndx.change30D * 2.2 + ndx.change1D * 2.2)
+                pointsDelta: ndx.change30D * 2.2 + ndx.change1D * 2.2
             ),
             RegimeFactorContribution(
                 id: "gro_hstech",
@@ -333,7 +330,7 @@ public enum RegimeAttributionEngine: Sendable {
                 labelEN: "HK Tech Pulse",
                 labelZH: "恒生科技脉冲",
                 observedTag: MacroFormatting.signedPercent(hstech.change30D, decimals: 1),
-                pointsDelta: finite(hstech.change30D * 0.85)
+                pointsDelta: hstech.change30D * 0.85
             ),
             RegimeFactorContribution(
                 id: "gro_wti",
@@ -543,8 +540,6 @@ public enum RegimeAttributionEngine: Sendable {
         vix: Metrics,
         wti: Metrics
     ) -> [RegimeFlipTrigger] {
-        let safeLiquidityScore = clamp(assessment.liquidityScore, min: 0.0, max: 100.0)
-        let safeGrowthScore = clamp(assessment.growthScore, min: -100.0, max: 100.0)
         let candidates = MacroRegime.allCases.filter { $0 != assessment.regime }
 
         let built: [(distance: Double, trigger: RegimeFlipTrigger)] = candidates.map { target in
@@ -553,13 +548,13 @@ public enum RegimeAttributionEngine: Sendable {
 
             let liquidityGap: Double
             if needsEasyLiquidity {
-                liquidityGap = safeLiquidityScore < 50.0
-                    ? (50.0 - safeLiquidityScore)
+                liquidityGap = assessment.liquidityScore < 50.0
+                    ? (50.0 - assessment.liquidityScore)
                     : 0.0
             } else {
-                if safeLiquidityScore > 50.0 {
-                    liquidityGap = 50.0 - safeLiquidityScore
-                } else if safeLiquidityScore == 50.0 {
+                if assessment.liquidityScore > 50.0 {
+                    liquidityGap = 50.0 - assessment.liquidityScore
+                } else if assessment.liquidityScore == 50.0 {
                     liquidityGap = -0.1
                 } else {
                     liquidityGap = 0.0
@@ -568,11 +563,11 @@ public enum RegimeAttributionEngine: Sendable {
 
             let growthGap: Double
             if needsPositiveGrowth {
-                growthGap = safeGrowthScore < 0.0 ? -safeGrowthScore : 0.0
+                growthGap = assessment.growthScore < 0.0 ? -assessment.growthScore : 0.0
             } else {
-                if safeGrowthScore > 0.0 {
-                    growthGap = -safeGrowthScore
-                } else if safeGrowthScore == 0.0 {
+                if assessment.growthScore > 0.0 {
+                    growthGap = -assessment.growthScore
+                } else if assessment.growthScore == 0.0 {
                     growthGap = -0.1
                 } else {
                     growthGap = 0.0
@@ -610,17 +605,14 @@ public enum RegimeAttributionEngine: Sendable {
                 suggestedDxyPct: shocks.dxyPct
             )
 
-            let rawDistance = hypot(liquidityGap / 50.0, growthGap / 100.0)
-            let distance = rawDistance.isFinite ? rawDistance : 0.0
+            let distance = hypot(liquidityGap / 50.0, growthGap / 100.0)
             return (distance, trigger)
         }
 
         return built
             .sorted { lhs, rhs in
-                let lhsDist = lhs.distance.isFinite ? lhs.distance : 0.0
-                let rhsDist = rhs.distance.isFinite ? rhs.distance : 0.0
-                if abs(lhsDist - rhsDist) > 1e-12 {
-                    return lhsDist < rhsDist
+                if abs(lhs.distance - rhs.distance) > 1e-12 {
+                    return lhs.distance < rhs.distance
                 }
                 return lhs.trigger.targetRegime.rawValue < rhs.trigger.targetRegime.rawValue
             }
@@ -632,8 +624,8 @@ public enum RegimeAttributionEngine: Sendable {
         liquidityGap: Double,
         growthGap: Double
     ) -> (rateBps: Double, oilPct: Double, vixPts: Double, dxyPct: Double) {
-        let lMag = clamp(abs(liquidityGap) / 50.0, min: 0.0, max: 1.0)
-        let gMag = clamp(abs(growthGap) / 100.0, min: 0.0, max: 1.0)
+        let lMag = min(abs(liquidityGap) / 50.0, 1.0)
+        let gMag = min(abs(growthGap) / 100.0, 1.0)
 
         switch target {
         case .expansion:
@@ -875,37 +867,26 @@ public enum RegimeAttributionEngine: Sendable {
         for asset: MacroAssetID,
         in map: [MacroAssetID: AssetQuote]
     ) -> Metrics {
-        let fallbackPrice = (asset.fallbackPrice.isFinite && asset.fallbackPrice > 0.0) ? asset.fallbackPrice : 1.0
         if let quote = map[asset] {
-            let safePrice = (quote.price.isFinite && quote.price > 0.0) ? quote.price : fallbackPrice
-            let safeC1 = quote.change1DPercent.isFinite ? quote.change1DPercent : 0.0
-            let safeC30 = quote.change30DPercent.isFinite ? quote.change30DPercent : 0.0
-            let safeBps1D = quote.change1DBps.isFinite ? quote.change1DBps : 0.0
             return Metrics(
-                price: safePrice,
-                change1D: safeC1,
-                change30D: safeC30,
-                bps1D: safeBps1D
+                price: quote.price,
+                change1D: quote.change1DPercent,
+                change30D: quote.change30DPercent,
+                bps1D: quote.change1DBps
             )
         }
-        let price = fallbackPrice
+        let price = asset.fallbackPrice
         let prev = asset.fallbackPreviousClose
-        let rawC1 = (prev.isFinite && prev > 0.0) ? ((price - prev) / prev) * 100.0 : 0.0
+        let c1 = prev > 0 ? ((price - prev) / prev) * 100.0 : 0.0
         let first = asset.fallback30DCloses.first ?? prev
-        let rawC30 = (first.isFinite && first > 0.0) ? ((price - first) / first) * 100.0 : 0.0
-        let rawBps1D = prev.isFinite ? (price - prev) * 100.0 : 0.0
-        return Metrics(
-            price: price,
-            change1D: rawC1.isFinite ? rawC1 : 0.0,
-            change30D: rawC30.isFinite ? rawC30 : 0.0,
-            bps1D: rawBps1D.isFinite ? rawBps1D : 0.0
-        )
+        let c30 = first > 0 ? ((price - first) / first) * 100.0 : 0.0
+        return Metrics(price: price, change1D: c1, change30D: c30, bps1D: (price - prev) * 100.0)
     }
 
     private static func sortByMagnitude(_ factors: [RegimeFactorContribution]) -> [RegimeFactorContribution] {
         factors.sorted { lhs, rhs in
-            let leftMag = lhs.pointsDelta.isFinite ? abs(lhs.pointsDelta) : 0.0
-            let rightMag = rhs.pointsDelta.isFinite ? abs(rhs.pointsDelta) : 0.0
+            let leftMag = abs(lhs.pointsDelta)
+            let rightMag = abs(rhs.pointsDelta)
             if abs(leftMag - rightMag) > 1e-12 {
                 return leftMag > rightMag
             }
@@ -913,25 +894,13 @@ public enum RegimeAttributionEngine: Sendable {
         }
     }
 
-    private static func finite(_ value: Double) -> Double {
-        value.isFinite ? value : 0.0
-    }
-
     private static func clamp(_ value: Double, min lower: Double, max upper: Double) -> Double {
-        guard value.isFinite else {
-            if value == .infinity { return upper }
-            if value == -.infinity { return lower }
-            return Swift.min(Swift.max(0.0, lower), upper)
-        }
-        return Swift.min(Swift.max(value, lower), upper)
+        Swift.min(Swift.max(value, lower), upper)
     }
 
     private static func snap(_ value: Double, step: Double, min lower: Double, max upper: Double) -> Double {
         let clamped = clamp(value, min: lower, max: upper)
-        guard step.isFinite && step > 0.0 else { return clamped }
         let snapped = (clamped / step).rounded() * step
-        guard snapped.isFinite else { return clamped }
-        let bounded = clamp(snapped, min: lower, max: upper)
-        return abs(bounded) < 1e-9 ? 0.0 : bounded
+        return abs(snapped) < 1e-9 ? 0.0 : snapped
     }
 }

@@ -191,7 +191,7 @@ public enum SpreadRatioEngine: Sendable {
 
         let spotA = finite(quoteA?.price)
         let spotB = quoteB.map { finite($0.price) } ?? 0.0
-        let currentValue = finite(computeValue(for: ratioID, a: spotA, b: spotB))
+        let currentValue = computeValue(for: ratioID, a: spotA, b: spotB)
 
         let windowPoints = buildAlignedSeries(
             for: ratioID,
@@ -202,33 +202,27 @@ public enum SpreadRatioEngine: Sendable {
         )
 
         let series = buildBandSeries(for: ratioID, points: windowPoints)
-        let zScore30D = finite(TechnicalIndicators.zScore30D(points: windowPoints, spotPrice: currentValue))
+        let zScore30D = TechnicalIndicators.zScore30D(points: windowPoints, spotPrice: currentValue)
 
-        let closes = windowPoints.map(\.close).filter(\.isFinite)
+        let closes = windowPoints.map(\.close)
         var min30D = currentValue
         var max30D = currentValue
         for value in closes {
             if value < min30D { min30D = value }
             if value > max30D { max30D = value }
         }
-        min30D = finite(min30D)
-        max30D = finite(max30D)
 
         let span = max30D - min30D
         let percentile30D: Int
-        if span.isFinite && span > 1e-9 {
+        if span > 1e-9 && span.isFinite {
             let rawPct = ((currentValue - min30D) / span) * 100.0
-            if rawPct.isFinite {
-                let clamped = Swift.min(Swift.max(rawPct, 0.0), 100.0)
-                percentile30D = MacroFormatting.safeInt(clamped, min: 0, max: 100, fallback: 50)
-            } else {
-                percentile30D = 50
-            }
+            let clamped = min(max(rawPct, 0.0), 100.0)
+            percentile30D = clamped.isFinite ? Int(clamped.rounded()) : 50
         } else {
             percentile30D = 50
         }
 
-        let firstValue = finite(windowPoints.first?.close ?? currentValue)
+        let firstValue = windowPoints.first?.close ?? currentValue
         let (change30DFormatted, changeNumeric) = formatChange30D(
             for: ratioID,
             firstValue: firstValue,
@@ -289,11 +283,11 @@ public enum SpreadRatioEngine: Sendable {
         currentValue: Double,
         referenceDate: Date
     ) -> [PricePoint] {
-        let histA = (quoteA?.history ?? []).filter { $0.timestamp.isFinite && $0.close.isFinite }
+        let histA = (quoteA?.history ?? []).filter { $0.close.isFinite }
         var aligned: [PricePoint] = []
 
         if ratioID.legB != nil {
-            let histB = (quoteB?.history ?? []).filter { $0.timestamp.isFinite && $0.close.isFinite }
+            let histB = (quoteB?.history ?? []).filter { $0.close.isFinite }
             let pairCount = min(histA.count, histB.count)
             if pairCount > 0 {
                 let tailA = Array(histA.suffix(pairCount))
@@ -315,22 +309,20 @@ public enum SpreadRatioEngine: Sendable {
             aligned = histA.map { PricePoint(timestamp: $0.timestamp, close: $0.close) }
         }
 
-        let rawRefTimestamp = referenceDate.timeIntervalSince1970
-        let safeRefTimestamp = rawRefTimestamp.isFinite ? rawRefTimestamp : 0.0
         let trimmed = Array(aligned.suffix(30))
         if trimmed.count >= 2 {
             return trimmed
         }
         if let only = trimmed.first {
-            let safeTs = only.timestamp.isFinite ? only.timestamp : safeRefTimestamp
             return [
-                PricePoint(timestamp: safeTs - 86_400.0, close: only.close),
-                PricePoint(timestamp: safeTs, close: currentValue)
+                PricePoint(timestamp: only.timestamp - 86_400.0, close: only.close),
+                PricePoint(timestamp: only.timestamp, close: currentValue)
             ]
         }
+        let endTimestamp = referenceDate.timeIntervalSince1970
         return [
-            PricePoint(timestamp: safeRefTimestamp - 86_400.0, close: currentValue),
-            PricePoint(timestamp: safeRefTimestamp, close: currentValue)
+            PricePoint(timestamp: endTimestamp - 86_400.0, close: currentValue),
+            PricePoint(timestamp: endTimestamp, close: currentValue)
         ]
     }
 
@@ -346,17 +338,15 @@ public enum SpreadRatioEngine: Sendable {
             let diff = item.close - seedMean
             return acc + (diff * diff)
         } / Double(seedCount)
-        let rawSeedSigma = sqrt(max(seedVariance, 0.0))
-        let seedSigma = rawSeedSigma.isFinite ? rawSeedSigma : 0.0
+        let seedSigma = sqrt(max(seedVariance, 0.0))
 
         var result: [RatioDataPoint] = []
         result.reserveCapacity(points.count)
 
         for index in 0..<points.count {
             let point = points[index]
-            let safeClose = finite(point.close)
-            let rawEma = index < emaSeries.count ? emaSeries[index].close : safeClose
-            let ema = rawEma.isFinite ? rawEma : safeClose
+            let rawEma = index < emaSeries.count ? emaSeries[index].close : point.close
+            let ema = rawEma.isFinite ? rawEma : point.close
 
             let sigma: Double
             if index < 2 {
@@ -374,17 +364,15 @@ public enum SpreadRatioEngine: Sendable {
             }
 
             let safeSigma = sigma.isFinite ? sigma : 0.0
-            let rawUpper = ema + safeSigma
-            let upper = rawUpper.isFinite ? rawUpper : ema
+            let upper = ema + safeSigma
             let rawLower = ema - safeSigma
-            let finiteLower = rawLower.isFinite ? rawLower : ema
-            let lower = ratioID == .curve10Y3M ? finiteLower : max(0.0, finiteLower)
+            let lower = ratioID == .curve10Y3M ? rawLower : max(0.0, rawLower)
 
             result.append(
                 RatioDataPoint(
                     id: index,
                     date: point.date,
-                    value: safeClose,
+                    value: point.close,
                     ema20: ema,
                     upperBand: upper,
                     lowerBand: lower

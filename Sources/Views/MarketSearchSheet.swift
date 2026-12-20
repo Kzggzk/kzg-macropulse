@@ -87,7 +87,6 @@ public struct MarketSearchSheet: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(t("Done", "完成")) {
-                        isSearchFocused = false
                         dismiss()
                     }
                     .font(.system(.subheadline, design: .default).weight(.semibold))
@@ -99,11 +98,10 @@ public struct MarketSearchSheet: View {
             .toolbarBackground(.visible, for: .navigationBar)
         }
         .presentationBackground(ObsidianTheme.bgDeep)
-        .task {
-            guard !ProcessInfo.processInfo.arguments.contains("-UITestMode") else { return }
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            isSearchFocused = true
+        .onAppear {
+            if !ProcessInfo.processInfo.arguments.contains("-UITestMode") {
+                isSearchFocused = true
+            }
         }
     }
 
@@ -310,8 +308,9 @@ public struct MarketSearchSheet: View {
     private func resultRow(_ result: MacroSearchResult) -> some View {
         Button {
             HapticsManager.shared.playSelection()
-            isSearchFocused = false
-            onSelectResult(result)
+            let handler = onSelectResult
+            dismiss()
+            handler(result)
         } label: {
             HStack(spacing: 12) {
                 leadingBadge(for: result)

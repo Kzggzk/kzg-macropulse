@@ -4,10 +4,8 @@ import Foundation
 public enum RegimeCompassGeometry: Sendable {
     /// Maps a normalized quadrant coordinate `[-1, 1]` into the safe visual corridor inside `plotRect`.
     public static func plotPoint(for coordinate: QuadrantCoordinate, in plotRect: CGRect) -> CGPoint {
-        let safeX = coordinate.x.isFinite ? coordinate.x : 0.0
-        let safeY = coordinate.y.isFinite ? coordinate.y : 0.0
-        let normX = min(max(0.5 + safeX * 0.34, 0.15), 0.85)
-        let normY = min(max(0.5 - safeY * 0.31, 0.18), 0.82)
+        let normX = min(max(0.5 + coordinate.x * 0.34, 0.15), 0.85)
+        let normY = min(max(0.5 - coordinate.y * 0.31, 0.18), 0.82)
         return CGPoint(
             x: plotRect.minX + plotRect.width * CGFloat(normX),
             y: plotRect.minY + plotRect.height * CGFloat(normY)
@@ -712,14 +710,13 @@ public enum RegimeEngine: Sendable {
     ) -> [RegimeTrajectoryPoint] {
         let map = snapshot.quoteMap
         let seriesByAsset: [MacroAssetID: [Double]] = Dictionary(
-            MacroAssetID.allCases.map { asset in
+            uniqueKeysWithValues: MacroAssetID.allCases.map { asset in
                 let rawHistory = (map[asset]?.history ?? []).map(\.close).filter { $0.isFinite && $0 > 0 }
                 if rawHistory.count >= 2 {
                     return (asset, rawHistory)
                 }
                 return (asset, asset.fallback30DCloses)
-            },
-            uniquingKeysWith: { _, latest in latest }
+            }
         )
 
         return trajectorySpecs.map { spec in
@@ -785,41 +782,28 @@ public enum RegimeEngine: Sendable {
         fraction: Double,
         seriesByAsset: [MacroAssetID: [Double]]
     ) -> Metrics {
-        let fallbackPrice = (asset.fallbackPrice.isFinite && asset.fallbackPrice > 0.0) ? asset.fallbackPrice : 1.0
         let series = seriesByAsset[asset] ?? asset.fallback30DCloses
         guard !series.isEmpty else {
-            return Metrics(price: fallbackPrice, change1D: 0.0, change30D: 0.0, bps1D: 0.0)
+            return Metrics(price: asset.fallbackPrice, change1D: 0, change30D: 0, bps1D: 0)
         }
-        let rawPrice = interpolateSeries(series, at: fraction)
-        let price = (rawPrice.isFinite && rawPrice > 0.0) ? rawPrice : fallbackPrice
+        let price = interpolateSeries(series, at: fraction)
         let prevFraction = max(0.0, fraction - (1.0 / Double(max(series.count - 1, 1))))
-        let rawPrevPrice = interpolateSeries(series, at: prevFraction)
-        let prevPrice = (rawPrevPrice.isFinite && rawPrevPrice > 0.0) ? rawPrevPrice : price
-        let rawStartPrice = series[0]
-        let startPrice = (rawStartPrice.isFinite && rawStartPrice > 0.0) ? rawStartPrice : price
+        let prevPrice = interpolateSeries(series, at: prevFraction)
+        let startPrice = series[0]
 
-        let rawC1 = prevPrice > 0.0 ? ((price - prevPrice) / prevPrice) * 100.0 : 0.0
-        let rawC30 = startPrice > 0.0 ? ((price - startPrice) / startPrice) * 100.0 : 0.0
-        let rawBps1D = (price - prevPrice) * 100.0
-        return Metrics(
-            price: price,
-            change1D: rawC1.isFinite ? rawC1 : 0.0,
-            change30D: rawC30.isFinite ? rawC30 : 0.0,
-            bps1D: rawBps1D.isFinite ? rawBps1D : 0.0
-        )
+        let c1 = prevPrice > 0 ? ((price - prevPrice) / prevPrice) * 100.0 : 0.0
+        let c30 = startPrice > 0 ? ((price - startPrice) / startPrice) * 100.0 : 0.0
+        return Metrics(price: price, change1D: c1, change30D: c30, bps1D: (price - prevPrice) * 100.0)
     }
 
     private static func interpolateSeries(_ series: [Double], at fraction: Double) -> Double {
         guard series.count > 1 else { return series.first ?? 0.0 }
         let f = clamp(fraction, min: 0.0, max: 1.0)
         let scaled = f * Double(series.count - 1)
-        let maxIdx = series.count - 1
-        let rawFloor = floor(scaled)
-        let lowIdx = rawFloor.isFinite ? Swift.min(Swift.max(Int(rawFloor), 0), maxIdx) : 0
-        let highIdx = Swift.min(lowIdx + 1, maxIdx)
+        let lowIdx = Int(floor(scaled))
+        let highIdx = min(lowIdx + 1, series.count - 1)
         let t = scaled - Double(lowIdx)
-        let value = series[lowIdx] * (1.0 - t) + series[highIdx] * t
-        return value.isFinite ? value : series[lowIdx]
+        return series[lowIdx] * (1.0 - t) + series[highIdx] * t
     }
 
     private struct Metrics {
@@ -830,31 +814,20 @@ public enum RegimeEngine: Sendable {
     }
 
     private static func priceAndChanges(for asset: MacroAssetID, in map: [MacroAssetID: AssetQuote]) -> Metrics {
-        let fallbackPrice = (asset.fallbackPrice.isFinite && asset.fallbackPrice > 0.0) ? asset.fallbackPrice : 1.0
         if let quote = map[asset] {
-            let safePrice = (quote.price.isFinite && quote.price > 0.0) ? quote.price : fallbackPrice
-            let safeC1 = quote.change1DPercent.isFinite ? quote.change1DPercent : 0.0
-            let safeC30 = quote.change30DPercent.isFinite ? quote.change30DPercent : 0.0
-            let safeBps1D = quote.change1DBps.isFinite ? quote.change1DBps : 0.0
             return Metrics(
-                price: safePrice,
-                change1D: safeC1,
-                change30D: safeC30,
-                bps1D: safeBps1D
+                price: quote.price,
+                change1D: quote.change1DPercent,
+                change30D: quote.change30DPercent,
+                bps1D: quote.change1DBps
             )
         }
-        let price = fallbackPrice
+        let price = asset.fallbackPrice
         let prev = asset.fallbackPreviousClose
-        let rawC1 = (prev.isFinite && prev > 0.0) ? ((price - prev) / prev) * 100.0 : 0.0
+        let c1 = prev > 0 ? ((price - prev) / prev) * 100.0 : 0.0
         let first = asset.fallback30DCloses.first ?? prev
-        let rawC30 = (first.isFinite && first > 0.0) ? ((price - first) / first) * 100.0 : 0.0
-        let rawBps1D = prev.isFinite ? (price - prev) * 100.0 : 0.0
-        return Metrics(
-            price: price,
-            change1D: rawC1.isFinite ? rawC1 : 0.0,
-            change30D: rawC30.isFinite ? rawC30 : 0.0,
-            bps1D: rawBps1D.isFinite ? rawBps1D : 0.0
-        )
+        let c30 = first > 0 ? ((price - first) / first) * 100.0 : 0.0
+        return Metrics(price: price, change1D: c1, change30D: c30, bps1D: (price - prev) * 100.0)
     }
 
     private static func detectDivergences(
@@ -1193,22 +1166,20 @@ public enum RegimeEngine: Sendable {
                 metricTag: MacroFormatting.signedPercent(creditTierSpread, decimals: 1),
                 severity: creditTierSpread <= -3.5 ? .elevated : .watch
             ))
-        } else if silver.price > 1e-6 {
+        } else if silver.price > 1e-6 && (gold.price / silver.price) >= 86.0 {
             let ratio = gold.price / silver.price
-            if ratio.isFinite && ratio >= 86.0 {
-                signals.append(DivergenceSignal(
-                    id: "gold_silver_defensive_stretch",
-                    code: "AU × AG",
-                    titleEN: "Gold/Silver Ratio Flashing Defensive Stress",
-                    titleZH: "金银比攀升释放防御避险信号",
-                    detailEN: "Gold/Silver stretched to \(String(format: "%.1fx", ratio)), pointing to safe-haven bullion preference over industrial silver beta.",
-                    detailZH: "金银比拉升至 \(String(format: "%.1fx", ratio)) 高位，反映资金更青睐黄金主权避险属性而非白银工业弹性。",
-                    primaryAsset: .silver,
-                    secondaryAsset: .gold,
-                    metricTag: String(format: "%.1fx", ratio),
-                    severity: .watch
-                ))
-            }
+            signals.append(DivergenceSignal(
+                id: "gold_silver_defensive_stretch",
+                code: "AU × AG",
+                titleEN: "Gold/Silver Ratio Flashing Defensive Stress",
+                titleZH: "金银比攀升释放防御避险信号",
+                detailEN: "Gold/Silver stretched to \(String(format: "%.1fx", ratio)), pointing to safe-haven bullion preference over industrial silver beta.",
+                detailZH: "金银比拉升至 \(String(format: "%.1fx", ratio)) 高位，反映资金更青睐黄金主权避险属性而非白银工业弹性。",
+                primaryAsset: .silver,
+                secondaryAsset: .gold,
+                metricTag: String(format: "%.1fx", ratio),
+                severity: .watch
+            ))
         }
 
         // Always keep at least one calm equilibrium card if markets are tightly aligned
@@ -1231,11 +1202,6 @@ public enum RegimeEngine: Sendable {
     }
 
     private static func clamp(_ value: Double, min lower: Double, max upper: Double) -> Double {
-        guard value.isFinite else {
-            if value == .infinity { return upper }
-            if value == -.infinity { return lower }
-            return Swift.min(Swift.max(0.0, lower), upper)
-        }
-        return Swift.min(Swift.max(value, lower), upper)
+        Swift.min(Swift.max(value, lower), upper)
     }
 }

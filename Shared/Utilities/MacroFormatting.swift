@@ -52,31 +52,8 @@ public enum MacroFormatting: Sendable {
         }
     }
 
-    /// Safely converts any `Double` to a bounded `Int` without risking an `EXC_BREAKPOINT` trap on `NaN`, `±Inf`, or out-of-range magnitudes.
-    public static func safeInt(
-        _ value: Double,
-        min lower: Int = -1_000_000_000,
-        max upper: Int = 1_000_000_000,
-        fallback: Int = 0
-    ) -> Int {
-        guard value.isFinite else { return fallback }
-        let rounded = value.rounded()
-        guard rounded.isFinite else { return fallback }
-        let effectiveLower = Swift.min(lower, upper)
-        let effectiveUpper = Swift.max(lower, upper)
-        let safeLowerBound = Swift.max(Double(effectiveLower), -9_007_199_254_740_992.0)
-        let safeUpperBound = Swift.min(Double(effectiveUpper), 9_007_199_254_740_992.0)
-        let clamped = Swift.min(Swift.max(rounded, safeLowerBound), safeUpperBound)
-        return Int(clamped)
-    }
-
     public static func relativeAge(from date: Date, now: Date = Date(), isChinese: Bool) -> String {
-        let delta = now.timeIntervalSince(date)
-        guard delta.isFinite else {
-            return isChinese ? "刚刚" : "Just now"
-        }
-        let clampedDelta = Swift.min(Swift.max(delta, -31_536_000_000.0), 31_536_000_000.0)
-        let elapsed = max(0, Int(clampedDelta))
+        let elapsed = max(0, Int(now.timeIntervalSince(date)))
         if elapsed < 15 {
             return isChinese ? "刚刚" : "Just now"
         } else if elapsed < 60 {
@@ -94,12 +71,7 @@ public enum MacroFormatting: Sendable {
     }
 
     public static func countdownString(to target: Date, now: Date = Date(), isChinese: Bool) -> String {
-        let delta = target.timeIntervalSince(now)
-        guard delta.isFinite else {
-            return isChinese ? "正在公布" : "LIVE NOW"
-        }
-        let clampedDelta = Swift.min(Swift.max(delta, -31_536_000_000.0), 31_536_000_000.0)
-        let remaining = Int(clampedDelta)
+        let remaining = Int(target.timeIntervalSince(now))
         if remaining <= 0 {
             return isChinese ? "正在公布" : "LIVE NOW"
         }

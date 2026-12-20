@@ -156,7 +156,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .tip: return "US TIPS Inflation Bonds"
         case .lqd: return "IG Corporate Credit ETF"
         case .eurusd: return "Euro / US Dollar"
-        case .usdcny: return "US / Chinese Yuan"
+        case .usdcny: return "USD / Chinese Yuan"
         case .silver: return "COMEX Silver Futures"
         case .natgas: return "NYMEX Natural Gas"
         case .rut: return "Russell 2000 Small Caps"
@@ -195,7 +195,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .eth: return "以太坊"
         case .tlt: return "20年+长债ETF"
         case .tip: return "美国通胀保值债 TIPS"
-        case .lqd: return "投资级企业债"
+        case .lqd: return "投资级企业债 LQD"
         case .eurusd: return "欧元 / 美元"
         case .usdcny: return "美元 / 人民币"
         case .silver: return "COMEX 白银期货"
@@ -425,7 +425,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .vix:
             return [16.61, 16.95, 17.20, 16.80, 17.55, 18.10, 18.90, 19.65, 19.10, 18.40, 17.95, 18.60, 19.30, 18.75, 17.80, 18.15, 18.45, 18.38, 18.46, 19.12, 19.42, 20.07]
         case .gold:
-            return [4073.0, 4048.5, 3985.4, 3940.2, 3895.0, 3862.5, 3828.0, 3855.6, 3819.0, 3794.2, 3768.0, 3745.5, 3772.0, 3748.8, 3715.4, 3698.0, 3679.5, 3770.9, 3728.5, 3692.4, 3660.10]
+            return [4073.0, 4048.5, 4012.0, 3985.4, 3940.2, 3895.0, 3862.5, 3828.0, 3855.6, 3819.0, 3794.2, 3768.0, 3745.5, 3772.0, 3748.8, 3715.4, 3698.0, 3679.5, 3770.9, 3728.5, 3692.4, 3660.10]
         case .wti:
             return [88.12, 87.65, 86.90, 87.40, 86.25, 85.80, 86.45, 87.10, 86.75, 85.90, 85.15, 84.80, 85.40, 86.10, 86.85, 87.30, 86.99, 85.60, 84.36, 83.90, 83.50, 82.39]
         case .ndx:
@@ -471,7 +471,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .us30y:
             return [5.062, 5.020, 5.038, 5.040, 5.145, 5.162, 5.248, 5.292, 5.265, 5.246, 5.220, 5.202, 5.082, 5.095, 5.078, 5.034, 5.118, 5.105, 5.174, 5.220, 5.267, 5.242]
         case .dax:
-            return [26140.50, 26020.15, 25885.40, 25948.20, 25790.60, 25665.80, 25540.25, 25455.90, 25582.40, 25695.10, 25760.80, 25615.30, 25468.70, 25392.40, 25510.60, 25598.20, 25420.45, 25265.10, 25312.50, 25358.32, 25176.70]
+            return [26140.50, 26020.15, 25885.40, 25948.20, 25790.60, 25665.80, 25540.25, 25455.90, 25582.40, 25695.10, 25760.80, 25615.30, 25468.70, 25392.40, 25510.60, 25598.20, 25420.45, 25265.10, 25218.80, 25312.50, 25358.32, 25176.70]
         case .eem:
             return [60.85, 60.48, 60.12, 59.86, 59.45, 59.02, 58.64, 58.18, 58.52, 58.78, 58.42, 57.96, 58.30, 58.55, 58.24, 57.92, 57.68, 57.45, 57.22, 57.08, 57.30, 56.46]
         case .xlf:
@@ -601,13 +601,13 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .usdjpy:
             return "全球日元套息交易压力阀。高位紧绷放大日央行干预风险，骤跌则易触发跨资产平仓共振。"
         case .eth:
-            return "高弹性智能合约生态流动性代理，对全球边际风险偏好与变化具有放大效应。"
+            return "高弹性智能合约生态流动性代理，对全球边际风险偏好与链上金融条件变化具有放大效应。"
         case .tlt:
             return "20年期以上超长久期美债代理，灵敏反映财政期限溢价变化并在通缩/衰退冲击中提供久期缓冲。"
         case .tip:
             return "美国通胀保值国债（TIPS）核心基准，通过与名义长债的相对表现刻画实际利率与盈亏平衡通胀预期。"
         case .lqd:
-            return "投资级企业债风向标，融合长端利率久期敏感度与优质蓝筹企业信用利差定价。"
+            return "美国投资级企业债风向标，融合长端利率久期敏感度与优质蓝筹企业信用利差定价。"
         case .eurusd:
             return "全球流动性最高的外汇货币对（占 DXY 近 58% 权重），直接映射欧美利差、能源贸易条件与美元周期。"
         case .usdcny:
@@ -629,7 +629,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .eem:
             return "覆盖亚洲、拉美与欧洲新兴市场的宽基 ETF，对美元流动性周期、中国需求脉冲及全球大宗商品景气高度敏感。"
         case .xlf:
-            return "美国金融板块 ETF，涵盖大型银行、保险与资本市场机构，直观反映净息差预期、收益率曲线斜率、信贷资产质量。"
+            return "美国金融板块 ETF，涵盖大型银行、保险与资本市场机构，直观反映净息差预期、收益率曲线斜率与信贷资产质量。"
         case .sol:
             return "高弹性高性能公链资产，对链上交易活跃度、加密市场风险预算扩张与全球边际美元流动性拐点具有显著放大效应。"
         case .nvda:
@@ -719,7 +719,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
             return [
                 (.silver, 0.86, "Precious-metal complex led by monetary bids", "贵金属板块受避险与货币属性高度共振"),
                 (.tip, 0.69, "Lower real yields lift TIPS and bullion together", "实际利率下行同步提振 TIPS 与黄金"),
-                (.dxy, -0.66, "Weaker greenback boosts non-USD gold demand", "弱美元降低非资金配置黄金成本"),
+                (.dxy, -0.66, "Weaker greenback boosts non-USD gold demand", "弱美元降低非美资金配置黄金成本"),
                 (.eurusd, 0.62, "EUR strength aligns with softer dollar gold bids", "欧元走强对应弱美元环境利好黄金")
             ]
         case .wti:
@@ -816,7 +816,8 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case .lqd:
             return [
                 (.tlt, 0.87, "Long IG corporate duration tracks Treasury curve", "长久期投资级债高度跟随美债基准走势"),
-                (.lqd, 0.79, "Corporate credit spread cycle co-movement", "受宏观企业信用利差周期共同驱动"),
+                (.tip, 0.79, "Rate-sensitive institutional fixed-income flows", "与通胀保值债共享机构固收配置资金流"),
+                (.hyg, 0.79, "Corporate credit spread cycle co-movement", "受宏观企业信用利差周期共同驱动"),
                 (.us10y, -0.78, "Higher 10Y discount rates weigh directly on LQD", "10年美债收益率上行直接造成价格回撤")
             ]
         case .eurusd:
@@ -830,7 +831,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
             return [
                 (.dxy, 0.72, "Broad dollar strength pressures Asian FX fixings", "强美元同步推升亚洲外汇及人民币汇价压力"),
                 (.hstech, -0.68, "Softer yuan weighs on offshore China equity multiples", "人民币承压往往抑制离岸港股科技估值"),
-                (.eurusd, -0.68, "Shared inverse sensitivity to US dollar cycles", "与美元共同受美元周期反向牵引"),
+                (.eurusd, -0.68, "Shared inverse sensitivity to US dollar cycles", "与欧元共同受美元周期反向牵引"),
                 (.usdjpy, 0.61, "Regional Asian FX cross-currency co-movement", "亚洲核心货币在美元周期中存在联动外溢")
             ]
         case .silver:
@@ -921,12 +922,12 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
             return [
                 (.ndx, 0.87, "Core cloud & AI weight anchoring Nasdaq 100", "作为纳指核心云计算与 AI 权重股高度联动"),
                 (.spx, 0.82, "Institutional quality-growth bellwether in S&P 500", "代表标普500机构级质量成长的核心盈利基准"),
-                (.amzn, 0.72, "Twin hyperscaler cloud (Azure & AWS) capex peer", "同为全球超大规模云巨头，企业 IT 需求高度同步"),
-                (.aapl, 0.68, "Shared passive & defensive mega-cap capital flows", "共享全球被动与防御型科技龙头资金流")
+                (.amzn, 0.72, "Twin hyperscale cloud (Azure & AWS) capex peer", "同为全球超大规模云巨头，企业 IT 需求高度同步"),
+                (.aapl, 0.68, "Shared passive & defensive mega-cap capital flows", "共享全球被动指数与防御型科技龙头资金流")
             ]
         case .tsla:
             return [
-                (.ndx, 0.67, "High-beta growth constituent inside Nasdaq 100", "作为纳指高弹性成长权重放大跟随科技趋势"),
+                (.ndx, 0.67, "High-beta growth constituent inside Nasdaq 100", "作为纳指高弹性成长权重股放大跟随科技趋势"),
                 (.rut, 0.58, "Shared retail risk appetite & rate-sensitive beta", "与小盘股共享市场风险偏好及利率敏感度"),
                 (.btc, 0.52, "High-beta momentum & retail liquidity overlap", "与比特币在动量情绪与边际流动性上高度呼应"),
                 (.vix, -0.50, "Volatility jumps compress high-duration growth multiples", "恐慌抬头迅速压缩高估值高弹性成长溢价")
@@ -969,7 +970,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case (.dxy, .panicFlush):
             return isChinese ? "全球去杠杆触发美元现金回补，强美元进一步放大跨资产紧缩效应。" : "Cross-asset deleveraging sparks defensive USD cash bids, tightening global liquidity."
         case (.dxy, .reflation):
-            return isChinese ? "美国利差优势支撑美元维持强势，压制高敏感离岸与商品定价。" : "Widening US yield differentials keep the greenback firm against cyclical peers."
+            return isChinese ? "美国利差优势支撑美元维持强势，压制高敏感离岸与商品定价。" : "Widening US rate differentials keep the greenback firm against cyclical peers."
 
         // VIX
         case (.vix, .expansion):
@@ -1007,7 +1008,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case (.ndx, .stagflation):
             return isChinese ? "高成本与盈利增速放缓令估值承压，资金向现金流确定性巨头集中。" : "Margin pressure and slowing breadth challenge multiples, narrowing leadership to quality balance sheets."
         case (.ndx, .panicFlush):
-            return isChinese ? "高利率叠加去杠杆导致估值与风险偏好同步收缩，波动幅度放大。" : "Simultaneous rate pressure and parity deleveraging compress high-multiple tech valuations."
+            return isChinese ? "高利率叠加去杠杆导致估值与风险偏好同步收缩，波动幅度放大。" : "Simultaneous rate pressure and risk-parity deleveraging compress high-multiple tech valuations."
         case (.ndx, .reflation):
             return isChinese ? "盈利韧性与AI开支对冲部分利率阻力，但高估值端仍受美债上行制约。" : "Earnings velocity offsets higher yields partially, though valuation multiples face rate ceilings."
 
@@ -1043,7 +1044,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
 
         // HSTECH
         case (.hstech, .expansion):
-            return isChinese ? "弱美元缓解离岸资金外流压力，配合估值修复弹性显著放大。" : "Softer USD eases offshore capital pressure, unlocking high-beta valuation recovery."
+            return isChinese ? "弱美元缓解离岸资金外流压力，配合估值修复弹性往往显著放大。" : "Softer USD eases offshore capital pressure, unlocking high-beta valuation recovery."
         case (.hstech, .stagflation):
             return isChinese ? "外需放缓压制盈利预期，表现更多取决于内需政策脉冲节奏。" : "External demand drag weighs on sentiment unless offset by targeted domestic stimulus."
         case (.hstech, .panicFlush):
@@ -1059,7 +1060,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case (.us3m, .panicFlush):
             return isChinese ? "市场迅速计价紧急降息预期，3月期美债收益率往往较长端更快下行。" : "Rapid pricing of defensive policy easing pulls front-end T-bill yields lower."
         case (.us3m, .reflation):
-            return isChinese ? "经济过热与再通胀预期封锁降息空间，短端基准利率维持高位粘性。" : "Resilient growth delays rate cuts, keeping 3M bill yields at elevated policy levels."
+            return isChinese ? "经济过热与再通胀预期封锁降息空间，短端基准利率维持高位粘性。" : "Resilient growth delays rate cuts, anchoring 3M bill yields at elevated policy levels."
 
         // HYG
         case (.hyg, .expansion):
@@ -1105,7 +1106,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case (.tlt, .expansion):
             return isChinese ? "通胀温和与降息周期推动长端利率回落，超长久期美债迎来资本利得修复。" : "Disinflation and policy easing pull long yields lower, lifting 20Y+ Treasury bond prices."
         case (.tlt, .stagflation):
-            return isChinese ? "通胀粘性与财政发债供给压制长端价格，久期防御效果显著弱于纯粹衰退期。" : "Sticky inflation and fiscal supply limit long-bond upside compared to deflationary slowdowns."
+            return isChinese ? "通胀粘性与财政发债供给压制长债价格，久期防御效果显著弱于纯粹衰退期。" : "Sticky inflation and fiscal supply limit long-bond upside compared to deflationary slowdowns."
         case (.tlt, .panicFlush):
             return isChinese ? "一旦恐慌转向增长衰退与避险买盘，超长久期美债往往展现突出的组合缓冲属性。" : "Once stress shifts toward growth fear, long-duration Treasuries often provide strong defensive convexity."
         case (.tlt, .reflation):
@@ -1119,7 +1120,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case (.tip, .panicFlush):
             return isChinese ? "初期随实际利率跃升短暂承压，随后在衰退避险买盘与降息定价中企稳回升。" : "Briefly pressured by acute real-rate spikes before stabilizing on safe-haven policy easing bids."
         case (.tip, .reflation):
-            return isChinese ? "盈亏平衡通胀走阔提供缓冲，但实际利率走高仍对久期形成结构性阻力。" : "Wider inflation breakeven cushions nominal losses, though firmer real yields cap price upside."
+            return isChinese ? "盈亏平衡通胀走阔提供缓冲，但实际利率走高仍对久期形成结构性阻力。" : "Wider inflation breakevens cushion nominal losses, though firmer real yields cap price upside."
 
         // LQD
         case (.lqd, .expansion):
@@ -1149,7 +1150,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case (.usdcny, .panicFlush):
             return isChinese ? "强美元避险潮加大离岸人民币贬值张力，汇价往往上探政策防线区间。" : "Global dollar squeezes lift USD/CNY toward managed upper bands as capital turns defensive."
         case (.usdcny, .reflation):
-            return isChinese ? "美债收益率上行扩大中美利差，推动美元/人民币偏强运行并制约离岸风险偏好。" : "Higher US yield differentials keep upward pressure on USD/CNY."
+            return isChinese ? "美债收益率上行扩大中美利差，推动美元/人民币偏强运行并制约离岸风险偏好。" : "Higher US yields widen rate differentials, keeping upward pressure on USD/CNY."
 
         // SILVER
         case (.silver, .expansion):
@@ -1215,7 +1216,7 @@ public enum MacroAssetID: String, CaseIterable, Codable, Identifiable, Hashable,
         case (.dax, .expansion):
             return isChinese ? "全球贸易回暖与温和能源成本提振欧洲工业出口，DAX 40 估值与盈利同步修复。" : "Firmer global trade and calm energy costs lift European exporter earnings and DAX multiples."
         case (.dax, .stagflation):
-            return isChinese ? "能源价格粘性与外需放缓双重挤压制造利润，德国蓝筹相对美股质量股承压。" : "Elevated energy input costs and softer external demand squeeze European industrial margins."
+            return isChinese ? "能源价格粘性与外需放缓双重挤压制造利润，德国蓝筹通常相对美股质量股承压。" : "Elevated energy input costs and softer external demand squeeze European industrial margins."
         case (.dax, .panicFlush):
             return isChinese ? "全球去杠杆与强美元避险压制周期性出口股，DAX 40 往往伴随高波动深度回调。" : "Global deleveraging and cyclical export exposure drive sharp drawdowns across German equities."
         case (.dax, .reflation):
@@ -1333,7 +1334,6 @@ public struct PricePoint: Codable, Identifiable, Hashable, Sendable {
     public let close: Double
 
     public var id: TimeInterval { timestamp }
-
     public var date: Date { Date(timeIntervalSince1970: timestamp) }
 
     public init(timestamp: TimeInterval, close: Double) {
@@ -1397,12 +1397,9 @@ public struct AssetQuote: Codable, Identifiable, Hashable, Sendable {
 
     /// Position of current price inside the 30-day high-low band, clamped to 0...1.
     public var rangePosition30D: Double {
-        guard price.isFinite, high30D.isFinite, low30D.isFinite else { return 0.5 }
         let span = high30D - low30D
-        guard span.isFinite, span > 1e-9 else { return 0.5 }
-        let raw = (price - low30D) / span
-        guard raw.isFinite else { return 0.5 }
-        return min(max(raw, 0.0), 1.0)
+        guard span > 1e-9 else { return 0.5 }
+        return min(max((price - low30D) / span, 0.0), 1.0)
     }
 
     public var isPositive1D: Bool {
@@ -1458,13 +1455,11 @@ public struct MarketSnapshot: Codable, Hashable, Sendable {
     }
 
     public func quote(for id: MacroAssetID) -> AssetQuote? {
-        // `last` mirrors quoteMap's uniquingKeysWith `latest`: when persisted/merged data contains
-        // duplicate asset entries, both accessors resolve to the same most-recent quote.
-        quotes.last { $0.asset == id }
+        quotes.first { $0.asset == id }
     }
 
     public var quoteMap: [MacroAssetID: AssetQuote] {
-        Dictionary(quotes.map { ($0.asset, $0) }, uniquingKeysWith: { _, latest in latest })
+        Dictionary(uniqueKeysWithValues: quotes.map { ($0.asset, $0) })
     }
 }
 
@@ -1518,3 +1513,4 @@ public enum ChartTimeframe: String, CaseIterable, Codable, Identifiable, Hashabl
         }
     }
 }
+
