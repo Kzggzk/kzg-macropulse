@@ -8591,7 +8591,7 @@ final class MacroPulseTests: XCTestCase {
 
         let vm = MacroPulseViewModel(initialSnapshot: SnapshotStore.baselineSnapshot())
         vm.setRateShock(75)
-        vm.saveCurrentScenario(name: "Test Custom Shock")
+        vm.saveCurrentScenario(named: "Test Custom Shock")
         vm.posterTheme = .midnightEmerald
         vm.briefPosterPage = .yieldAndMovers
         vm.openAlerts()
