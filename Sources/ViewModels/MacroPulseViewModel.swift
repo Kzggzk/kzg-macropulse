@@ -1503,12 +1503,15 @@ public final class MacroPulseViewModel: ObservableObject {
         isSyncingSheetState = false
     }
 
+    /// Set to `true` while `ContentView` mounts the canonical `.sheet(item:onDismiss:)` host so
+    /// sheet handoffs wait for UIKit's real `onDismiss` callback instead of racing a short timer.
+    public var isSheetHostMounted: Bool = false
+
     /// Invoked by ContentView's single `.sheet(item:onDismiss:)` modifier when UIKit completes dismissal.
-    /// Executes any queued modal transition deterministically after dismissal finishes instead of racing timers.
+    /// Executes any queued modal transition deterministically after dismissal finishes + a brief UIKit settle window.
     public func handleActiveSheetDismissed() {
         sheetTransitionTask?.cancel()
         sheetTransitionTask = nil
-        isAwaitingSheetDismissal = false
 
         if activeSheet != .assetDetail && selectedAsset != nil {
             isSyncingSheetState = true
@@ -1517,11 +1520,17 @@ public final class MacroPulseViewModel: ObservableObject {
             isSyncingSheetState = false
         }
 
-        guard let pending = pendingSheetTransition else { return }
+        guard let pending = pendingSheetTransition else {
+            isAwaitingSheetDismissal = false
+            return
+        }
         pendingSheetTransition = nil
-        Task { @MainActor [weak self] in
-            await Task.yield()
-            guard self != nil else { return }
+        isAwaitingSheetDismissal = true
+        sheetTransitionTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled, let self else { return }
+            self.sheetTransitionTask = nil
+            self.isAwaitingSheetDismissal = false
             pending()
         }
     }
@@ -1587,10 +1596,12 @@ public final class MacroPulseViewModel: ObservableObject {
         isAwaitingSheetDismissal = true
         pendingSheetTransition = action
 
-        // Safety fallback for headless unit tests where SwiftUI's `.sheet(onDismiss:)` is not mounted.
-        // On real devices, `handleActiveSheetDismissed()` cancels this task and fires cleanly on UIKit completion.
+        // On live UI hosts (`isSheetHostMounted == true`), `handleActiveSheetDismissed()` fires deterministically
+        // once UIKit finishes dismissal and cancels this 900ms safety net. In headless unit tests without a mounted
+        // SwiftUI sheet host, the 420ms fallback completes the transition deterministically.
+        let fallbackDelayMs = isSheetHostMounted ? 900 : 420
         sheetTransitionTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(420))
+            try? await Task.sleep(for: .milliseconds(fallbackDelayMs))
             guard !Task.isCancelled, let self else { return }
             self.sheetTransitionTask = nil
             self.isAwaitingSheetDismissal = false
@@ -1970,6 +1981,9 @@ public final class MacroPulseViewModel: ObservableObject {
         sheetTransitionTask?.cancel()
         sheetTransitionTask = nil
         pendingSheetTransition = nil
+        if activeSheet == nil {
+            isAwaitingSheetDismissal = false
+        }
         let firstSegmentRaw = pathSegments.first ?? ""
         let firstSegment = firstSegmentRaw.lowercased()
 

@@ -1373,7 +1373,7 @@ final class MacroPulseTests: XCTestCase {
 
         let latest = try XCTUnwrap(MacroPulseChangelog.releases.first)
         XCTAssertEqual(latest.version, "1.07")
-        XCTAssertEqual(latest.releaseDate, "2026-12-18")
+        XCTAssertEqual(latest.releaseDate, "2026-12-20")
         XCTAssertEqual(latest.highlights.count, 4)
 
         let v106 = try XCTUnwrap(MacroPulseChangelog.releases.first { $0.version == "1.06" })
@@ -8373,9 +8373,9 @@ final class MacroPulseTests: XCTestCase {
         vm.openEncyclopedia(.reflation)
         XCTAssertNil(vm.activeSheet)
 
-        // Simulating UIKit onDismiss completion fires the latest queued sheet deterministically
+        // Simulating UIKit onDismiss completion fires the latest queued sheet deterministically after 120ms UIKit settle
         vm.handleActiveSheetDismissed()
-        try await Task.sleep(for: .milliseconds(30))
+        try await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(vm.activeSheet, .encyclopedia(.reflation))
         XCTAssertEqual(vm.selectedEncyclopediaRegime, .reflation)
         XCTAssertFalse(vm.showRegimeLedgerSheet)
@@ -8385,7 +8385,7 @@ final class MacroPulseTests: XCTestCase {
         XCTAssertNil(vm.activeSheet)
         vm.handleDeepLink(try XCTUnwrap(URL(string: "macropulse://stress")))
         vm.handleActiveSheetDismissed()
-        try await Task.sleep(for: .milliseconds(30))
+        try await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(vm.selectedTab, .stress)
         XCTAssertNil(vm.activeSheet)
     }

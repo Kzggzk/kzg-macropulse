@@ -38,7 +38,17 @@ public enum SnapshotStore: Sendable {
     /// Sanitizes any decoded or externally supplied snapshot so NaN/Inf values, non-positive prices,
     /// or duplicate/unsorted history timestamps can never corrupt charts or quantitative engines.
     public static func sanitizeSnapshot(_ snapshot: MarketSnapshot, now: Date = Date()) -> MarketSnapshot {
-        let sanitizedQuotes = snapshot.quotes.map { sanitizeQuote($0, now: now) }
+        var latestByAsset: [MacroAssetID: AssetQuote] = [:]
+        var orderedAssets: [MacroAssetID] = []
+        latestByAsset.reserveCapacity(snapshot.quotes.count)
+        orderedAssets.reserveCapacity(snapshot.quotes.count)
+        for quote in snapshot.quotes {
+            if latestByAsset[quote.asset] == nil {
+                orderedAssets.append(quote.asset)
+            }
+            latestByAsset[quote.asset] = sanitizeQuote(quote, now: now)
+        }
+        let sanitizedQuotes = orderedAssets.compactMap { latestByAsset[$0] }
         let safeUpdatedAt: Date = snapshot.updatedAt.timeIntervalSince1970.isFinite ? snapshot.updatedAt : now
         let liveCount = sanitizedQuotes.reduce(0) { $0 + ($1.source.isLive ? 1 : 0) }
         return MarketSnapshot(
@@ -46,7 +56,7 @@ public enum SnapshotStore: Sendable {
             updatedAt: safeUpdatedAt,
             freshness: snapshot.freshness,
             liveCount: min(max(snapshot.liveCount, 0), sanitizedQuotes.count) == 0 ? liveCount : min(max(snapshot.liveCount, 0), sanitizedQuotes.count),
-            totalCount: max(sanitizedQuotes.count, snapshot.totalCount)
+            totalCount: sanitizedQuotes.count
         )
     }
 

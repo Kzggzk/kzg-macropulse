@@ -59,6 +59,12 @@ public struct ContentView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(ObsidianTheme.bgDeep)
         }
+        .onAppear {
+            viewModel.isSheetHostMounted = true
+        }
+        .onDisappear {
+            viewModel.isSheetHostMounted = false
+        }
         .task {
             await viewModel.onAppAppear()
         }
